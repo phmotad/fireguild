@@ -1,0 +1,92 @@
+# 03: Hub de skills
+
+## Objetivo
+
+Uma fonte única de skills por organização, servida por MCP a qualquer agente compatível. Agentes podem propor skills novas, e a publicação é controlada.
+
+## Formato
+
+- O padrão é **Agent Skills**: um diretório por skill, com `SKILL.md` na raiz. O frontmatter YAML tem pelo menos `name` e `description`. Arquivos de apoio são opcionais (`references/`, `scripts/`, `templates/`, `assets/`).
+- Limites, seguindo a extensão: no máximo 512 arquivos e 16 MiB por skill.
+- Campos extras de frontmatter que o hub entende (os demais são preservados sem alteração):
+
+| Campo | Uso |
+|---|---|
+| `owner` | Pessoa ou time responsável |
+| `layer` | `org`, `team:<slug>` ou `user:<id>` |
+| `required` | `true` = a camada de baixo não pode desligar nem sobrescrever |
+| `risk` | `low`, `medium` ou `high`, para a política de publicação |
+| `tags` | Busca e agrupamento |
+
+## Como as skills chegam ao agente
+
+### 1. Extensão Skills do MCP (`io.modelcontextprotocol/skills`)
+
+- O servidor declara `resources` e `"io.modelcontextprotocol/skills": {"directoryRead": true}`.
+- `skills/list` é paginado. Cada entrada tem a `uri` do `SKILL.md`, o `frontmatter` e o manifesto de arquivos (`uri`, `digest: sha256:<hex>`, `size`).
+- `skills/get` atualiza uma entrada.
+- O conteúdo é lido por `resources/read`, e o diretório por `resources/directory/read`.
+- `ttlMs` e `cacheScope` indicam por quanto tempo o cliente pode usar o cache.
+- Cada arquivo é exposto como `skill://<org>/<layer>/<skill>/<arquivo>`.
+
+> A especificação da extensão ainda é **beta**, e o suporte nos clientes está em implementação. O hub precisa acompanhar as mudanças no formato e testar contra os clientes reais (ver 09).
+
+### 2. Alternativa por ferramentas (para clientes sem a extensão)
+
+| Ferramenta | Entrada | Saída |
+|---|---|---|
+| `skills_listar` | `filtro?`, `camada?` | nome, descrição, uri e digest |
+| `skills_buscar` | `consulta` | skills ranqueadas (BM25 sobre nome, descrição e corpo) |
+| `skills_ler` | `uri` | conteúdo e manifesto |
+| `skills_propor` | `nome`, `arquivos[]`, `camada`, `motivo` | id da proposta e status |
+
+### 3. Sincronização local (opcional)
+
+`fireguild skills sync` copia as skills efetivas para `.claude/skills/`, `.agents/skills/` ou para o diretório que o agente lê. Serve para agentes que só leem skills do disco. A cópia é de leitura, e mudanças voltam como proposta.
+
+## Camadas e resolução
+
+```
+org (obrigatórias e padrão) → team:<slug> → user:<id>
+```
+
+- Skills com o mesmo `name` são resolvidas da camada mais específica para a mais geral, **exceto** as marcadas como `required: true`, que não podem ser sobrescritas.
+- Cada skill é identificada pelo par (hub, uri), nunca só pelo nome. Isso evita que uma skill de outro servidor MCP substitua silenciosamente uma do hub.
+- `skills/list` retorna o conjunto **efetivo** para quem fez a chamada, com a camada de origem de cada skill.
+
+## Ciclo de vida e publicação
+
+`rascunho → em revisão → publicada → obsoleta`
+
+| Risco | Exemplos | Política padrão (configurável) |
+|---|---|---|
+| Baixo | Skill pessoal, só texto, sem `scripts/` | Publica direto na camada `user` |
+| Médio | Skill de time, ou edição de skill existente | 1 aprovação do dono da camada |
+| Alto | Camada `org`, `required: true`, skill com `scripts/` ou `allowed-tools` | Aprovação do dono da organização, por PR no repositório |
+
+- **Fonte da verdade:** um repositório git por organização. Uma proposta vira uma branch e um PR, quando há remoto configurado (GitHub, GitLab ou Azure Repos), ou uma proposta interna aprovada pelo painel, que gera um commit.
+- **Validações automáticas em toda proposta:** frontmatter válido, limites de tamanho, varredura de segredos, links quebrados e detecção de prompt injection óbvio. Se houver `tests/` na skill, os casos rodam.
+- Publicar muda o digest. Clientes que guardaram aprovação para a versão antiga precisam aprovar de novo, como a extensão manda.
+
+## Onboarding: "como você trabalha"
+
+No primeiro uso, `fireguild setup` (ou a skill `onboarding` pelo próprio agente) faz cinco coisas:
+
+1. Faz login por OAuth e escolhe a organização e o time.
+2. Configura a entrada MCP no cliente: Claude Code, Cursor, Codex ou Hermes.
+3. Instala os hooks de ciclo de vida, se a pessoa aceitar (ver 05).
+4. Faz uma entrevista curta para gerar o perfil pessoal na camada `user`: stack preferida, estilo de commit, idioma, nível de autonomia desejado e o que o agente deve sempre perguntar antes.
+5. Mostra as regras obrigatórias da organização, que não podem ser alteradas.
+
+O perfil gerado é uma skill `perfil-<usuario>` comum, editável e versionada.
+
+## Skills iniciais embutidas (pacote padrão)
+
+| Skill | Para |
+|---|---|
+| `onboarding` | Entrevista e configuração descritas acima |
+| `escrever-card` | Card com contexto, critérios de aceite testáveis e fora de escopo |
+| `revisar-pr` | Revisão contra critérios do card, padrões do repositório e segurança |
+| `registrar-decisao` | Gravar uma decisão técnica com contexto e alternativas na memória |
+| `propor-skill` | Transformar uma solução repetida numa skill nova |
+| `inicio-de-sessao` | Carregar contexto do projeto e memória de trabalho |

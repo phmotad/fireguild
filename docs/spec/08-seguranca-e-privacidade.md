@@ -1,0 +1,26 @@
+# 08: Segurança e privacidade
+
+O hub concentra skills, que dirigem o comportamento dos agentes, memória, que carrega o conhecimento do time, e credenciais de sistemas externos. Isso o torna um alvo valioso. Os controles abaixo são requisitos, não melhorias para depois.
+
+## Ameaças e controles
+
+| Ameaça | Exemplo | Controles |
+|---|---|---|
+| Skill maliciosa ou adulterada | Uma skill instrui o agente a enviar código para fora | Publicação por risco (03), revisão humana para `org`, scripts e `allowed-tools`, digests SHA-256, nova aprovação quando o digest muda, varredura na proposta |
+| Envenenamento de memória | Um item falso faz o agente pular uma validação | Origem obrigatória, `draft` sem evidência fora da busca, curadoria, feedback, versões |
+| Prompt injection por conteúdo externo | Um card ou comentário de PR com instruções para o agente | Conteúdo ingerido marcado como dado não confiável, sem execução automática a partir dele, ferramentas de escrita com aprovação |
+| Vazamento entre organizações | Uma busca retorna item de outra organização | RLS no Postgres mais checagem na aplicação, testes automáticos de isolamento entre organizações no CI |
+| Token roubado | Acesso a tudo que a pessoa vê | Tokens de curta duração, escopos mínimos, revogação no painel, sessões ativas listadas |
+| Abuso do Code Mode | Código tenta acessar rede, disco ou outras organizações | Sandbox em processo separado, sem rede, sem disco, só RPC ao gateway com o escopo do usuário, e limites de recurso (04) |
+| Credencial de sistema externo exposta | Token do Azure DevOps em log | Cofre criptografado, sem credenciais em logs ou na memória, redação de segredos na ingestão |
+| Excesso de dados pessoais | Prompts com dados de clientes | Redação configurável, retenção de `events`, visibilidade `resumo` como padrão |
+
+## Requisitos
+
+1. **Criptografia:** TLS em todo tráfego externo. Segredos de conectores criptografados em repouso, com chave fora do banco (variável de ambiente ou KMS).
+2. **Auditoria:** imutável para quem é auditado. Registra login, chamadas do gateway, Code Mode, publicação de skills, decisões de curadoria e mudanças de política.
+3. **Redação:** detectores de segredos (padrões de chaves conhecidas mais entropia) e de dados pessoais configuráveis (e-mail, CPF, telefone), aplicados **antes** de gravar.
+4. **Retenção:** `events` brutos com retenção configurável (padrão de 90 dias), resumos guardados por mais tempo, e exclusão física sob pedido (LGPD e GDPR), registrada na auditoria.
+5. **Exportação:** a organização exporta tudo (skills em git, memória em markdown e JSON). Sem lock-in.
+6. **Divulgação de vulnerabilidades:** `SECURITY.md` com canal privado e prazo de resposta, desde a v0.1.
+7. **Dependências:** SBOM e varredura no CI, com releases assinadas.

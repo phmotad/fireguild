@@ -1,0 +1,6 @@
+{$FIREGUILD_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy fireguild:8080 {
+		flush_interval -1
+	}
+}

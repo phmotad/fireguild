@@ -1,0 +1,6 @@
+/data/
+**/data/
+/fireguild
+/fireguild.exe
+deploy/.env
+deploy/fireguild.yaml

@@ -1,0 +1,123 @@
+# 05: Memória
+
+## Três camadas
+
+| Camada | O que guarda | Vida útil | Quem escreve |
+|---|---|---|---|
+| **Trabalho** (curto prazo) | O que a pessoa está fazendo agora: notas da sessão, tarefa atual, próximos passos | Dia ou semana, depois é consolidada | O agente, durante a sessão (`memoria_trabalho_anotar`), e os hooks |
+| **Episódica** | O que aconteceu: sessões, commits, PRs, cards, conversas, ligados por hash e id | Longa, com resumo e arquivamento progressivos | Ingestão (hooks e webhooks) e o resumidor de PR |
+| **Semântica e procedural** | O que o time sabe: decisões, gotchas, regras, fatos do domínio, conhecimento sobre módulos | Longa, enquanto for válido | Consolidação (como proposta) e agentes (`memoria_registrar`), sempre passando pela curadoria (06) |
+
+A memória de trabalho é um **documento markdown por pessoa, por projeto e por dia**, guardado no hub. Ela é privada para a pessoa por padrão, e o time vê um resumo. Na consolidação, o que importa sobe para a memória episódica e para a semântica.
+
+## O que **não** é indexado
+
+**O código-fonte não é indexado como RAG.** Ele muda o tempo todo, e um índice noturno já está desatualizado de manhã. Agentes de código leem o repositório ao vivo, com grep, LSP e leitura de arquivos. O hub guarda **conhecimento sobre o código**:
+
+- o resumo de cada PR mergeado (o que mudou e por quê), ligado ao commit, aos arquivos tocados, ao card e ao autor;
+- as decisões e os gotchas ligados a caminhos e símbolos;
+- um **mapa estrutural** opcional por repositório (módulos, símbolos públicos e dependências entre pacotes), gerado com tree-sitter a cada merge na branch principal. *Item para a v0.4 ou depois.*
+
+## Modelo de dados (Postgres)
+
+```
+orgs, teams, projects, users, memberships(role)
+
+memory_items
+  id, org_id, project_id?, team_id?, owner_user_id?
+  layer        -- working | episodic | semantic
+  kind         -- note | session | pr_summary | decision | gotcha | rule | fact | module_note
+  status       -- draft | active | needs_review | archived
+  visibility   -- private | team | org
+  title, body_md
+  provenance   -- jsonb: actor, client, session_id, commit_sha, pr_url, card_id, source_url
+  confidence   -- 0..1
+  valid_from, last_verified_at, created_at, updated_at
+  retrieved_count, useful_count
+  version, superseded_by?
+
+memory_versions   (item_id, version, body_md, changed_by, changed_at, reason)
+
+chunks
+  id, item_id, org_id, ord, text
+  embedding vector(N)
+  -- índice BM25 (pg_search) em text + campos de filtro; índice HNSW (pgvector) em embedding
+
+edges
+  org_id, src_type, src_id, rel, dst_type, dst_id, created_by, created_at
+  -- rel: supersedes | contradicts | confirms | touches_file | from_commit
+  --      | about_card | authored_by | mentions_entity | depends_on
+
+events  (bruto, append-only, com retenção configurável)
+  id, org_id, user_id, client, session_id, type, payload jsonb, ts
+```
+
+## Ingestão
+
+| Fonte | Como chega | O que vira |
+|---|---|---|
+| Hooks do agente de código: início de sessão, prompt, uso de ferramenta, compactação, fim de sessão | POST "dispare e esqueça" para `/hooks`, com token de serviço por usuário | `events`. No fim da sessão, um item `session` (episódico) com um resumo |
+| Ferramentas MCP de memória | Chamadas do agente | Notas de trabalho, e propostas semânticas como `draft` |
+| Webhook de git (push, PR aberto ou mergeado) | GitHub, GitLab ou Azure Repos | Item `pr_summary` no merge, com arestas para commit, arquivos, card e autor |
+| Webhook de tracker (card criado ou movido) | Azure Boards, Linear, Jira, GitHub Issues | Arestas card ↔ branch ↔ PR, usadas pelo painel e pela busca |
+
+Regras de ingestão:
+- **Idempotência:** uma chave natural por evento (por exemplo, `commit_sha` + tipo). Reprocessar não duplica.
+- **Redação antes de gravar:** segredos (tokens, chaves, senhas) e dados pessoais configuráveis são mascarados **antes** de chegar ao banco (ver 08).
+- **Hooks nunca bloqueiam o agente:** timeout curto. Se falhar, o evento é perdido e um contador registra a perda.
+
+## Busca híbrida
+
+```
+consulta
+  ├─ BM25 (pg_search)           top 50  ── nomes exatos, ids de card, mensagens de erro
+  ├─ vetor (pgvector, HNSW)     top 50  ── significado
+  └─ grafo (edges, 1-2 saltos)  top 50  ── vizinhos dos melhores itens das duas listas acima
+        │
+        ▼
+  RRF: score(d) = Σ peso_lista / (60 + posição_d_na_lista)
+        │
+        ▼
+  filtros (org, projeto, visibilidade, status=active) aplicados ANTES do ranking
+        │
+        ▼
+  reranker opcional (cross-encoder), só se o conjunto de referência mostrar ganho
+```
+
+- **Filtros antes do ranking:** um item fora do escopo do usuário nunca entra numa lista.
+- **O grafo vem de relações que o sistema já conhece** (commit, arquivo, card, PR, autor, links tipados). Não há extração de entidades por LLM na v1. Ela só entra se o conjunto de referência mostrar falhas em perguntas de vários saltos que o híbrido não resolve.
+- **Pesos e k** ficam configuráveis por organização, e o conjunto de referência decide os valores (ver 06).
+
+## Montagem de contexto
+
+`contexto_inicio_sessao(projeto)` devolve um pacote com orçamento de tokens configurável (padrão: 2.000):
+
+1. as regras obrigatórias da organização e do time (camada `org` e `required`);
+2. a memória de trabalho da pessoa das últimas 48 h nesse projeto;
+3. os itens semânticos mais usados e mais recentes do projeto;
+4. os cards abertos atribuídos à pessoa, com as decisões ligadas a eles.
+
+Cada item vem com o id, para o agente citar e para o hub contar `useful_count` quando ele for citado.
+
+## Ferramentas MCP de memória
+
+| Ferramenta | Descrição |
+|---|---|
+| `contexto_inicio_sessao` | Pacote de contexto descrito acima |
+| `memoria_buscar` | Busca híbrida com filtros (`tipo`, `projeto`, `desde`) |
+| `memoria_ler` | Item completo, com origem, versões e arestas |
+| `memoria_registrar` | Grava decisão, gotcha, fato ou regra como `draft`, com evidência obrigatória |
+| `memoria_trabalho_anotar` | Anexa à nota de trabalho do dia |
+| `memoria_trabalho_ler` | Lê a nota de trabalho (da pessoa, ou o resumo do time) |
+| `memoria_feedback` | Marca um item como útil, errado ou desatualizado, o que alimenta a curadoria |
+
+## Consolidação
+
+| Gatilho | Job | Saída |
+|---|---|---|
+| PR mergeado | Resumir o diff e a descrição, ligar a card e arquivos | `pr_summary` (episódico, `active`) |
+| Fim de sessão | Resumir a sessão a partir dos eventos | `session` (episódico, `active`) |
+| Diário (horário configurável) | Ler a memória de trabalho e os episódios do dia, extrair decisões, gotchas e regras candidatas | Propostas semânticas (`draft`) que vão para a curadoria |
+| Semanal | Curadoria completa (06) | Propostas de mesclar, arquivar e promover |
+
+O LLM usado na consolidação é configurável (API ou modelo local). Cada execução registra o custo. Sem LLM configurado, a ingestão, a busca e a curadoria determinística continuam funcionando, e só a extração semântica fica desligada.
