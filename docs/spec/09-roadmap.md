@@ -6,13 +6,17 @@ Uma versão de cada vez, cada uma utilizável por si só. Antes de abrir o repos
 
 **Entrega:** um servidor numa VPS que serve as skills da organização a qualquer cliente MCP, com propostas revisadas.
 
-- Endpoint MCP (Streamable HTTP) com OAuth 2.1 (servidor de autorização embutido), organizações, times e papéis.
-- Extensão Skills (`skills/list`, `skills/get`, `skill://`, digests) e as ferramentas alternativas (`skills_listar`, `skills_buscar`, `skills_ler`, `skills_propor`).
-- Camadas org → team → user, com `required`.
-- Repositório git por organização como fonte da verdade, propostas como PR (GitHub, GitLab ou Azure Repos) ou aprovadas pelo painel.
-- `fireguild setup` para Claude Code, Cursor, Codex e Hermes, com a skill `onboarding`.
-- Painel mínimo: login, catálogo de skills, fila de propostas, usuários e auditoria.
-- `docker compose` com Caddy e Postgres, backup e restauração documentados.
+A v0.1 sai em fatias, cada uma testada de ponta a ponta:
+
+| Fatia | Conteúdo | Estado |
+|---|---|---|
+| 1 | Endpoint MCP, skills em camadas num repositório git, busca, propostas como branch, tokens estáticos, auditoria | Feita |
+| 2 | Cadastro em banco: contas, organizações, membros, times, **projetos**, concessões, papéis (11), tokens com escopo e validade, contas de serviço, camada de skills de projeto, revisão por MCP com quatro olhos | Em andamento |
+| 3 | OAuth 2.1 (servidor de autorização embutido, PKCE, metadados do recurso protegido) e `fireguild setup` para Claude Code, Cursor, Codex e Hermes, com detecção do projeto pelo `git remote` | |
+| 4 | Painel mínimo: login, catálogo de skills, fila de propostas, membros, projetos e auditoria | |
+| 5 | Extensão Skills (`skills/list`, `skills/get`) quando o SDK suportar, propostas como PR (GitHub, GitLab, Azure Repos), backup e restauração | |
+
+As ferramentas MCP têm nomes em inglês (`skills_list`, `skills_search`, `skills_read`, `skills_propose`, `skills_proposals`, `skills_review`, `projects_list`, `whoami`).
 
 **Critério de pronto:**
 - Um time de 3 pessoas usa as mesmas skills em pelo menos 3 clientes diferentes.
@@ -38,6 +42,7 @@ Uma versão de cada vez, cada uma utilizável por si só. Antes de abrir o repos
 
 ## v0.4: Gateway e Code Mode
 
+- Cadastro de conectores com concessões por projeto, time e pessoa (11).
 - Conectores (MCP remoto, MCP local em container, OpenAPI), credenciais em nome do usuário, perfis de ferramentas e busca de ferramentas.
 - Code Mode com sandbox em processo separado e seus limites.
 - Hooks de Cursor e Codex.

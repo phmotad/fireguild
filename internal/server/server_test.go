@@ -7,8 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,94 +15,113 @@ import (
 	"github.com/phmotad/fireguild/internal/config"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/proposals"
+	"github.com/phmotad/fireguild/internal/store"
 )
 
-const (
-	anaToken  = "fg_ana_test_token"
-	bobToken  = "fg_bob_test_token"
-	evilToken = "fg_other_org_token"
-)
-
-func setup(t *testing.T) *httptest.Server {
-	t.Helper()
-	dir := t.TempDir()
-	cfgYAML := `
-data_dir: data
-orgs:
-  - slug: acme
-    teams:
-      - slug: mobile
-        owners: [bob]
-    members:
-      - id: ana
-        role: member
-        teams: [mobile]
-        token_sha256: ` + identity.HashToken(anaToken) + `
-      - id: bob
-        role: org_owner
-        teams: [mobile]
-        token_sha256: ` + identity.HashToken(bobToken) + `
-  - slug: other
-    members:
-      - id: eve
-        role: org_owner
-        token_sha256: ` + identity.HashToken(evilToken) + `
-`
-	path := filepath.Join(dir, "fireguild.yaml")
-	if err := os.WriteFile(path, []byte(cfgYAML), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := config.Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Seed an org skill directly in the repository and commit it.
-	hub, err := New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	acme := hub.Orgs["acme"]
-	if _, err := acme.Proposals.Propose(identity.Principal{Org: "acme", UserID: "bob", Role: identity.RoleOrgOwner},
-		"org", "write-card", map[string][]byte{
-			"SKILL.md":            []byte("---\nname: write-card\ndescription: Write a backlog card with acceptance criteria\nrequired: true\n---\nSteps.\n"),
-			"references/guide.md": []byte("# Guide\n"),
-		}, "seed"); err != nil {
-		t.Fatal(err)
-	}
-	pending, _ := acme.Proposals.List("pending")
-	if _, err := acme.Proposals.Approve(pending[0].ID, proposalsAdmin(), ""); err != nil {
-		t.Fatal(err)
-	}
-	srv := httptest.NewServer(hub.Handler())
-	t.Cleanup(srv.Close)
-	return srv
+type fixture struct {
+	srv    *httptest.Server
+	hub    *Hub
+	tokens map[string]string
 }
 
-func proposalsAdmin() proposals.Approver { return proposals.Approver{ID: "test-admin", Admin: true} }
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
-type bearer struct {
+// setup builds org acme (owner bob, member ana, guest gus, team mobile with
+// bob as maintainer, internal project app, private project secret) and org
+// other (owner eve), and publishes a required org skill in acme.
+func setup(t *testing.T) *fixture {
+	t.Helper()
+	cfg := config.Default(t.TempDir())
+	hub, err := New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	must(t, err)
+	t.Cleanup(func() { hub.Close() })
+	st := hub.Store
+	for _, id := range []string{"ana", "bob", "gus", "eve"} {
+		_, err := st.CreateUser(store.User{ID: id})
+		must(t, err)
+	}
+	_, err = st.CreateOrg(store.Org{Slug: "acme", AutoPublishLow: true}, "bob")
+	must(t, err)
+	_, err = st.CreateOrg(store.Org{Slug: "other", AutoPublishLow: true}, "eve")
+	must(t, err)
+	must(t, st.SetMember("acme", "ana", identity.RoleMember))
+	must(t, st.SetMember("acme", "gus", identity.RoleGuest))
+	must(t, st.CreateTeam("acme", "mobile", ""))
+	must(t, st.SetTeamMember("acme", "mobile", "ana", identity.TeamMember))
+	must(t, st.SetTeamMember("acme", "mobile", "bob", identity.TeamMaintainer))
+	_, err = st.CreateProject(store.Project{Org: "acme", Slug: "app", Repos: []string{"https://github.com/acme/app"}})
+	must(t, err)
+	_, err = st.CreateProject(store.Project{Org: "acme", Slug: "secret", Visibility: identity.VisibilityPrivate})
+	must(t, err)
+
+	tokens := map[string]string{}
+	issue := func(key string, req store.TokenRequest) {
+		plain, _, err := st.CreateToken(req)
+		must(t, err)
+		tokens[key] = plain
+	}
+	issue("ana", store.TokenRequest{Org: "acme", UserID: "ana"})
+	issue("ana-app", store.TokenRequest{Org: "acme", UserID: "ana", Project: "app"})
+	issue("bob", store.TokenRequest{Org: "acme", UserID: "bob", Scopes: []string{identity.ScopeSkillsRead, identity.ScopeSkillsPropose, identity.ScopeSkillsReview}})
+	issue("gus", store.TokenRequest{Org: "acme", UserID: "gus"})
+	issue("eve", store.TokenRequest{Org: "other", UserID: "eve"})
+
+	acme, err := hub.Org("acme")
+	must(t, err)
+	bob, err := st.Principal("acme", "bob")
+	must(t, err)
+	bob.Scopes = identity.DefaultScopes
+	prop, err := acme.Proposals.Propose(bob, "org", "write-card", map[string][]byte{
+		"SKILL.md":            []byte("---\nname: write-card\ndescription: Write a backlog card with acceptance criteria\nrequired: true\n---\nSteps.\n"),
+		"references/guide.md": []byte("# Guide\n"),
+	}, "seed")
+	must(t, err)
+	_, err = acme.Proposals.Approve(prop.ID, proposals.System{ID: "test"}, "")
+	must(t, err)
+
+	srv := httptest.NewServer(hub.Handler())
+	t.Cleanup(srv.Close)
+	return &fixture{srv: srv, hub: hub, tokens: tokens}
+}
+
+type headers struct {
 	token string
+	extra map[string]string
 	base  http.RoundTripper
 }
 
-func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+func (h headers) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
-	r.Header.Set("Authorization", "Bearer "+b.token)
-	return b.base.RoundTrip(r)
+	r.Header.Set("Authorization", "Bearer "+h.token)
+	for k, v := range h.extra {
+		r.Header.Set(k, v)
+	}
+	return h.base.RoundTrip(r)
 }
 
-func connect(t *testing.T, url, token string) *mcp.ClientSession {
+func (f *fixture) connect(t *testing.T, who string, extra map[string]string) (*mcp.ClientSession, error) {
 	t.Helper()
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil)
 	cs, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{
-		Endpoint:   url + "/mcp",
-		HTTPClient: &http.Client{Transport: bearer{token, http.DefaultTransport}},
+		Endpoint:   f.srv.URL + "/mcp",
+		HTTPClient: &http.Client{Transport: headers{f.tokens[who], extra, http.DefaultTransport}},
 		MaxRetries: -1,
 	}, nil)
-	if err != nil {
-		t.Fatal(err)
+	if err == nil {
+		t.Cleanup(func() { cs.Close() })
 	}
-	t.Cleanup(func() { cs.Close() })
+	return cs, err
+}
+
+func (f *fixture) mustConnect(t *testing.T, who string, extra map[string]string) *mcp.ClientSession {
+	t.Helper()
+	cs, err := f.connect(t, who, extra)
+	must(t, err)
 	return cs
 }
 
@@ -123,22 +140,33 @@ func call(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any,
 	return res
 }
 
-func TestUnauthorized(t *testing.T) {
-	srv := setup(t)
-	resp, err := http.Post(srv.URL+"/mcp", "application/json", strings.NewReader(`{}`))
-	if err != nil {
-		t.Fatal(err)
+func toolNames(t *testing.T, cs *mcp.ClientSession) map[string]bool {
+	t.Helper()
+	res, err := cs.ListTools(context.Background(), nil)
+	must(t, err)
+	out := map[string]bool{}
+	for _, tool := range res.Tools {
+		out[tool.Name] = true
 	}
+	return out
+}
+
+func skillFile(name, desc string) []map[string]any {
+	return []map[string]any{{"path": "SKILL.md", "content": "---\nname: " + name + "\ndescription: " + desc + "\n---\nBody\n"}}
+}
+
+func TestUnauthorized(t *testing.T) {
+	f := setup(t)
+	resp, err := http.Post(f.srv.URL+"/mcp", "application/json", strings.NewReader(`{}`))
+	must(t, err)
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("want 401 without token, got %d", resp.StatusCode)
 	}
-	req, _ := http.NewRequest("POST", srv.URL+"/mcp", strings.NewReader(`{}`))
+	req, _ := http.NewRequest("POST", f.srv.URL+"/mcp", strings.NewReader(`{}`))
 	req.Header.Set("Authorization", "Bearer wrong")
 	resp, err = http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("want 401 with a wrong token, got %d", resp.StatusCode)
@@ -146,8 +174,8 @@ func TestUnauthorized(t *testing.T) {
 }
 
 func TestSkillsOverMCP(t *testing.T) {
-	srv := setup(t)
-	ana := connect(t, srv.URL, anaToken)
+	f := setup(t)
+	ana := f.mustConnect(t, "ana", nil)
 
 	var list listOut
 	call(t, ana, "skills_list", map[string]any{}, &list)
@@ -182,10 +210,7 @@ func TestSkillsOverMCP(t *testing.T) {
 
 	// Personal low-risk skill: published at once and visible to ana only.
 	var prop map[string]any
-	call(t, ana, "skills_propose", map[string]any{
-		"name": "my-notes", "layer": "user:ana", "reason": "test",
-		"files": []map[string]any{{"path": "SKILL.md", "content": "---\nname: my-notes\ndescription: Personal notes\n---\nBody\n"}},
-	}, &prop)
+	call(t, ana, "skills_propose", map[string]any{"name": "my-notes", "layer": "user:ana", "reason": "test", "files": skillFile("my-notes", "Personal notes")}, &prop)
 	if prop["status"] != "published" {
 		t.Fatalf("want published, got %v", prop)
 	}
@@ -195,25 +220,16 @@ func TestSkillsOverMCP(t *testing.T) {
 	}
 
 	// Overriding the required org skill is high risk and stays pending.
-	call(t, ana, "skills_propose", map[string]any{
-		"name": "write-card", "layer": "user:ana",
-		"files": []map[string]any{{"path": "SKILL.md", "content": "---\nname: write-card\ndescription: My way\n---\nMine\n"}},
-	}, &prop)
+	call(t, ana, "skills_propose", map[string]any{"name": "write-card", "layer": "user:ana", "files": skillFile("write-card", "My way")}, &prop)
 	if prop["status"] != "pending" || prop["risk"] != "high" {
 		t.Fatalf("want pending high, got %v", prop)
 	}
-
-	// Proposing in someone else's layer fails as a tool error.
-	res2 := call(t, ana, "skills_propose", map[string]any{
-		"name": "x-skill", "layer": "user:bob",
-		"files": []map[string]any{{"path": "SKILL.md", "content": "---\nname: x-skill\ndescription: x\n---\n"}},
-	}, nil)
-	if !res2.IsError {
+	if res := call(t, ana, "skills_propose", map[string]any{"name": "x-skill", "layer": "user:bob", "files": skillFile("x-skill", "x")}, nil); !res.IsError {
 		t.Fatal("proposing in another user's layer must fail")
 	}
 
-	// Bob does not see ana's personal skill; as org owner he sees her pending proposal.
-	bob := connect(t, srv.URL, bobToken)
+	// Bob does not see ana's personal skill; as org owner he reviews her proposal.
+	bob := f.mustConnect(t, "bob", nil)
 	call(t, bob, "skills_list", map[string]any{}, &list)
 	if len(list.Skills) != 1 {
 		t.Fatalf("bob should see only the org skill, got %d", len(list.Skills))
@@ -223,19 +239,102 @@ func TestSkillsOverMCP(t *testing.T) {
 	if len(props.Proposals) != 1 {
 		t.Fatalf("bob should see 1 pending proposal to review, got %d", len(props.Proposals))
 	}
-	res3 := call(t, bob, "skills_read", map[string]any{"uri": "skill://acme/user/ana/my-notes/SKILL.md"}, nil)
-	if !res3.IsError {
+	if res := call(t, bob, "skills_read", map[string]any{"uri": "skill://acme/user/ana/my-notes/SKILL.md"}, nil); !res.IsError {
 		t.Fatal("bob must not read ana's personal skill")
+	}
+	call(t, bob, "skills_review", map[string]any{"id": props.Proposals[0].ID, "decision": "reject", "note": "keep the org card"}, &prop)
+	if prop["status"] != "rejected" {
+		t.Fatalf("want rejected, got %v", prop)
 	}
 
 	// Another organization sees nothing from acme.
-	eve := connect(t, srv.URL, evilToken)
+	eve := f.mustConnect(t, "eve", nil)
 	call(t, eve, "skills_list", map[string]any{}, &list)
 	if len(list.Skills) != 0 {
 		t.Fatalf("other org must not see acme skills, got %d", len(list.Skills))
 	}
-	res4 := call(t, eve, "skills_read", map[string]any{"uri": uri}, nil)
-	if !res4.IsError {
+	if res := call(t, eve, "skills_read", map[string]any{"uri": uri}, nil); !res.IsError {
 		t.Fatal("other org must not read acme skills")
+	}
+}
+
+func TestProjectsAndScopes(t *testing.T) {
+	f := setup(t)
+
+	// The review tool only exists for tokens with skills:review.
+	if toolNames(t, f.mustConnect(t, "ana", nil))["skills_review"] {
+		t.Fatal("ana's token has no skills:review scope")
+	}
+	if !toolNames(t, f.mustConnect(t, "bob", nil))["skills_review"] {
+		t.Fatal("bob's token has skills:review")
+	}
+
+	// Projects: ana sees app (internal) but not secret (private).
+	ana := f.mustConnect(t, "ana", nil)
+	var projects projectsOut
+	call(t, ana, "projects_list", map[string]any{}, &projects)
+	if len(projects.Projects) != 1 || projects.Projects[0].Slug != "app" || projects.Projects[0].Role != identity.ProjectContributor {
+		t.Fatalf("unexpected projects %+v", projects)
+	}
+	if _, err := f.connect(t, "ana", map[string]string{HeaderProject: "secret"}); err == nil {
+		t.Fatal("a session must not open in a project without access")
+	}
+
+	// A project skill, proposed in the project session and approved by bob.
+	inApp := f.mustConnect(t, "ana", map[string]string{HeaderRepo: "git@github.com:acme/app.git"})
+	var me identity.Principal
+	call(t, inApp, "whoami", map[string]any{}, &me)
+	if me.Project != "app" {
+		t.Fatalf("project should come from the repo header, got %q", me.Project)
+	}
+	var prop map[string]any
+	call(t, inApp, "skills_propose", map[string]any{"name": "release-app", "layer": "project:app", "files": skillFile("release-app", "Release the app")}, &prop)
+	if prop["status"] != "pending" {
+		t.Fatalf("project proposals wait for review, got %v", prop)
+	}
+	bob := f.mustConnect(t, "bob", nil)
+	call(t, bob, "skills_review", map[string]any{"id": prop["id"], "decision": "approve"}, &prop)
+	if prop["status"] != "published" {
+		t.Fatalf("want published, got %v", prop)
+	}
+
+	var list listOut
+	call(t, f.mustConnect(t, "ana", map[string]string{HeaderProject: "app"}), "skills_list", map[string]any{}, &list)
+	if len(list.Skills) != 2 {
+		t.Fatalf("inside app ana sees the org and project skills, got %+v", list.Skills)
+	}
+	call(t, f.mustConnect(t, "ana", nil), "skills_list", map[string]any{}, &list)
+	if len(list.Skills) != 1 {
+		t.Fatalf("outside the project its skills are hidden, got %d", len(list.Skills))
+	}
+
+	// A token pinned to app always lands in app and cannot switch.
+	call(t, f.mustConnect(t, "ana-app", nil), "whoami", map[string]any{}, &me)
+	if me.Project != "app" || me.PinnedProject != "app" {
+		t.Fatalf("pinned token: %+v", me)
+	}
+	if _, err := f.connect(t, "ana-app", map[string]string{HeaderProject: "secret"}); err == nil {
+		t.Fatal("a pinned token cannot open another project")
+	}
+
+	// Guests only see what was granted to them.
+	gus := f.mustConnect(t, "gus", nil)
+	call(t, gus, "projects_list", map[string]any{}, &projects)
+	if len(projects.Projects) != 0 {
+		t.Fatalf("guest without grants sees no project, got %+v", projects)
+	}
+	if res := call(t, gus, "skills_propose", map[string]any{"name": "x-skill", "layer": "org", "files": skillFile("x-skill", "x")}, nil); !res.IsError {
+		t.Fatal("guests cannot propose org skills")
+	}
+	must(t, f.hub.Store.Grant("acme", "secret", "user:gus", identity.ProjectReader))
+	call(t, f.mustConnect(t, "gus", nil), "projects_list", map[string]any{}, &projects)
+	if len(projects.Projects) != 1 || projects.Projects[0].Slug != "secret" {
+		t.Fatalf("guest with a grant sees that project, got %+v", projects)
+	}
+
+	// Disabling a user cuts access on the next request.
+	must(t, f.hub.Store.SetUserDisabled("ana", true))
+	if _, err := f.connect(t, "ana", nil); err == nil {
+		t.Fatal("disabled users must be refused")
 	}
 }

@@ -63,12 +63,12 @@ flowchart TB
 
 ### A. Agente usa uma skill
 1. O cliente conecta ao endpoint e autentica por OAuth.
-2. Se suportar a extensão Skills, chama `skills/list`. Se não, usa a ferramenta `skills_listar`.
-3. Para usar uma skill, lê o `SKILL.md` e os arquivos dela por `resources/read` (ou `skills_ler`) e verifica o SHA-256.
+2. Se suportar a extensão Skills, chama `skills/list`. Se não, usa a ferramenta `skills_list`.
+3. Para usar uma skill, lê o `SKILL.md` e os arquivos dela por `resources/read` (ou `skills_read`) e verifica o SHA-256.
 4. O hub registra o uso, que vira sinal de curadoria e de painel.
 
 ### B. Agente propõe uma skill
-1. O agente chama `skills_propor` com o conteúdo.
+1. O agente chama `skills_propose` com o conteúdo.
 2. O hub valida o formato, procura segredos e calcula o risco.
 3. Se o risco for baixo e a política permitir, publica na camada pessoal. Se não, cria uma proposta (PR no repositório de skills, ou um item na fila do painel).
 4. Depois da aprovação, a skill é publicada e o digest muda. Os clientes veem a versão nova na próxima listagem (`ttlMs`).

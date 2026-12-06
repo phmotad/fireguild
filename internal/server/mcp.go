@@ -20,7 +20,8 @@ import (
 
 const instructions = `FireGuild serves your organization's shared skills.
 Before starting a task, call skills_search (or skills_list) to find a skill that covers it, then skills_read its SKILL.md and follow it.
-When you solve something your team will repeat, propose a skill with skills_propose. Proposals in your own layer (user:<you>) may be published right away; team and org proposals wait for review.`
+When you solve something your team will repeat, propose a skill with skills_propose. Proposals in your own layer (user:<you>) may be published right away; team, project and org proposals wait for review.
+Call whoami to see your role, teams and the session's project, and projects_list for the projects you can work on.`
 
 // SkillSummary describes a skill in a viewer's effective set.
 type SkillSummary struct {
@@ -38,7 +39,7 @@ type SkillSummary struct {
 }
 
 type listIn struct {
-	Layer  string `json:"layer,omitempty" jsonschema:"only skills from this layer: org, team:<slug> or user:<id>"`
+	Layer  string `json:"layer,omitempty" jsonschema:"only skills from this layer: org, team:<slug>, project:<slug> or user:<id>"`
 	Filter string `json:"filter,omitempty" jsonschema:"only skills whose name or description contains this text"`
 }
 
@@ -87,7 +88,7 @@ type proposeFile struct {
 
 type proposeIn struct {
 	Name   string        `json:"name" jsonschema:"skill name: lowercase letters, digits and hyphens; must match the frontmatter name"`
-	Layer  string        `json:"layer" jsonschema:"org, team:<slug> or user:<your id>"`
+	Layer  string        `json:"layer" jsonschema:"org, team:<slug>, project:<slug> or user:<your id>"`
 	Files  []proposeFile `json:"files" jsonschema:"every file of the skill, including SKILL.md with name and description in its frontmatter; replaces the whole skill"`
 	Reason string        `json:"reason,omitempty" jsonschema:"why this skill is needed or what changed"`
 }
@@ -100,11 +101,116 @@ type proposalsOut struct {
 	Proposals []*proposals.Proposal `json:"proposals"`
 }
 
+type reviewIn struct {
+	ID       string `json:"id" jsonschema:"proposal id"`
+	Decision string `json:"decision" jsonschema:"approve or reject"`
+	Note     string `json:"note,omitempty" jsonschema:"why; recorded with the decision"`
+}
+
+type emptyIn struct{}
+
+type projectOut struct {
+	Slug        string   `json:"slug"`
+	Name        string   `json:"name,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Role        string   `json:"role" jsonschema:"your role: reader, contributor or maintainer"`
+	Visibility  string   `json:"visibility"`
+	Repos       []string `json:"repos"`
+	Current     bool     `json:"current,omitempty" jsonschema:"this is the session's project"`
+}
+
+type projectsOut struct {
+	Projects []projectOut `json:"projects"`
+}
+
+// newMCPServer builds the MCP server for one session. Tools are registered
+// according to the token's scopes, so a read-only token never sees propose
+// or review tools.
 func (h *Hub) newMCPServer(org *Org, p identity.Principal) *mcp.Server {
-	viewer := skills.Viewer{UserID: p.UserID, Teams: p.Teams}
-	cat := org.Catalog
 	srv := mcp.NewServer(&mcp.Implementation{Name: "fireguild", Version: Version}, &mcp.ServerOptions{Instructions: instructions})
 
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "whoami",
+		Description: "Show who you are in this organization: role, teams, project roles, token scopes and the session's project.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(context.Context, *mcp.CallToolRequest, emptyIn) (*mcp.CallToolResult, identity.Principal, error) {
+		return nil, p, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "projects_list",
+		Description: "List the projects you can work on, with your role and their repositories. " +
+			"To work in one, connect with the Fireguild-Project header (fireguild setup writes it from the git remote).",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(context.Context, *mcp.CallToolRequest, emptyIn) (*mcp.CallToolResult, projectsOut, error) {
+		all, err := h.Store.ListProjects(org.Slug)
+		if err != nil {
+			return nil, projectsOut{}, err
+		}
+		out := projectsOut{Projects: []projectOut{}}
+		for _, pr := range all {
+			role := p.ProjectRole(pr.Slug)
+			if role == "" {
+				continue
+			}
+			out.Projects = append(out.Projects, projectOut{Slug: pr.Slug, Name: pr.Name, Description: pr.Description,
+				Role: role, Visibility: pr.Visibility, Repos: pr.Repos, Current: pr.Slug == p.Project})
+		}
+		return nil, out, nil
+	})
+
+	if p.HasScope(identity.ScopeSkillsRead) {
+		h.addReadTools(srv, org, p)
+	}
+	if p.HasScope(identity.ScopeSkillsPropose) {
+		addProposeTool(srv, org, p)
+	}
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "skills_proposals",
+		Description: "List your proposals and the ones you are allowed to review.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in proposalsIn) (*mcp.CallToolResult, proposalsOut, error) {
+		status := in.Status
+		if status == "" {
+			status = proposals.StatusPending
+		}
+		all, err := org.Proposals.List(status)
+		if err != nil {
+			return nil, proposalsOut{}, err
+		}
+		out := proposalsOut{Proposals: []*proposals.Proposal{}}
+		for _, prop := range all {
+			if prop.Author == p.UserID || proposals.CanDecide(p, prop) {
+				out.Proposals = append(out.Proposals, prop)
+			}
+		}
+		return nil, out, nil
+	})
+
+	if p.HasScope(identity.ScopeSkillsReview) {
+		mcp.AddTool(srv, &mcp.Tool{
+			Name: "skills_review",
+			Description: "Approve or reject a pending skill proposal you are allowed to review. Nobody reviews their own proposal. " +
+				"Approving publishes the skill to everyone in its layer.",
+		}, func(_ context.Context, _ *mcp.CallToolRequest, in reviewIn) (*mcp.CallToolResult, *proposals.Proposal, error) {
+			switch in.Decision {
+			case "approve":
+				prop, err := org.Proposals.Approve(in.ID, p, in.Note)
+				return nil, prop, err
+			case "reject":
+				prop, err := org.Proposals.Reject(in.ID, p, in.Note)
+				return nil, prop, err
+			}
+			return nil, nil, fmt.Errorf("decision must be approve or reject")
+		})
+	}
+	return srv
+}
+
+func (h *Hub) addReadTools(srv *mcp.Server, org *Org, p identity.Principal) {
+	viewer := p.Viewer()
+	cat := org.Catalog
 	summarize := func(r skills.Resolved) SkillSummary {
 		md, _ := r.File(skills.SkillFile)
 		return SkillSummary{
@@ -117,7 +223,7 @@ func (h *Hub) newMCPServer(org *Org, p identity.Principal) *mcp.Server {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "skills_list",
-		Description: "List the skills that apply to you (your effective set after org, team and personal layers are resolved).",
+		Description: "List the skills that apply to you (your effective set after org, team, project and personal layers are resolved).",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, in listIn) (*mcp.CallToolResult, listOut, error) {
 		out := listOut{Skills: []SkillSummary{}}
@@ -178,48 +284,6 @@ func (h *Hub) newMCPServer(org *Org, p identity.Principal) *mcp.Server {
 		return nil, out, nil
 	})
 
-	mcp.AddTool(srv, &mcp.Tool{
-		Name: "skills_propose",
-		Description: "Propose a new skill or a new version of one. The files replace the whole skill. " +
-			"Low-risk changes in your own layer may be published at once; team and org changes, scripts and allowed-tools wait for review.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, in proposeIn) (*mcp.CallToolResult, *proposals.Proposal, error) {
-		files := map[string][]byte{}
-		for _, f := range in.Files {
-			if _, dup := files[f.Path]; dup {
-				return nil, nil, fmt.Errorf("file %s is listed twice", f.Path)
-			}
-			files[f.Path] = []byte(f.Content)
-		}
-		prop, err := org.Proposals.Propose(p, in.Layer, in.Name, files, in.Reason)
-		if err != nil {
-			return nil, nil, err
-		}
-		return nil, prop, nil
-	})
-
-	mcp.AddTool(srv, &mcp.Tool{
-		Name:        "skills_proposals",
-		Description: "List your proposals and the ones you are allowed to review.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(_ context.Context, _ *mcp.CallToolRequest, in proposalsIn) (*mcp.CallToolResult, proposalsOut, error) {
-		status := in.Status
-		if status == "" {
-			status = proposals.StatusPending
-		}
-		all, err := org.Proposals.List(status)
-		if err != nil {
-			return nil, proposalsOut{}, err
-		}
-		reviewer := proposals.Approver{ID: p.UserID, Admin: p.Role == identity.RoleOrgOwner, Owns: p.Owns}
-		out := proposalsOut{Proposals: []*proposals.Proposal{}}
-		for _, prop := range all {
-			if prop.Author == p.UserID || reviewer.CanDecide(prop) {
-				out.Proposals = append(out.Proposals, prop)
-			}
-		}
-		return nil, out, nil
-	})
-
 	// Effective skill files are also exposed as MCP resources, so clients
 	// that browse resources (and the Skills extension, which builds on them)
 	// see the same set. The list is taken when the session starts; reads are live.
@@ -252,7 +316,27 @@ func (h *Hub) newMCPServer(org *Org, p identity.Principal) *mcp.Server {
 			})
 		}
 	}
-	return srv
+}
+
+func addProposeTool(srv *mcp.Server, org *Org, p identity.Principal) {
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "skills_propose",
+		Description: "Propose a new skill or a new version of one. The files replace the whole skill. " +
+			"Low-risk changes in your own layer may be published at once; team, project and org changes, scripts and allowed-tools wait for review.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in proposeIn) (*mcp.CallToolResult, *proposals.Proposal, error) {
+		files := map[string][]byte{}
+		for _, f := range in.Files {
+			if _, dup := files[f.Path]; dup {
+				return nil, nil, fmt.Errorf("file %s is listed twice", f.Path)
+			}
+			files[f.Path] = []byte(f.Content)
+		}
+		prop, err := org.Proposals.Propose(p, in.Layer, in.Name, files, in.Reason)
+		if err != nil {
+			return nil, nil, err
+		}
+		return nil, prop, nil
+	})
 }
 
 func mimeOf(rel string) string {

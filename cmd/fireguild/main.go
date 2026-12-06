@@ -1,4 +1,8 @@
-// Command fireguild runs the FireGuild server and its admin commands.
+// Command fireguild runs the FireGuild server and administers it.
+//
+// Administration runs on the server host, against the same data directory
+// (for example with docker compose exec). It acts as the instance itself,
+// so every change is recorded in the audit log as cli:<os user>.
 package main
 
 import (
@@ -7,66 +11,110 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"os/user"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/phmotad/fireguild/internal/audit"
 	"github.com/phmotad/fireguild/internal/config"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/proposals"
 	"github.com/phmotad/fireguild/internal/server"
+	"github.com/phmotad/fireguild/internal/store"
 )
 
 const usage = `FireGuild: one MCP endpoint for your team's skills.
 
-Usage:
-  fireguild serve      [-config fireguild.yaml]
-  fireguild token new
-  fireguild proposals list    [-config f] -org <slug> [-status pending|published|rejected]
-  fireguild proposals approve [-config f] -org <slug> -id <id> [-note text]
-  fireguild proposals reject  [-config f] -org <slug> -id <id> [-note text]
+Server
+  fireguild serve
+  fireguild init      -user <id> [-name n] [-email e]          first superadmin
   fireguild version
 
-The config path can also be set with FIREGUILD_CONFIG.
+Accounts (instance)
+  fireguild users add      -user <id> [-name n] [-email e] [-superadmin]
+  fireguild users list
+  fireguild users disable  -user <id>                          revokes all tokens
+  fireguild users enable   -user <id>
+  fireguild users superadmin -user <id> [-off]
+
+Organizations
+  fireguild orgs add       -org <slug> -owner <user> [-name n] [-auto-publish=false]
+  fireguild orgs list
+  fireguild orgs set       -org <slug> -auto-publish=<bool>
+  fireguild members set    -org o -user u -role owner|admin|member|guest
+  fireguild members remove -org o -user u
+  fireguild members list   -org o
+  fireguild service-accounts add -org o -user <id> [-name n] [-role member]
+
+Teams
+  fireguild teams add      -org o -team t [-name n]
+  fireguild teams list     -org o
+  fireguild teams member   -org o -team t -user u [-role member|maintainer]
+  fireguild teams unmember -org o -team t -user u
+
+Projects
+  fireguild projects add    -org o -project p [-name n] [-description d]
+                            [-visibility internal|private] [-default-role reader|contributor|maintainer]
+                            [-repo url]...
+  fireguild projects list   -org o
+  fireguild projects show   -org o -project p
+  fireguild projects set    -org o -project p -visibility v -default-role r
+  fireguild projects repo   -org o -project p -add url | -remove url
+  fireguild projects grant  -org o -project p -subject user:<id>|team:<slug> -role r
+  fireguild projects revoke -org o -project p -subject user:<id>|team:<slug>
+
+Tokens
+  fireguild tokens new    -org o -user u [-name n] [-scopes skills:read,skills:propose]
+                          [-project p] [-ttl 90d]
+  fireguild tokens list   -org o [-user u]
+  fireguild tokens revoke -id <token id>
+
+Skill proposals
+  fireguild proposals list    -org o [-status pending|published|rejected]
+  fireguild proposals approve -org o -id <id> [-note text]
+  fireguild proposals reject  -org o -id <id> [-note text]
+
+Every command takes -config (default fireguild.yaml or $FIREGUILD_CONFIG).
+Scopes: skills:read, skills:propose, skills:review, admin.
 `
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	if err := run(os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "fireguild:", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string) error {
-	if len(args) == 0 {
-		fmt.Print(usage)
+func run(args []string, out io.Writer) error {
+	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
+		fmt.Fprint(out, usage)
 		return nil
 	}
-	switch args[0] {
+	cmd, rest := args[0], args[1:]
+	switch cmd {
 	case "serve":
-		return serve(args[1:])
-	case "token":
-		if len(args) < 2 || args[1] != "new" {
-			return errors.New("usage: fireguild token new")
-		}
-		return newToken()
-	case "proposals":
-		if len(args) < 2 {
-			return errors.New("usage: fireguild proposals list|approve|reject ...")
-		}
-		return proposalsCmd(args[1], args[2:])
+		return serve(rest)
 	case "version":
-		fmt.Println(server.Version)
+		fmt.Fprintln(out, server.Version)
 		return nil
-	case "help", "-h", "--help":
-		fmt.Print(usage)
-		return nil
+	case "init":
+		return admin(out, "init", rest, cmdInit)
 	}
-	return fmt.Errorf("unknown command %q\n\n%s", args[0], usage)
+	if len(rest) == 0 {
+		return fmt.Errorf("%s needs a subcommand; see fireguild help", cmd)
+	}
+	key := cmd + " " + rest[0]
+	h, ok := commands[key]
+	if !ok {
+		return fmt.Errorf("unknown command %q; see fireguild help", key)
+	}
+	return admin(out, key, rest[1:], h)
 }
 
 func defaultConfig() string {
@@ -77,10 +125,11 @@ func defaultConfig() string {
 }
 
 func serve(args []string) error {
-	fs := flag.NewFlagSet("serve", flag.ExitOnError)
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	cfgPath := fs.String("config", defaultConfig(), "config file")
-	fs.Parse(args)
-
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {
@@ -90,13 +139,21 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
+	defer hub.Close()
+	orgs, err := hub.Store.ListOrgs()
+	if err != nil {
+		return err
+	}
+	if len(orgs) == 0 {
+		logger.Warn("no organizations yet: run fireguild init, then fireguild orgs add")
+	}
 	srv := &http.Server{Addr: cfg.Listen, Handler: hub.Handler(), ReadHeaderTimeout: 10 * time.Second}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
-	logger.Info("fireguild listening", "addr", cfg.Listen, "orgs", len(cfg.Orgs), "version", server.Version)
+	logger.Info("fireguild listening", "addr", cfg.Listen, "orgs", len(orgs), "version", server.Version)
 
 	select {
 	case err := <-errc:
@@ -108,57 +165,486 @@ func serve(args []string) error {
 	}
 }
 
-func newToken() error {
-	tok, err := identity.NewToken()
-	if err != nil {
-		return err
+// env is what an admin command works with.
+type env struct {
+	out   io.Writer
+	hub   *server.Hub
+	st    *store.Store
+	actor string
+	fs    *flag.FlagSet
+	str   map[string]*string
+	bools map[string]*bool
+	multi map[string]*multiFlag
+	cmd   string
+}
+
+type multiFlag []string
+
+func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
+func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
+
+func (e *env) s(name string) string { return strings.TrimSpace(*e.str[name]) }
+func (e *env) b(name string) bool   { return *e.bools[name] }
+
+// need returns an error naming the missing required flags.
+func (e *env) need(names ...string) error {
+	var missing []string
+	for _, n := range names {
+		if e.s(n) == "" {
+			missing = append(missing, "-"+n)
+		}
 	}
-	fmt.Printf("token:        %s\ntoken_sha256: %s\n\nGive the token to the member (it is shown only once) and put token_sha256 in the config.\n", tok, identity.HashToken(tok))
+	if len(missing) > 0 {
+		return fmt.Errorf("%s needs %s", e.cmd, strings.Join(missing, ", "))
+	}
 	return nil
 }
 
-func proposalsCmd(sub string, args []string) error {
-	fs := flag.NewFlagSet("proposals "+sub, flag.ExitOnError)
-	cfgPath := fs.String("config", defaultConfig(), "config file")
-	orgSlug := fs.String("org", "", "organization slug")
-	id := fs.String("id", "", "proposal id")
-	status := fs.String("status", proposals.StatusPending, "filter for list")
-	note := fs.String("note", "", "note recorded with the decision")
-	fs.Parse(args)
-
-	cfg, err := config.Load(*cfgPath)
-	if err != nil {
-		return err
-	}
-	hub, err := server.New(cfg, slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})))
-	if err != nil {
-		return err
-	}
-	org, ok := hub.Orgs[*orgSlug]
-	if !ok {
-		return fmt.Errorf("unknown org %q (use -org)", *orgSlug)
-	}
-	who := "cli"
-	if u, err := user.Current(); err == nil {
-		who = "cli:" + u.Username
-	}
-	admin := proposals.Approver{ID: who, Admin: true}
-
-	var out any
-	switch sub {
-	case "list":
-		out, err = org.Proposals.List(*status)
-	case "approve":
-		out, err = org.Proposals.Approve(*id, admin, *note)
-	case "reject":
-		out, err = org.Proposals.Reject(*id, admin, *note)
-	default:
-		return fmt.Errorf("unknown proposals command %q", sub)
-	}
-	if err != nil {
-		return err
-	}
-	enc := json.NewEncoder(os.Stdout)
+func (e *env) print(v any) error {
+	enc := json.NewEncoder(e.out)
 	enc.SetIndent("", "  ")
-	return enc.Encode(out)
+	return enc.Encode(v)
+}
+
+func (e *env) record(org, action, target string, detail map[string]any) {
+	_ = e.hub.Audit.Record(audit.Event{Org: org, Actor: e.actor, Action: action, Target: target, Detail: detail})
+}
+
+type handler func(*env) error
+
+var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "role", "team", "project",
+	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note"}
+
+func admin(out io.Writer, cmd string, args []string, h handler) error {
+	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}
+	e.fs = flag.NewFlagSet(cmd, flag.ContinueOnError)
+	for _, n := range stringFlags {
+		e.str[n] = e.fs.String(n, "", "")
+	}
+	*e.str["config"] = defaultConfig()
+	*e.str["status"] = proposals.StatusPending
+	*e.str["role"] = ""
+	e.bools["superadmin"] = e.fs.Bool("superadmin", false, "")
+	e.bools["off"] = e.fs.Bool("off", false, "")
+	e.bools["auto-publish"] = e.fs.Bool("auto-publish", true, "")
+	e.multi["repo"] = &multiFlag{}
+	e.fs.Var(e.multi["repo"], "repo", "")
+	e.fs.SetOutput(io.Discard)
+	if err := e.fs.Parse(args); err != nil {
+		return fmt.Errorf("%s: %w", cmd, err)
+	}
+	if e.fs.NArg() > 0 {
+		return fmt.Errorf("%s: unexpected argument %q (flags start with -)", cmd, e.fs.Arg(0))
+	}
+	cfg, err := config.Load(e.s("config"))
+	if err != nil {
+		return err
+	}
+	hub, err := server.New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		return err
+	}
+	defer hub.Close()
+	e.hub, e.st = hub, hub.Store
+	e.actor = "cli"
+	if u, err := user.Current(); err == nil {
+		name := u.Username
+		if i := strings.LastIndexAny(name, `\/`); i >= 0 {
+			name = name[i+1:] // drop the Windows domain or machine name
+		}
+		e.actor = "cli:" + name
+	}
+	return h(e)
+}
+
+func cmdInit(e *env) error {
+	if err := e.need("user"); err != nil {
+		return err
+	}
+	users, err := e.st.ListUsers()
+	if err != nil {
+		return err
+	}
+	for _, u := range users {
+		if u.Superadmin {
+			return fmt.Errorf("already initialized: %s is superadmin (use fireguild users superadmin to add more)", u.ID)
+		}
+	}
+	u, err := e.st.CreateUser(store.User{ID: e.s("user"), Name: e.s("name"), Email: e.s("email"), Superadmin: true})
+	if err != nil {
+		return err
+	}
+	e.record("", "instance.init", u.ID, nil)
+	fmt.Fprintf(e.out, "Superadmin %s created in %s.\nNext: fireguild orgs add -org <slug> -owner %s\n", u.ID, e.hub.Config.Database, u.ID)
+	return nil
+}
+
+var commands = map[string]handler{
+	"users add": func(e *env) error {
+		if err := e.need("user"); err != nil {
+			return err
+		}
+		u, err := e.st.CreateUser(store.User{ID: e.s("user"), Name: e.s("name"), Email: e.s("email"), Superadmin: e.b("superadmin")})
+		if err != nil {
+			return err
+		}
+		e.record("", "user.create", u.ID, map[string]any{"superadmin": u.Superadmin})
+		return e.print(u)
+	},
+	"users list": func(e *env) error {
+		users, err := e.st.ListUsers()
+		if err != nil {
+			return err
+		}
+		return e.print(users)
+	},
+	"users disable": func(e *env) error {
+		if err := e.need("user"); err != nil {
+			return err
+		}
+		if err := e.st.SetUserDisabled(e.s("user"), true); err != nil {
+			return err
+		}
+		e.record("", "user.disable", e.s("user"), nil)
+		fmt.Fprintf(e.out, "%s disabled; all of their tokens are revoked.\n", e.s("user"))
+		return nil
+	},
+	"users enable": func(e *env) error {
+		if err := e.need("user"); err != nil {
+			return err
+		}
+		if err := e.st.SetUserDisabled(e.s("user"), false); err != nil {
+			return err
+		}
+		e.record("", "user.enable", e.s("user"), nil)
+		fmt.Fprintf(e.out, "%s enabled. Revoked tokens stay revoked: issue new ones.\n", e.s("user"))
+		return nil
+	},
+	"users superadmin": func(e *env) error {
+		if err := e.need("user"); err != nil {
+			return err
+		}
+		if err := e.st.SetSuperadmin(e.s("user"), !e.b("off")); err != nil {
+			return err
+		}
+		e.record("", "user.superadmin", e.s("user"), map[string]any{"on": !e.b("off")})
+		return nil
+	},
+
+	"orgs add": func(e *env) error {
+		if err := e.need("org", "owner"); err != nil {
+			return err
+		}
+		o, err := e.st.CreateOrg(store.Org{Slug: e.s("org"), Name: e.s("name"), AutoPublishLow: e.b("auto-publish")}, e.s("owner"))
+		if err != nil {
+			return err
+		}
+		if _, err := e.hub.Org(o.Slug); err != nil {
+			return err
+		}
+		e.record(o.Slug, "org.create", o.Slug, map[string]any{"owner": e.s("owner")})
+		return e.print(o)
+	},
+	"orgs list": func(e *env) error {
+		orgs, err := e.st.ListOrgs()
+		if err != nil {
+			return err
+		}
+		return e.print(orgs)
+	},
+	"orgs set": func(e *env) error {
+		if err := e.need("org"); err != nil {
+			return err
+		}
+		if err := e.st.SetAutoPublish(e.s("org"), e.b("auto-publish")); err != nil {
+			return err
+		}
+		e.record(e.s("org"), "org.policy", e.s("org"), map[string]any{"auto_publish_low_risk": e.b("auto-publish")})
+		return nil
+	},
+
+	"members set": func(e *env) error {
+		if err := e.need("org", "user", "role"); err != nil {
+			return err
+		}
+		if err := e.st.SetMember(e.s("org"), e.s("user"), e.s("role")); err != nil {
+			return err
+		}
+		e.record(e.s("org"), "member.set", e.s("user"), map[string]any{"role": e.s("role")})
+		return nil
+	},
+	"members remove": func(e *env) error {
+		if err := e.need("org", "user"); err != nil {
+			return err
+		}
+		if err := e.st.RemoveMember(e.s("org"), e.s("user")); err != nil {
+			return err
+		}
+		e.record(e.s("org"), "member.remove", e.s("user"), nil)
+		return nil
+	},
+	"members list": func(e *env) error {
+		if err := e.need("org"); err != nil {
+			return err
+		}
+		m, err := e.st.ListMembers(e.s("org"))
+		if err != nil {
+			return err
+		}
+		return e.print(m)
+	},
+	"service-accounts add": func(e *env) error {
+		if err := e.need("org", "user"); err != nil {
+			return err
+		}
+		role := e.s("role")
+		if role == "" {
+			role = identity.RoleMember
+		}
+		if _, err := e.st.CreateUser(store.User{ID: e.s("user"), Name: e.s("name"), Kind: identity.KindService}); err != nil {
+			return err
+		}
+		if err := e.st.SetMember(e.s("org"), e.s("user"), role); err != nil {
+			return err
+		}
+		e.record(e.s("org"), "service_account.create", e.s("user"), map[string]any{"role": role})
+		fmt.Fprintf(e.out, "Service account %s created with role %s. Issue its token with fireguild tokens new.\n", e.s("user"), role)
+		return nil
+	},
+
+	"teams add": func(e *env) error {
+		if err := e.need("org", "team"); err != nil {
+			return err
+		}
+		if err := e.st.CreateTeam(e.s("org"), e.s("team"), e.s("name")); err != nil {
+			return err
+		}
+		e.record(e.s("org"), "team.create", e.s("team"), nil)
+		return nil
+	},
+	"teams list": func(e *env) error {
+		if err := e.need("org"); err != nil {
+			return err
+		}
+		t, err := e.st.ListTeams(e.s("org"))
+		if err != nil {
+			return err
+		}
+		return e.print(t)
+	},
+	"teams member": func(e *env) error {
+		if err := e.need("org", "team", "user"); err != nil {
+			return err
+		}
+		role := e.s("role")
+		if role == "" {
+			role = identity.TeamMember
+		}
+		if err := e.st.SetTeamMember(e.s("org"), e.s("team"), e.s("user"), role); err != nil {
+			return err
+		}
+		e.record(e.s("org"), "team.member.set", e.s("team")+"/"+e.s("user"), map[string]any{"role": role})
+		return nil
+	},
+	"teams unmember": func(e *env) error {
+		if err := e.need("org", "team", "user"); err != nil {
+			return err
+		}
+		if err := e.st.RemoveTeamMember(e.s("org"), e.s("team"), e.s("user")); err != nil {
+			return err
+		}
+		e.record(e.s("org"), "team.member.remove", e.s("team")+"/"+e.s("user"), nil)
+		return nil
+	},
+
+	"projects add": func(e *env) error {
+		if err := e.need("org", "project"); err != nil {
+			return err
+		}
+		p, err := e.st.CreateProject(store.Project{Org: e.s("org"), Slug: e.s("project"), Name: e.s("name"),
+			Description: e.s("description"), Visibility: e.s("visibility"), DefaultRole: e.s("default-role"), Repos: *e.multi["repo"]})
+		if err != nil {
+			return err
+		}
+		e.record(p.Org, "project.create", p.Slug, map[string]any{"visibility": p.Visibility, "repos": p.Repos})
+		return e.print(p)
+	},
+	"projects list": func(e *env) error {
+		if err := e.need("org"); err != nil {
+			return err
+		}
+		p, err := e.st.ListProjects(e.s("org"))
+		if err != nil {
+			return err
+		}
+		return e.print(p)
+	},
+	"projects show": func(e *env) error {
+		if err := e.need("org", "project"); err != nil {
+			return err
+		}
+		p, err := e.st.GetProject(e.s("org"), e.s("project"))
+		if err != nil {
+			return err
+		}
+		return e.print(p)
+	},
+	"projects set": func(e *env) error {
+		if err := e.need("org", "project", "visibility", "default-role"); err != nil {
+			return err
+		}
+		if err := e.st.UpdateProject(e.s("org"), e.s("project"), e.s("visibility"), e.s("default-role")); err != nil {
+			return err
+		}
+		e.record(e.s("org"), "project.update", e.s("project"), map[string]any{"visibility": e.s("visibility"), "default_role": e.s("default-role")})
+		return nil
+	},
+	"projects repo": func(e *env) error {
+		if err := e.need("org", "project"); err != nil {
+			return err
+		}
+		switch {
+		case e.s("add") != "" && e.s("remove") == "":
+			if err := e.st.AddRepo(e.s("org"), e.s("project"), e.s("add")); err != nil {
+				return err
+			}
+			e.record(e.s("org"), "project.repo.add", e.s("project"), map[string]any{"repo": store.NormalizeRepo(e.s("add"))})
+		case e.s("remove") != "" && e.s("add") == "":
+			if err := e.st.RemoveRepo(e.s("org"), e.s("project"), e.s("remove")); err != nil {
+				return err
+			}
+			e.record(e.s("org"), "project.repo.remove", e.s("project"), map[string]any{"repo": store.NormalizeRepo(e.s("remove"))})
+		default:
+			return errors.New("projects repo needs either -add or -remove")
+		}
+		return nil
+	},
+	"projects grant": func(e *env) error {
+		if err := e.need("org", "project", "subject", "role"); err != nil {
+			return err
+		}
+		if err := e.st.Grant(e.s("org"), e.s("project"), e.s("subject"), e.s("role")); err != nil {
+			return err
+		}
+		e.record(e.s("org"), "project.grant", e.s("project"), map[string]any{"subject": e.s("subject"), "role": e.s("role")})
+		return nil
+	},
+	"projects revoke": func(e *env) error {
+		if err := e.need("org", "project", "subject"); err != nil {
+			return err
+		}
+		if err := e.st.Revoke(e.s("org"), e.s("project"), e.s("subject")); err != nil {
+			return err
+		}
+		e.record(e.s("org"), "project.revoke", e.s("project"), map[string]any{"subject": e.s("subject")})
+		return nil
+	},
+
+	"tokens new": func(e *env) error {
+		if err := e.need("org", "user"); err != nil {
+			return err
+		}
+		var scopes []string
+		for _, sc := range strings.Split(e.s("scopes"), ",") {
+			if sc = strings.TrimSpace(sc); sc != "" {
+				scopes = append(scopes, sc)
+			}
+		}
+		ttl, err := parseTTL(e.s("ttl"))
+		if err != nil {
+			return err
+		}
+		plain, tok, err := e.st.CreateToken(store.TokenRequest{Org: e.s("org"), UserID: e.s("user"), Name: e.s("name"),
+			Scopes: scopes, Project: e.s("project"), TTL: ttl})
+		if err != nil {
+			return err
+		}
+		e.record(tok.Org, "token.create", tok.ID, map[string]any{"user": tok.UserID, "scopes": tok.Scopes, "project": tok.Project})
+		fmt.Fprintf(e.out, "token: %s\n\nIt is shown only once. Send it to %s through a private channel.\n\n", plain, tok.UserID)
+		return e.print(tok)
+	},
+	"tokens list": func(e *env) error {
+		if err := e.need("org"); err != nil {
+			return err
+		}
+		t, err := e.st.ListTokens(e.s("org"), e.s("user"))
+		if err != nil {
+			return err
+		}
+		return e.print(t)
+	},
+	"tokens revoke": func(e *env) error {
+		if err := e.need("id"); err != nil {
+			return err
+		}
+		if err := e.st.RevokeToken(e.s("id")); err != nil {
+			return err
+		}
+		e.record("", "token.revoke", e.s("id"), nil)
+		return nil
+	},
+
+	"proposals list": func(e *env) error {
+		org, err := e.org()
+		if err != nil {
+			return err
+		}
+		p, err := org.Proposals.List(e.s("status"))
+		if err != nil {
+			return err
+		}
+		if p == nil {
+			p = []*proposals.Proposal{}
+		}
+		return e.print(p)
+	},
+	"proposals approve": func(e *env) error { return e.decide(true) },
+	"proposals reject":  func(e *env) error { return e.decide(false) },
+}
+
+func (e *env) org() (*server.Org, error) {
+	if err := e.need("org"); err != nil {
+		return nil, err
+	}
+	return e.hub.Org(e.s("org"))
+}
+
+func (e *env) decide(approve bool) error {
+	org, err := e.org()
+	if err != nil {
+		return err
+	}
+	if err := e.need("id"); err != nil {
+		return err
+	}
+	sys := proposals.System{ID: e.actor}
+	var p *proposals.Proposal
+	if approve {
+		p, err = org.Proposals.Approve(e.s("id"), sys, e.s("note"))
+	} else {
+		p, err = org.Proposals.Reject(e.s("id"), sys, e.s("note"))
+	}
+	if err != nil {
+		return err
+	}
+	return e.print(p)
+}
+
+// parseTTL accepts Go durations plus a "d" suffix for days ("90d").
+func parseTTL(s string) (time.Duration, error) {
+	if s == "" {
+		return 0, nil
+	}
+	if days, ok := strings.CutSuffix(s, "d"); ok {
+		var n int
+		if _, err := fmt.Sscanf(days, "%d", &n); err != nil || n <= 0 {
+			return 0, fmt.Errorf("invalid ttl %q", s)
+		}
+		return time.Duration(n) * 24 * time.Hour, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("invalid ttl %q (use 90d, 12h, ...)", s)
+	}
+	return d, nil
 }

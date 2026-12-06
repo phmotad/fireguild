@@ -35,10 +35,12 @@ Uma fonte única de skills por organização, servida por MCP a qualquer agente 
 
 | Ferramenta | Entrada | Saída |
 |---|---|---|
-| `skills_listar` | `filtro?`, `camada?` | nome, descrição, uri e digest |
-| `skills_buscar` | `consulta` | skills ranqueadas (BM25 sobre nome, descrição e corpo) |
-| `skills_ler` | `uri` | conteúdo e manifesto |
-| `skills_propor` | `nome`, `arquivos[]`, `camada`, `motivo` | id da proposta e status |
+| `skills_list` | `filtro?`, `camada?` | nome, descrição, uri e digest |
+| `skills_search` | `consulta` | skills ranqueadas (BM25 sobre nome, descrição e corpo) |
+| `skills_read` | `uri` | conteúdo e manifesto |
+| `skills_propose` | `nome`, `arquivos[]`, `camada`, `motivo` | id da proposta e status |
+| `skills_proposals` | `status?` | suas propostas e as que você pode revisar |
+| `skills_review` | `id`, `decisão`, `nota?` | aprova ou rejeita; exige o escopo `skills:review` e nunca vale para a própria proposta (11) |
 
 ### 3. Sincronização local (opcional)
 
@@ -47,7 +49,7 @@ Uma fonte única de skills por organização, servida por MCP a qualquer agente 
 ## Camadas e resolução
 
 ```
-org (obrigatórias e padrão) → team:<slug> → user:<id>
+org (obrigatórias e padrão) → team:<slug> → project:<slug> → user:<id>
 ```
 
 - Skills com o mesmo `name` são resolvidas da camada mais específica para a mais geral, **exceto** as marcadas como `required: true`, que não podem ser sobrescritas.
@@ -61,7 +63,7 @@ org (obrigatórias e padrão) → team:<slug> → user:<id>
 | Risco | Exemplos | Política padrão (configurável) |
 |---|---|---|
 | Baixo | Skill pessoal, só texto, sem `scripts/` | Publica direto na camada `user` |
-| Médio | Skill de time, ou edição de skill existente | 1 aprovação do dono da camada |
+| Médio | Skill de time ou de projeto, ou edição de skill existente | 1 aprovação de quem mantém a camada (11) |
 | Alto | Camada `org`, `required: true`, skill com `scripts/` ou `allowed-tools` | Aprovação do dono da organização, por PR no repositório |
 
 - **Fonte da verdade:** um repositório git por organização. Uma proposta vira uma branch e um PR, quando há remoto configurado (GitHub, GitLab ou Azure Repos), ou uma proposta interna aprovada pelo painel, que gera um commit.

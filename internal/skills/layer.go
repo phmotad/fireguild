@@ -8,15 +8,16 @@ import (
 
 // Layer kinds, from the most general to the most specific.
 const (
-	KindOrg  = "org"
-	KindTeam = "team"
-	KindUser = "user"
+	KindOrg     = "org"
+	KindTeam    = "team"
+	KindProject = "project"
+	KindUser    = "user"
 )
 
-// Layer says who a skill belongs to: the whole organization, a team or a person.
+// Layer says who a skill belongs to: the whole organization, a team, a project or a person.
 type Layer struct {
-	Kind string // org, team or user
-	Name string // team slug or user id; empty for org
+	Kind string // org, team, project or user
+	Name string // team or project slug, or user id; empty for org
 }
 
 // OrgLayer is the organization-wide layer.
@@ -35,6 +36,8 @@ func (l Layer) Dir() string {
 	switch l.Kind {
 	case KindTeam:
 		return "teams/" + l.Name
+	case KindProject:
+		return "projects/" + l.Name
 	case KindUser:
 		return "users/" + l.Name
 	default:
@@ -54,6 +57,8 @@ func (l Layer) URISegment() string {
 func (l Layer) rank() int {
 	switch l.Kind {
 	case KindUser:
+		return 3
+	case KindProject:
 		return 2
 	case KindTeam:
 		return 1
@@ -62,14 +67,14 @@ func (l Layer) rank() int {
 	}
 }
 
-// ParseLayer parses "org", "team:<slug>" or "user:<id>".
+// ParseLayer parses "org", "team:<slug>", "project:<slug>" or "user:<id>".
 func ParseLayer(s string) (Layer, error) {
 	if s == KindOrg {
 		return OrgLayer, nil
 	}
 	kind, name, ok := strings.Cut(s, ":")
-	if !ok || (kind != KindTeam && kind != KindUser) {
-		return Layer{}, fmt.Errorf("invalid layer %q: use org, team:<slug> or user:<id>", s)
+	if !ok || (kind != KindTeam && kind != KindProject && kind != KindUser) {
+		return Layer{}, fmt.Errorf("invalid layer %q: use org, team:<slug>, project:<slug> or user:<id>", s)
 	}
 	if err := validateSlug(name); err != nil {
 		return Layer{}, fmt.Errorf("invalid layer %q: %w", s, err)

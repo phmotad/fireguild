@@ -1,11 +1,13 @@
-// Package server wires organizations, identity and the MCP endpoint.
+// Package server wires the registry, organizations and the MCP endpoint.
 package server
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -16,10 +18,18 @@ import (
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/proposals"
 	"github.com/phmotad/fireguild/internal/skills"
+	"github.com/phmotad/fireguild/internal/store"
 )
 
 // Version is set at build time.
 var Version = "dev"
+
+// Headers a client sends to choose the session's project. The setup command
+// writes them from the folder's git remote.
+const (
+	HeaderProject = "Fireguild-Project"
+	HeaderRepo    = "Fireguild-Repo"
+)
 
 // Org is the runtime state of one organization.
 type Org struct {
@@ -28,49 +38,99 @@ type Org struct {
 	Proposals *proposals.Service
 }
 
-// Hub serves every organization in the config.
+// Hub serves every organization in the registry.
 type Hub struct {
-	Orgs      map[string]*Org
-	Directory *identity.Directory
-	Audit     *audit.Log
-	Logger    *slog.Logger
+	Config *config.Config
+	Store  *store.Store
+	Audit  *audit.Log
+	Logger *slog.Logger
+
+	mu   sync.Mutex
+	orgs map[string]*Org
 }
 
-// New opens skills repositories and builds the runtime from a config.
+// New opens the registry and the audit log.
 func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
-	log, err := audit.Open(filepath.Join(cfg.DataDir, "audit.log"))
+	st, err := store.Open(cfg.Database)
 	if err != nil {
 		return nil, err
 	}
-	h := &Hub{
-		Orgs:      map[string]*Org{},
-		Directory: identity.NewDirectory(cfg.Principals()),
-		Audit:     log,
-		Logger:    logger,
+	log, err := audit.Open(filepath.Join(cfg.DataDir, "audit.log"))
+	if err != nil {
+		st.Close()
+		return nil, err
 	}
-	for _, o := range cfg.Orgs {
-		repo, err := gitrepo.Open(o.SkillsRepo)
-		if err != nil {
-			return nil, fmt.Errorf("org %s: %w", o.Slug, err)
-		}
-		cat := skills.NewCatalog(o.Slug, o.SkillsRepo, cfg.CatalogTTL)
-		if err := cat.Reload(); err != nil {
-			return nil, fmt.Errorf("org %s: %w", o.Slug, err)
-		}
-		for _, p := range cat.Problems() {
-			logger.Warn("skill not loaded", "org", o.Slug, "problem", p)
-		}
-		h.Orgs[o.Slug] = &Org{
-			Slug:    o.Slug,
-			Catalog: cat,
-			Proposals: &proposals.Service{
-				Org: o.Slug, Repo: repo, Catalog: cat, Audit: log,
-				Dir:            filepath.Join(cfg.DataDir, "orgs", o.Slug, "proposals"),
-				AutoPublishLow: o.AutoPublish(),
+	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, orgs: map[string]*Org{}}, nil
+}
+
+// Close releases the database.
+func (h *Hub) Close() error { return h.Store.Close() }
+
+// Org returns the runtime of an organization, opening its skills repository
+// on first use. Organizations created after start-up are picked up here.
+func (h *Hub) Org(slug string) (*Org, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if o, ok := h.orgs[slug]; ok {
+		return o, nil
+	}
+	if _, err := h.Store.GetOrg(slug); err != nil {
+		return nil, err
+	}
+	dir := h.Config.SkillsRepo(slug)
+	repo, err := gitrepo.Open(dir)
+	if err != nil {
+		return nil, fmt.Errorf("org %s: %w", slug, err)
+	}
+	cat := skills.NewCatalog(slug, dir, h.Config.CatalogTTL)
+	if err := cat.Reload(); err != nil {
+		return nil, fmt.Errorf("org %s: %w", slug, err)
+	}
+	for _, p := range cat.Problems() {
+		h.Logger.Warn("skill not loaded", "org", slug, "problem", p)
+	}
+	o := &Org{
+		Slug:    slug,
+		Catalog: cat,
+		Proposals: &proposals.Service{
+			Org: slug, Repo: repo, Catalog: cat, Audit: h.Audit, Dir: h.Config.ProposalsDir(slug),
+			AutoPublishLow: func() bool {
+				org, err := h.Store.GetOrg(slug)
+				return err == nil && org.AutoPublishLow
 			},
+		},
+	}
+	h.orgs[slug] = o
+	return o, nil
+}
+
+// errNoProject is returned when a session asks for a project it cannot use.
+var errNoProject = errors.New("no access to this project")
+
+// sessionProject picks the project for a session: the token's pin, else the
+// Fireguild-Project header or ?project=, else the project of Fireguild-Repo.
+func (h *Hub) sessionProject(p identity.Principal, r *http.Request) (string, error) {
+	want := r.Header.Get(HeaderProject)
+	if want == "" {
+		want = r.URL.Query().Get("project")
+	}
+	if want == "" {
+		if repo := r.Header.Get(HeaderRepo); repo != "" {
+			if slug, err := h.Store.ProjectByRepo(p.Org, repo); err == nil {
+				want = slug
+			}
 		}
 	}
-	return h, nil
+	if p.PinnedProject != "" {
+		if want != "" && want != p.PinnedProject {
+			return "", errNoProject
+		}
+		want = p.PinnedProject
+	}
+	if want != "" && p.ProjectRole(want) == "" {
+		return "", errNoProject
+	}
+	return want, nil
 }
 
 // Handler returns the HTTP routes: /mcp (authenticated) and /healthz.
@@ -80,15 +140,21 @@ func (h *Hub) Handler() http.Handler {
 		if !ok {
 			return nil
 		}
-		org, ok := h.Orgs[p.Org]
-		if !ok {
+		project, err := h.sessionProject(p, r)
+		if err != nil {
+			return nil
+		}
+		p.Project = project
+		org, err := h.Org(p.Org)
+		if err != nil {
+			h.Logger.Error("org unavailable", "org", p.Org, "err", err)
 			return nil
 		}
 		return h.newMCPServer(org, p)
 	}, nil)
 
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", auth.RequireBearerToken(h.Directory.Verify, nil)(mcpHandler))
+	mux.Handle("/mcp", auth.RequireBearerToken(identity.Verifier(h.Store), nil)(mcpHandler))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprintln(w, "ok")

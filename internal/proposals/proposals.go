@@ -47,50 +47,48 @@ type Proposal struct {
 	Note      string    `json:"note,omitempty"`
 }
 
-// Approver is whoever decides on a proposal.
-type Approver struct {
-	ID string
-	// Admin may decide anything (org owners and the local CLI).
-	Admin bool
-	// Owns lists teams whose proposals this approver may decide.
-	Owns []string
+// Reviewer is whoever decides on a proposal.
+type Reviewer interface {
+	ReviewerID() string
+	CanReview(layer skills.Layer, risk string) bool
 }
 
-// CanDecide applies the publishing policy: high risk needs an admin, team
-// proposals need an owner of that team, user proposals need an admin.
-func (a Approver) CanDecide(p *Proposal) bool {
-	if a.Admin {
-		return true
-	}
-	if p.Risk == skills.RiskHigh {
+// System is a trusted reviewer: the local CLI or a publishing policy. It may
+// decide anything, including proposals it did not author.
+type System struct{ ID string }
+
+// ReviewerID implements Reviewer.
+func (s System) ReviewerID() string { return s.ID }
+
+// CanReview implements Reviewer.
+func (System) CanReview(skills.Layer, string) bool { return true }
+
+// CanDecide reports whether r may decide p: the review policy allows it and,
+// unless r is the system, r is not the author (four eyes).
+func CanDecide(r Reviewer, p *Proposal) bool {
+	if _, sys := r.(System); !sys && r.ReviewerID() == p.Author {
 		return false
 	}
 	layer, err := skills.ParseLayer(p.Layer)
-	if err != nil || layer.Kind != skills.KindTeam {
-		return false
-	}
-	for _, t := range a.Owns {
-		if t == layer.Name {
-			return true
-		}
-	}
-	return false
+	return err == nil && r.CanReview(layer, p.Risk)
 }
 
 // Service manages proposals for one organization.
 type Service struct {
-	Org            string
-	Repo           *gitrepo.Repo
-	Catalog        *skills.Catalog
-	Audit          *audit.Log
-	Dir            string // where proposal records are stored
-	AutoPublishLow bool
+	Org     string
+	Repo    *gitrepo.Repo
+	Catalog *skills.Catalog
+	Audit   *audit.Log
+	Dir     string // where proposal records are stored
+	// AutoPublishLow says whether low-risk personal proposals are published
+	// without review. It is read on every proposal so policy changes apply at once.
+	AutoPublishLow func() bool
 
 	mu sync.Mutex
 }
 
 // ErrForbidden is returned when the principal may not act on a layer.
-var ErrForbidden = errors.New("forbidden")
+var ErrForbidden = identity.ErrForbidden
 
 // Propose validates a draft, commits it on its own branch and, if it is low
 // risk and the policy allows, publishes it right away.
@@ -99,15 +97,8 @@ func (s *Service) Propose(p identity.Principal, layerStr, name string, files map
 	if err != nil {
 		return nil, err
 	}
-	switch layer.Kind {
-	case skills.KindUser:
-		if layer.Name != p.UserID {
-			return nil, fmt.Errorf("%w: you can only propose in your own layer user:%s", ErrForbidden, p.UserID)
-		}
-	case skills.KindTeam:
-		if !p.InTeam(layer.Name) {
-			return nil, fmt.Errorf("%w: you are not a member of team %s", ErrForbidden, layer.Name)
-		}
+	if err := p.CanPropose(layer); err != nil {
+		return nil, err
 	}
 	draft, err := skills.ValidateDraft(name, layer, files)
 	if err != nil {
@@ -143,23 +134,23 @@ func (s *Service) Propose(p identity.Principal, layerStr, name string, files map
 		return nil, err
 	}
 
-	if risk == skills.RiskLow && s.AutoPublishLow {
-		return s.decide(prop.ID, Approver{ID: "policy:auto-publish-low", Admin: true}, true, "low risk, published by policy")
+	if risk == skills.RiskLow && layer.Kind == skills.KindUser && s.AutoPublishLow != nil && s.AutoPublishLow() {
+		return s.decide(prop.ID, System{ID: "policy:auto-publish-low"}, true, "low risk, published by policy")
 	}
 	return prop, nil
 }
 
 // Approve publishes a pending proposal.
-func (s *Service) Approve(id string, a Approver, note string) (*Proposal, error) {
+func (s *Service) Approve(id string, a Reviewer, note string) (*Proposal, error) {
 	return s.decide(id, a, true, note)
 }
 
 // Reject closes a pending proposal without publishing it.
-func (s *Service) Reject(id string, a Approver, note string) (*Proposal, error) {
+func (s *Service) Reject(id string, a Reviewer, note string) (*Proposal, error) {
 	return s.decide(id, a, false, note)
 }
 
-func (s *Service) decide(id string, a Approver, approve bool, note string) (*Proposal, error) {
+func (s *Service) decide(id string, a Reviewer, approve bool, note string) (*Proposal, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	prop, err := s.Get(id)
@@ -169,13 +160,13 @@ func (s *Service) decide(id string, a Approver, approve bool, note string) (*Pro
 	if prop.Status != StatusPending {
 		return nil, fmt.Errorf("proposal %s is already %s", id, prop.Status)
 	}
-	if !a.CanDecide(prop) {
-		return nil, fmt.Errorf("%w: %s may not decide a %s-risk proposal in %s", ErrForbidden, a.ID, prop.Risk, prop.Layer)
+	if !CanDecide(a, prop) {
+		return nil, fmt.Errorf("%w: %s may not decide this %s-risk proposal in %s", ErrForbidden, a.ReviewerID(), prop.Risk, prop.Layer)
 	}
 	action := "skill.reject"
 	if approve {
 		action = "skill.publish"
-		msg := fmt.Sprintf("Publish %s in %s\n\nProposal: %s\nApproved-by: %s", prop.Skill, prop.Layer, prop.ID, a.ID)
+		msg := fmt.Sprintf("Publish %s in %s\n\nProposal: %s\nApproved-by: %s", prop.Skill, prop.Layer, prop.ID, a.ReviewerID())
 		if _, err := s.Repo.Merge(prop.Branch, msg); err != nil {
 			return nil, err
 		}
@@ -184,12 +175,12 @@ func (s *Service) decide(id string, a Approver, approve bool, note string) (*Pro
 	} else {
 		prop.Status = StatusRejected
 	}
-	prop.DecidedAt, prop.DecidedBy, prop.Note = time.Now().UTC(), a.ID, note
+	prop.DecidedAt, prop.DecidedBy, prop.Note = time.Now().UTC(), a.ReviewerID(), note
 	if err := s.save(prop); err != nil {
 		return nil, err
 	}
 	_ = s.Repo.DeleteBranch(prop.Branch)
-	if err := s.Audit.Record(audit.Event{Org: s.Org, Actor: a.ID, Action: action, Target: prop.ID,
+	if err := s.Audit.Record(audit.Event{Org: s.Org, Actor: a.ReviewerID(), Action: action, Target: prop.ID,
 		Detail: map[string]any{"skill": prop.Skill, "layer": prop.Layer, "note": note}}); err != nil {
 		return nil, err
 	}

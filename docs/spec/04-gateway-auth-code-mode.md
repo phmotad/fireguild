@@ -12,14 +12,7 @@ O hub segue a especificação de autorização do MCP. *Detalhes como os RFCs e 
 
 ### Papéis e escopos
 
-| Papel | Pode |
-|---|---|
-| `org_owner` | Tudo na organização: conectores, políticas, camada `org` e usuários |
-| `team_owner` | Aprovar skills e memória do time, gerenciar membros do time |
-| `member` | Ler skills e memória dos seus escopos, propor, usar conectores liberados |
-| `viewer` | Só leitura no painel |
-
-Escopos OAuth: `skills:read`, `skills:propose`, `memory:read`, `memory:write`, `gateway:<conector>`, `admin`.
+Papéis, projetos, concessões, escopos de token e contas de serviço estão em [11-projetos-e-permissoes.md](11-projetos-e-permissoes.md).
 
 ## Multi-tenant
 

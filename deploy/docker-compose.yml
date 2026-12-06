@@ -1,11 +1,10 @@
 # Production-style deploy on a VPS: Caddy terminates TLS, FireGuild stays private.
+# Administer with: docker compose exec fireguild fireguild <command>
 services:
   fireguild:
     build: ..
     restart: unless-stopped
-    env_file: .env
     volumes:
-      - ./fireguild.yaml:/srv/fireguild.yaml:ro
       - fireguild-data:/srv/data
     expose: ["8080"]
 

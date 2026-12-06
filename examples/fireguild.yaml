@@ -1,25 +1,7 @@
-# FireGuild example config. Generate each token with `fireguild token new`
-# and paste only its token_sha256 here.
+# FireGuild instance config. Everything here is optional.
+# Organizations, members, teams, projects and tokens live in the database
+# and are managed with the CLI: run `fireguild help`.
 listen: ":8080"
-data_dir: data          # relative to this file
+data_dir: data          # relative to this file: database, skills repos, proposals, audit log
+# database: data/fireguild.db
 catalog_ttl: 5s
-
-orgs:
-  - slug: acme
-    name: Acme
-    auto_publish_low_risk: true   # personal low-risk skills go live without review
-    teams:
-      - slug: backend
-        name: Backend
-        owners: [ana]
-    members:
-      - id: ana
-        name: Ana
-        role: org_owner
-        teams: [backend]
-        token_sha256: ${FG_ANA_TOKEN_SHA256}
-      - id: bruno
-        name: Bruno
-        role: member
-        teams: [backend]
-        token_sha256: ${FG_BRUNO_TOKEN_SHA256}

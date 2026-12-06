@@ -27,7 +27,7 @@ func newService(t *testing.T) *Service {
 	return &Service{
 		Org: "acme", Repo: repo, Audit: log, Dir: filepath.Join(root, "proposals"),
 		Catalog:        skills.NewCatalog("acme", repo.Dir, time.Minute),
-		AutoPublishLow: true,
+		AutoPublishLow: func() bool { return true },
 	}
 }
 
@@ -35,7 +35,23 @@ func skillMD(name string, extra string) map[string][]byte {
 	return map[string][]byte{"SKILL.md": []byte("---\nname: " + name + "\ndescription: Use for " + name + "\n" + extra + "---\nSteps.\n")}
 }
 
-var ana = identity.Principal{Org: "acme", UserID: "ana", Role: identity.RoleMember, Teams: []string{"mobile"}}
+func person(id, orgRole string, teams map[string]string, projects map[string]string, scopes ...string) identity.Principal {
+	if len(scopes) == 0 {
+		scopes = identity.DefaultScopes
+	}
+	return identity.Principal{Org: "acme", UserID: id, Kind: identity.KindPerson, OrgRole: orgRole,
+		Teams: teams, Projects: projects, Scopes: scopes}
+}
+
+var (
+	review = []string{identity.ScopeSkillsRead, identity.ScopeSkillsPropose, identity.ScopeSkillsReview}
+	ana    = person("ana", identity.RoleMember, map[string]string{"mobile": identity.TeamMember},
+		map[string]string{"app": identity.ProjectContributor, "site": identity.ProjectReader})
+	carla = person("carla", identity.RoleMember, map[string]string{"mobile": identity.TeamMaintainer},
+		map[string]string{"app": identity.ProjectMaintainer}, review...)
+	bob   = person("bob", identity.RoleMember, map[string]string{"web": identity.TeamMaintainer}, nil, review...)
+	admin = person("root", identity.RoleAdmin, nil, nil, review...)
+)
 
 func TestLowRiskIsPublishedByPolicy(t *testing.T) {
 	s := newService(t)
@@ -54,7 +70,7 @@ func TestLowRiskIsPublishedByPolicy(t *testing.T) {
 	}
 }
 
-func TestTeamProposalNeedsOwner(t *testing.T) {
+func TestTeamProposalNeedsMaintainer(t *testing.T) {
 	s := newService(t)
 	p, err := s.Propose(ana, "team:mobile", "release-app", skillMD("release-app", ""), "")
 	if err != nil {
@@ -66,18 +82,63 @@ func TestTeamProposalNeedsOwner(t *testing.T) {
 	if len(s.Catalog.Effective(skills.Viewer{UserID: "ana", Teams: []string{"mobile"}})) != 0 {
 		t.Fatal("pending skill must not be served")
 	}
-	if _, err := s.Approve(p.ID, Approver{ID: "bob", Owns: []string{"web"}}, ""); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("owner of another team must not approve, got %v", err)
+	if _, err := s.Approve(p.ID, bob, ""); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("maintainer of another team must not approve, got %v", err)
 	}
-	p, err = s.Approve(p.ID, Approver{ID: "carla", Owns: []string{"mobile"}}, "ok")
+	p, err = s.Approve(p.ID, carla, "ok")
 	if err != nil || p.Status != StatusPublished {
 		t.Fatalf("approve failed: %v", err)
 	}
 	if len(s.Catalog.Effective(skills.Viewer{UserID: "ana", Teams: []string{"mobile"}})) != 1 {
 		t.Fatal("approved skill should be served")
 	}
-	if _, err := s.Approve(p.ID, Approver{ID: "admin", Admin: true}, ""); err == nil {
+	if _, err := s.Approve(p.ID, admin, ""); err == nil {
 		t.Fatal("deciding twice must fail")
+	}
+}
+
+func TestProjectLayer(t *testing.T) {
+	s := newService(t)
+	if _, err := s.Propose(ana, "project:site", "deploy-site", skillMD("deploy-site", ""), ""); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("a reader must not propose in the project, got %v", err)
+	}
+	p, err := s.Propose(ana, "project:app", "release-app", skillMD("release-app", ""), "")
+	if err != nil || p.Status != StatusPending {
+		t.Fatalf("contributor proposal should be pending: %v %+v", err, p)
+	}
+	if _, err := s.Approve(p.ID, bob, ""); !errors.Is(err, ErrForbidden) {
+		t.Fatal("someone without the maintainer role in the project must not approve")
+	}
+	if _, err := s.Approve(p.ID, carla, ""); err != nil {
+		t.Fatal(err)
+	}
+	inApp := skills.Viewer{UserID: "ana", Project: "app"}
+	if len(s.Catalog.Effective(inApp)) != 1 || len(s.Catalog.Effective(skills.Viewer{UserID: "ana"})) != 0 {
+		t.Fatal("project skills are served only inside their project")
+	}
+}
+
+func TestFourEyesAndScopes(t *testing.T) {
+	s := newService(t)
+	p, err := s.Propose(carla, "team:mobile", "own-skill", skillMD("own-skill", ""), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Approve(p.ID, carla, ""); !errors.Is(err, ErrForbidden) {
+		t.Fatal("nobody approves their own proposal")
+	}
+	noReview := carla
+	noReview.UserID, noReview.Scopes = "carla2", identity.DefaultScopes
+	if _, err := s.Approve(p.ID, noReview, ""); !errors.Is(err, ErrForbidden) {
+		t.Fatal("a token without skills:review must not approve")
+	}
+	readOnly := ana
+	readOnly.Scopes = []string{identity.ScopeSkillsRead}
+	if _, err := s.Propose(readOnly, "user:ana", "x-skill", skillMD("x-skill", ""), ""); !errors.Is(err, ErrForbidden) {
+		t.Fatal("a token without skills:propose must not propose")
+	}
+	if _, err := s.Approve(p.ID, System{ID: "cli"}, ""); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -89,6 +150,10 @@ func TestAuthorizationAndHighRisk(t *testing.T) {
 	if _, err := s.Propose(ana, "team:web", "x-skill", skillMD("x-skill", ""), ""); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("proposing in another team must be forbidden, got %v", err)
 	}
+	guest := person("gus", identity.RoleGuest, nil, nil)
+	if _, err := s.Propose(guest, "org", "x-skill", skillMD("x-skill", ""), ""); !errors.Is(err, ErrForbidden) {
+		t.Fatal("guests must not propose org skills")
+	}
 	p, err := s.Propose(ana, "org", "review-pr", skillMD("review-pr", "required: true\n"), "")
 	if err != nil {
 		t.Fatal(err)
@@ -96,10 +161,10 @@ func TestAuthorizationAndHighRisk(t *testing.T) {
 	if p.Risk != skills.RiskHigh || p.Status != StatusPending {
 		t.Fatalf("org proposal must be pending high risk, got %s %s", p.Status, p.Risk)
 	}
-	if _, err := s.Approve(p.ID, Approver{ID: "carla", Owns: []string{"mobile"}}, ""); !errors.Is(err, ErrForbidden) {
-		t.Fatal("team owner must not approve high risk")
+	if _, err := s.Approve(p.ID, carla, ""); !errors.Is(err, ErrForbidden) {
+		t.Fatal("team maintainer must not approve high risk")
 	}
-	if _, err := s.Approve(p.ID, Approver{ID: "admin", Admin: true}, ""); err != nil {
+	if _, err := s.Approve(p.ID, admin, ""); err != nil {
 		t.Fatal(err)
 	}
 	// Overriding a required org skill in a personal layer is high risk, never auto-published.

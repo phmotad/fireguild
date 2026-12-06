@@ -13,10 +13,12 @@ import (
 	"time"
 )
 
-// Viewer is who is asking: it decides which team and user layers are visible.
+// Viewer is who is asking: it decides which team, project and user layers
+// are visible. Project is the session's current project, if any.
 type Viewer struct {
-	UserID string
-	Teams  []string
+	UserID  string
+	Teams   []string
+	Project string
 }
 
 func (v Viewer) sees(l Layer) bool {
@@ -30,6 +32,8 @@ func (v Viewer) sees(l Layer) bool {
 			}
 		}
 		return false
+	case KindProject:
+		return v.Project != "" && l.Name == v.Project
 	case KindUser:
 		return l.Name == v.UserID
 	}
@@ -110,7 +114,7 @@ func (c *Catalog) Reload() error {
 	}
 
 	add(OrgLayer, filepath.Join(c.root, "org"))
-	for _, kind := range []string{KindTeam, KindUser} {
+	for _, kind := range []string{KindTeam, KindProject, KindUser} {
 		parent := filepath.Join(c.root, kind+"s")
 		groups, err := os.ReadDir(parent)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -164,7 +168,7 @@ func (c *Catalog) Visible(v Viewer) []*Skill {
 	return out
 }
 
-// Effective resolves skills by name: user beats team beats org, except that a
+// Effective resolves skills by name: user beats project beats team beats org, except that a
 // required org skill can never be overridden. Among teams, the alphabetically
 // first team wins, so the result is deterministic.
 func (c *Catalog) Effective(v Viewer) []Resolved {
@@ -219,7 +223,7 @@ func (c *Catalog) Lookup(v Viewer, uri string) (*Skill, string, error) {
 	switch {
 	case len(parts) >= 3 && parts[0] == KindOrg:
 		layer, parts = OrgLayer, parts[1:]
-	case len(parts) >= 4 && (parts[0] == KindTeam || parts[0] == KindUser):
+	case len(parts) >= 4 && (parts[0] == KindTeam || parts[0] == KindProject || parts[0] == KindUser):
 		layer, parts = Layer{Kind: parts[0], Name: parts[1]}, parts[2:]
 	default:
 		return nil, "", fmt.Errorf("unknown skill URI %q", uri)

@@ -40,6 +40,7 @@ Um servidor que a organização hospeda (self-host) ou contrata como serviço:
 | 08 | [Segurança e privacidade](docs/spec/08-seguranca-e-privacidade.md) | Modelo de ameaças e controles |
 | 09 | [Roadmap](docs/spec/09-roadmap.md) | Versões v0.1 a v1.0 e critérios de pronto |
 | 10 | [Decisões em aberto](docs/spec/10-decisoes-em-aberto.md) | O que ainda precisa ser decidido |
+| 11 | [Projetos e permissões](docs/spec/11-projetos-e-permissoes.md) | Superadmin, papéis, projetos, concessões, tokens e contas de serviço |
 
 ## Onde roda
 
@@ -51,33 +52,51 @@ O hub guarda as três camadas de memória no servidor: a de trabalho (curto praz
 
 O [FireMemory](https://github.com/phmotad/firememory), do mesmo autor, é um projeto separado e independente: uma memória local de uma pessoa, guardada em arquivo `.fbrain`.
 
-## Rodando a v0.1 (fatia 1: hub de skills)
+## Rodando a v0.1 (fatias 1 e 2: hub de skills e cadastro)
 
-O que já funciona: um endpoint MCP por organização (`/mcp`, Streamable HTTP), skills em camadas org → time → pessoa guardadas num repositório git, busca BM25, propostas de skill feitas pelos próprios agentes (cada uma vira um branch; aprovação faz merge) e log de auditoria. Login nesta fatia é por token estático; OAuth 2.1, Postgres, memória e painel vêm nas próximas.
+O que já funciona:
+
+- Um endpoint MCP (`/mcp`, Streamable HTTP) que atende várias organizações.
+- Cadastro em banco (SQLite): contas, **superadmin**, organizações, membros com papel (`owner`, `admin`, `member`, `guest`), times, **projetos** com repositórios e concessões, contas de serviço e tokens com escopo, validade e projeto fixo. O modelo está em [11-projetos-e-permissoes.md](docs/spec/11-projetos-e-permissoes.md).
+- Skills em camadas org → time → projeto → pessoa num repositório git, com busca BM25.
+- Propostas feitas pelos próprios agentes (cada uma vira um branch; aprovar faz merge), com revisão por quem mantém a camada e a regra dos quatro olhos.
+- Auditoria de tudo o que é administrativo.
+
+Login por OAuth, memória e painel vêm nas próximas fatias (ver [roadmap](docs/spec/09-roadmap.md)).
+
+### Primeiros passos
 
 ```sh
 go build -o fireguild ./cmd/fireguild
-./fireguild token new              # repita por pessoa; o token vai pra ela, o sha256 vai pro config
-cp examples/fireguild.yaml fireguild.yaml   # preencha os token_sha256 (ou use as variáveis de ambiente)
-./fireguild serve -config fireguild.yaml
+./fireguild init -user paulo -name "Paulo"            # primeiro superadmin
+./fireguild orgs add -org acme -name Acme -owner paulo
+./fireguild users add -user ana -name Ana
+./fireguild members set -org acme -user ana -role member
+./fireguild teams add -org acme -team backend
+./fireguild teams member -org acme -team backend -user ana -role maintainer
+./fireguild projects add -org acme -project site -repo git@github.com:acme/site.git -visibility private
+./fireguild projects grant -org acme -project site -subject team:backend -role maintainer
+./fireguild tokens new -org acme -user ana -name laptop -ttl 90d
+./fireguild serve
 ```
 
-Conecte o agente em `http://<host>:8080/mcp` com o header `Authorization: Bearer <token>`. Ferramentas expostas:
+`fireguild help` lista todos os comandos. Numa VPS, use [deploy/](deploy) (Caddy com TLS automático + FireGuild) e administre com `docker compose exec fireguild fireguild <comando>`.
 
-| Ferramenta | Faz |
-|---|---|
-| `skills_list` | Lista as skills que valem pra você, já resolvidas entre org, time e pessoal |
-| `skills_search` | Acha as skills mais relevantes pra uma tarefa |
-| `skills_read` | Lê um arquivo de skill pela URI `skill://`; no `SKILL.md` devolve o manifesto |
-| `skills_propose` | Propõe skill nova ou nova versão; baixo risco na sua camada pessoal publica na hora |
-| `skills_proposals` | Suas propostas e as que você pode revisar |
+### Conectando um agente
 
-Aprovar e rejeitar é só pelo CLI nesta fatia, de propósito, pra nenhum agente aprovar a própria proposta:
+Endpoint `https://<host>/mcp`, header `Authorization: Bearer <token>`. Para trabalhar num projeto, mande também `Fireguild-Project: <slug>` ou `Fireguild-Repo: <url do git remote>`; um token criado com `-project` já fica preso a ele.
 
-```sh
-./fireguild proposals list    -org acme
-./fireguild proposals approve -org acme -id <id>
-./fireguild proposals reject  -org acme -id <id> -note "motivo"
-```
+| Ferramenta | Faz | Escopo |
+|---|---|---|
+| `whoami` | Seu papel, times, projetos, escopos e o projeto da sessão | — |
+| `projects_list` | Projetos que você pode usar, com seu papel e os repositórios | — |
+| `skills_list` | Skills que valem pra você, já resolvidas entre as camadas | `skills:read` |
+| `skills_search` | As skills mais relevantes pra uma tarefa | `skills:read` |
+| `skills_read` | Um arquivo de skill pela URI `skill://`; no `SKILL.md` devolve o manifesto | `skills:read` |
+| `skills_propose` | Skill nova ou nova versão; baixo risco na camada pessoal publica na hora | `skills:propose` |
+| `skills_proposals` | Suas propostas e as que você pode revisar | — |
+| `skills_review` | Aprova ou rejeita uma proposta (nunca a sua) | `skills:review` |
 
-Skills de partida estão em [examples/skills](examples/skills). Para deploy numa VPS com TLS automático, veja [deploy/](deploy) (Caddy + FireGuild via `docker compose`).
+O token pessoal padrão tem `skills:read` e `skills:propose`. Revisar exige pedir `skills:review` ao criar o token, de propósito: dar a um agente o poder de publicar skills é uma decisão explícita.
+
+Skills de partida estão em [examples/skills](examples/skills).
