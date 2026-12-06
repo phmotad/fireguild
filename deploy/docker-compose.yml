@@ -4,6 +4,9 @@ services:
   fireguild:
     build: ..
     restart: unless-stopped
+    environment:
+      FIREGUILD_PUBLIC_URL: https://${FIREGUILD_DOMAIN}
+      FIREGUILD_TRUST_PROXY: "true"
     volumes:
       - fireguild-data:/srv/data
     expose: ["8080"]

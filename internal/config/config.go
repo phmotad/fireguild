@@ -23,6 +23,21 @@ type Config struct {
 	Database string `yaml:"database"`
 	// CatalogTTL is how often skills are re-read from disk (default 5s).
 	CatalogTTL time.Duration `yaml:"catalog_ttl"`
+	// PublicURL is the address people and agents use, for example
+	// https://guild.example.com. It is the OAuth issuer, and the MCP
+	// endpoint is PublicURL + "/mcp". Default http://localhost:<port>.
+	PublicURL string `yaml:"public_url"`
+	// DynamicClientRegistration lets clients register themselves (RFC 7591).
+	// Default true; clients with a metadata document never need it.
+	DynamicClientRegistration *bool `yaml:"dynamic_client_registration"`
+	// TrustProxy uses X-Forwarded-For for the client address. Set it only
+	// when a reverse proxy is in front (the deploy/ compose does).
+	TrustProxy bool `yaml:"trust_proxy"`
+}
+
+// DCR reports whether dynamic client registration is on.
+func (c *Config) DCR() bool {
+	return c.DynamicClientRegistration == nil || *c.DynamicClientRegistration
 }
 
 // Default returns the configuration used when no file exists.
@@ -70,6 +85,20 @@ func (c *Config) fill(base string) {
 	if c.CatalogTTL == 0 {
 		c.CatalogTTL = 5 * time.Second
 	}
+	if c.PublicURL == "" {
+		c.PublicURL = os.Getenv("FIREGUILD_PUBLIC_URL")
+	}
+	if v := os.Getenv("FIREGUILD_TRUST_PROXY"); v == "true" || v == "1" {
+		c.TrustProxy = true
+	}
+	if c.PublicURL == "" {
+		port := "8080"
+		if _, p, ok := strings.Cut(c.Listen, ":"); ok && p != "" {
+			port = p
+		}
+		c.PublicURL = "http://localhost:" + port
+	}
+	c.PublicURL = strings.TrimRight(c.PublicURL, "/")
 }
 
 // SkillsRepo is where an org's skills repository lives.

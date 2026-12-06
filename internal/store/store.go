@@ -28,6 +28,9 @@ var ErrNotFound = errors.New("not found")
 type Store struct {
 	db  *sql.DB
 	now func() time.Time
+	// Resource is this server's canonical MCP URL. OAuth tokens bound to
+	// another resource are refused.
+	Resource string
 }
 
 const schema = `
@@ -121,7 +124,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := db.Exec(schema); err != nil {
+	if err := migrate(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate %s: %w", path, err)
 	}
@@ -795,7 +798,19 @@ type Token struct {
 	CreatedAt  time.Time `json:"created_at"`
 	LastUsedAt time.Time `json:"last_used_at,omitzero"`
 	RevokedAt  time.Time `json:"revoked_at,omitzero"`
+	// Kind is pat (issued with the CLI), access or refresh (issued by OAuth).
+	Kind     string `json:"kind"`
+	ClientID string `json:"client_id,omitempty"`
+	Family   string `json:"-"`
+	Resource string `json:"resource,omitempty"`
 }
+
+// Token kinds.
+const (
+	KindPAT     = "pat"
+	KindAccess  = "access"
+	KindRefresh = "refresh"
+)
 
 // TokenRequest describes a token to create.
 type TokenRequest struct {
@@ -811,29 +826,8 @@ func (s *Store) CreateToken(req TokenRequest) (string, Token, error) {
 	if len(scopes) == 0 {
 		scopes = identity.DefaultScopes
 	}
-	for _, sc := range scopes {
-		if !identity.ValidScope(sc) {
-			return "", Token{}, fmt.Errorf("unknown scope %q (valid: %s)", sc, strings.Join(identity.AllScopes, ", "))
-		}
-	}
-	u, err := s.GetUser(req.UserID)
-	if err != nil {
+	if err := s.checkGrant(req.Org, req.UserID, scopes, req.Project); err != nil {
 		return "", Token{}, err
-	}
-	if u.Disabled {
-		return "", Token{}, fmt.Errorf("user %s is disabled", u.ID)
-	}
-	var role string
-	if err := s.db.QueryRow(`SELECT role FROM members WHERE org=? AND user_id=?`, req.Org, req.UserID).Scan(&role); err != nil {
-		return "", Token{}, exists(err, "member", req.Org+"/"+req.UserID)
-	}
-	if slices.Contains(scopes, identity.ScopeAdmin) && role != identity.RoleOwner && role != identity.RoleAdmin {
-		return "", Token{}, errors.New("only owners and admins can hold the admin scope")
-	}
-	if req.Project != "" {
-		if _, err := s.GetProject(req.Org, req.Project); err != nil {
-			return "", Token{}, err
-		}
 	}
 	plain, err := identity.NewToken()
 	if err != nil {
@@ -847,7 +841,7 @@ func (s *Store) CreateToken(req TokenRequest) (string, Token, error) {
 	if req.TTL > 0 {
 		t.ExpiresAt = now.Add(req.TTL)
 	}
-	_, err = s.db.Exec(`INSERT INTO tokens(id,hash,org,user_id,name,scopes,project,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+	_, err = s.db.Exec(`INSERT INTO tokens(id,hash,org,user_id,name,scopes,project,expires_at,created_at,kind) VALUES(?,?,?,?,?,?,?,?,?,'pat')`,
 		t.ID, identity.HashToken(plain), t.Org, t.UserID, t.Name, strings.Join(t.Scopes, " "), t.Project, unix(t.ExpiresAt), now.Unix())
 	if err != nil {
 		return "", Token{}, err
@@ -855,14 +849,48 @@ func (s *Store) CreateToken(req TokenRequest) (string, Token, error) {
 	return plain, t, nil
 }
 
-const tokenCols = `id,org,user_id,name,scopes,project,expires_at,created_at,last_used_at,revoked_at`
+// checkGrant verifies that an account may hold scopes (and a project pin) in an org.
+func (s *Store) checkGrant(org, user string, scopes []string, project string) error {
+	for _, sc := range scopes {
+		if !identity.ValidScope(sc) {
+			return fmt.Errorf("unknown scope %q (valid: %s)", sc, strings.Join(identity.AllScopes, ", "))
+		}
+	}
+	u, err := s.GetUser(user)
+	if err != nil {
+		return err
+	}
+	if u.Disabled {
+		return fmt.Errorf("user %s is disabled", u.ID)
+	}
+	var role string
+	if err := s.db.QueryRow(`SELECT role FROM members WHERE org=? AND user_id=?`, org, user).Scan(&role); err != nil {
+		return exists(err, "member", org+"/"+user)
+	}
+	if slices.Contains(scopes, identity.ScopeAdmin) && role != identity.RoleOwner && role != identity.RoleAdmin {
+		return errors.New("only owners and admins can hold the admin scope")
+	}
+	if project != "" {
+		p, err := s.Principal(org, user)
+		if err != nil {
+			return err
+		}
+		if p.ProjectRole(project) == "" {
+			return fmt.Errorf("%s has no access to project %s", user, project)
+		}
+	}
+	return nil
+}
+
+const tokenCols = `id,org,user_id,name,scopes,project,expires_at,created_at,last_used_at,revoked_at,kind,client_id,family,resource`
 
 func scanToken(sc interface{ Scan(...any) error }) (Token, error) {
 	var t Token
 	var scopes string
 	var created int64
 	var exp, used, revoked sql.NullInt64
-	if err := sc.Scan(&t.ID, &t.Org, &t.UserID, &t.Name, &scopes, &t.Project, &exp, &created, &used, &revoked); err != nil {
+	if err := sc.Scan(&t.ID, &t.Org, &t.UserID, &t.Name, &scopes, &t.Project, &exp, &created, &used, &revoked,
+		&t.Kind, &t.ClientID, &t.Family, &t.Resource); err != nil {
 		return Token{}, err
 	}
 	t.Scopes = strings.Fields(scopes)
@@ -911,7 +939,11 @@ func (s *Store) ResolveToken(ctx context.Context, hash string) (identity.Princip
 		return identity.Principal{}, err
 	}
 	now := s.now()
-	if !t.RevokedAt.IsZero() || (!t.ExpiresAt.IsZero() && now.After(t.ExpiresAt)) {
+	if t.Kind == KindRefresh || !t.RevokedAt.IsZero() || (!t.ExpiresAt.IsZero() && now.After(t.ExpiresAt)) {
+		return identity.Principal{}, identity.ErrUnknownToken
+	}
+	if s.Resource != "" && t.Resource != "" && t.Resource != s.Resource {
+		// Issued for another resource (RFC 8707): never accept it here.
 		return identity.Principal{}, identity.ErrUnknownToken
 	}
 	p, err := s.Principal(t.Org, t.UserID)

@@ -52,7 +52,7 @@ O hub guarda as três camadas de memória no servidor: a de trabalho (curto praz
 
 O [FireMemory](https://github.com/phmotad/firememory), do mesmo autor, é um projeto separado e independente: uma memória local de uma pessoa, guardada em arquivo `.fbrain`.
 
-## Rodando a v0.1 (fatias 1 e 2: hub de skills e cadastro)
+## Rodando a v0.1 (fatias 1 a 3: skills, cadastro e login)
 
 O que já funciona:
 
@@ -60,9 +60,11 @@ O que já funciona:
 - Cadastro em banco (SQLite): contas, **superadmin**, organizações, membros com papel (`owner`, `admin`, `member`, `guest`), times, **projetos** com repositórios e concessões, contas de serviço e tokens com escopo, validade e projeto fixo. O modelo está em [11-projetos-e-permissoes.md](docs/spec/11-projetos-e-permissoes.md).
 - Skills em camadas org → time → projeto → pessoa num repositório git, com busca BM25.
 - Propostas feitas pelos próprios agentes (cada uma vira um branch; aprovar faz merge), com revisão por quem mantém a camada e a regra dos quatro olhos.
+- Login por **OAuth 2.1** embutido: o agente abre o navegador no primeiro uso, a pessoa entra e consente. Detalhes em [04](docs/spec/04-gateway-auth-code-mode.md).
+- `fireguild setup`, que configura Claude Code, Cursor e Codex na máquina do dev.
 - Auditoria de tudo o que é administrativo.
 
-Login por OAuth, memória e painel vêm nas próximas fatias (ver [roadmap](docs/spec/09-roadmap.md)).
+Memória e painel vêm nas próximas fatias (ver [roadmap](docs/spec/09-roadmap.md)).
 
 ### Primeiros passos
 
@@ -76,15 +78,25 @@ go build -o fireguild ./cmd/fireguild
 ./fireguild teams member -org acme -team backend -user ana -role maintainer
 ./fireguild projects add -org acme -project site -repo git@github.com:acme/site.git -visibility private
 ./fireguild projects grant -org acme -project site -subject team:backend -role maintainer
-./fireguild tokens new -org acme -user ana -name laptop -ttl 90d
+./fireguild users invite -user ana                   # link para a Ana definir a senha
 ./fireguild serve
 ```
 
-`fireguild help` lista todos os comandos. Numa VPS, use [deploy/](deploy) (Caddy com TLS automático + FireGuild) e administre com `docker compose exec fireguild fireguild <comando>`.
+Atrás de um proxy, defina `public_url` (ou `FIREGUILD_PUBLIC_URL=https://guild.exemplo.com`) para o issuer e o recurso do OAuth saírem com o endereço público. `fireguild help` lista todos os comandos. Numa VPS, use [deploy/](deploy) (Caddy com TLS automático + FireGuild) e administre com `docker compose exec fireguild fireguild <comando>`.
 
 ### Conectando um agente
 
-Endpoint `https://<host>/mcp`, header `Authorization: Bearer <token>`. Para trabalhar num projeto, mande também `Fireguild-Project: <slug>` ou `Fireguild-Repo: <url do git remote>`; um token criado com `-project` já fica preso a ele.
+Na máquina do dev, dentro do repositório:
+
+```sh
+fireguild setup -server https://guild.exemplo.com              # Claude Code e Cursor
+fireguild setup -server https://guild.exemplo.com -clients codex -project site
+fireguild setup -server https://guild.exemplo.com -dry-run     # só mostra
+```
+
+O setup grava o endpoint e o header `Fireguild-Repo` (tirado do `git remote`); o hub acha o projeto pelo repositório. Nenhum token vai para arquivo: o agente faz login OAuth no primeiro uso. Para hooks, CI ou clientes sem OAuth, crie um token (`fireguild tokens new -org acme -user ana -name ci -ttl 90d`) e use `-token-env FIREGUILD_TOKEN`, que faz a config ler o token da variável.
+
+Sem o setup: endpoint `https://<host>/mcp`, OAuth ou `Authorization: Bearer <token>`, e `Fireguild-Project: <slug>` ou `Fireguild-Repo: <url>` para escolher o projeto. Um token criado com `-project` já fica preso a ele.
 
 | Ferramenta | Faz | Escopo |
 |---|---|---|

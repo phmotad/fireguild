@@ -2,13 +2,32 @@
 
 ## Autenticação (OAuth 2.1)
 
-O hub segue a especificação de autorização do MCP. *Detalhes como os RFCs e o registro de cliente devem ser conferidos com a versão vigente da especificação antes de implementar.*
+O hub segue a especificação de autorização do MCP (revisão 2026-07-28).
 
 - **O hub é o servidor de recurso.** Ele publica os metadados do recurso protegido, que indicam qual servidor de autorização usar.
 - **O servidor de autorização** pode ser o embutido no hub (padrão, para self-host simples) ou um provedor externo via OIDC: Keycloak, Entra ID, Google Workspace, GitHub.
 - **O fluxo** é Authorization Code com PKCE. Clientes MCP fazem login no navegador no primeiro uso.
 - **Os tokens** são emitidos para o hub (audience) e têm escopos. O hub **nunca repassa o token do cliente** para sistemas externos (ver Gateway).
 - **Tokens de serviço** existem para hooks, webhooks e jobs. Têm escopo mínimo, são revogáveis e listados no painel.
+
+### Como a v0.1 implementa (fatia 3)
+
+| Peça | Detalhe |
+|---|---|
+| Descoberta | `401` com `WWW-Authenticate: Bearer resource_metadata=...`; metadados do recurso (RFC 9728) em `/.well-known/oauth-protected-resource[/mcp]`; metadados do servidor (RFC 8414) em `/.well-known/oauth-authorization-server` |
+| Registro do cliente | Client ID Metadata Document (o `client_id` é uma URL https; o hub busca o documento com proteção contra SSRF e cache de 1 h) e, para clientes antigos, registro dinâmico (RFC 7591), que pode ser desligado |
+| Redirect | https, loopback http (qualquer porta) ou esquema próprio do app; nunca fragmento |
+| Fluxo | Authorization Code com PKCE `S256` obrigatório; `resource` (RFC 8707) obrigatório e igual a `<public_url>/mcp`; `iss` na resposta (RFC 9207) |
+| Login | Conta convidada por `fireguild users invite` define a senha no link (mínimo 12 caracteres, bcrypt); limite de tentativas por IP e por conta |
+| Consentimento | Tela mostra cliente, destino do redirect, organização, projeto e escopos; `admin` vem desmarcado e só aparece para `owner`/`admin` |
+| Tokens | Acesso de 1 h, preso ao recurso; refresh de 30 dias que gira a cada uso. Reusar um refresh ou um código revoga a família inteira. Revogação (RFC 7009) em `/oauth/revoke` |
+| Atrás de proxy | `public_url` (ou `FIREGUILD_PUBLIC_URL`) define issuer e recurso; `FIREGUILD_TRUST_PROXY` faz o hub ler `X-Forwarded-For` |
+
+Tokens pessoais (`fireguild tokens new`) continuam valendo para hooks, CI e clientes sem OAuth.
+
+### Configurar os agentes: `fireguild setup`
+
+Roda na máquina do dev, dentro do repositório. Escreve a entrada `fireguild` em `.mcp.json` (Claude Code) e `.cursor/mcp.json` (Cursor), com o header `Fireguild-Repo` vindo do `git remote`, e em `~/.codex/config.toml` (Codex; global, então só com `-project`). Nunca grava token: ou o agente faz login OAuth no primeiro uso, ou a config referencia uma variável de ambiente (`-token-env`). Guarda `.bak` do arquivo anterior e tem `-dry-run`.
 
 ### Papéis e escopos
 

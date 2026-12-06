@@ -36,8 +36,15 @@ Server
   fireguild init      -user <id> [-name n] [-email e]          first superadmin
   fireguild version
 
+Developer machine
+  fireguild setup -server https://guild.example.com [-clients claude-code,cursor,codex]
+                  [-dir .] [-project p] [-token-env FIREGUILD_TOKEN] [-dry-run]
+      Adds FireGuild to your agents. Without -token-env the agent signs in
+      in the browser (OAuth) on first use. Tokens are never written to files.
+
 Accounts (instance)
   fireguild users add      -user <id> [-name n] [-email e] [-superadmin]
+  fireguild users invite   -user <id> [-ttl 7d]                 link to set the password
   fireguild users list
   fireguild users disable  -user <id>                          revokes all tokens
   fireguild users enable   -user <id>
@@ -105,6 +112,8 @@ func run(args []string, out io.Writer) error {
 		return nil
 	case "init":
 		return admin(out, "init", rest, cmdInit)
+	case "setup":
+		return cmdSetup(out, rest)
 	}
 	if len(rest) == 0 {
 		return fmt.Errorf("%s needs a subcommand; see fireguild help", cmd)
@@ -290,6 +299,26 @@ var commands = map[string]handler{
 		}
 		e.record("", "user.create", u.ID, map[string]any{"superadmin": u.Superadmin})
 		return e.print(u)
+	},
+	"users invite": func(e *env) error {
+		if err := e.need("user"); err != nil {
+			return err
+		}
+		ttl, err := parseTTL(e.s("ttl"))
+		if err != nil {
+			return err
+		}
+		if ttl == 0 {
+			ttl = 7 * 24 * time.Hour
+		}
+		code, err := e.st.CreateInvite(e.s("user"), ttl)
+		if err != nil {
+			return err
+		}
+		e.record("", "user.invite", e.s("user"), map[string]any{"ttl": ttl.String()})
+		fmt.Fprintf(e.out, "Send this link to %s through a private channel. It sets their password, works once and expires in %s:\n\n  %s/invite/%s\n",
+			e.s("user"), humanTTL(ttl), e.hub.Config.PublicURL, code)
+		return nil
 	},
 	"users list": func(e *env) error {
 		users, err := e.st.ListUsers()
@@ -628,6 +657,16 @@ func (e *env) decide(approve bool) error {
 		return err
 	}
 	return e.print(p)
+}
+
+func humanTTL(d time.Duration) string {
+	if day := 24 * time.Hour; d%day == 0 {
+		if d == day {
+			return "1 day"
+		}
+		return fmt.Sprintf("%d days", d/day)
+	}
+	return d.String()
 }
 
 // parseTTL accepts Go durations plus a "d" suffix for days ("90d").

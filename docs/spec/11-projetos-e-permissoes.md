@@ -112,6 +112,7 @@ O cadastro de MCPs e APIs segue o mesmo modelo:
 | Fase | Onde |
 |---|---|
 | v0.1, fatia 2 | CLI no servidor (`fireguild orgs`, `members`, `teams`, `projects`, `tokens`) e ferramentas MCP de leitura (`whoami`, `projects_list`) e de revisão (`skills_review`) |
+| v0.1, fatia 3 | Convites (`fireguild users invite`): a pessoa define a senha pelo link e passa a entrar por OAuth |
 | v0.1, fatia 4 | Painel: as mesmas operações, com login |
 
 Toda operação administrativa vai para a auditoria com quem fez, quando e o quê.

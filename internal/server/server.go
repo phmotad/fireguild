@@ -16,6 +16,7 @@ import (
 	"github.com/phmotad/fireguild/internal/config"
 	"github.com/phmotad/fireguild/internal/gitrepo"
 	"github.com/phmotad/fireguild/internal/identity"
+	"github.com/phmotad/fireguild/internal/oauth"
 	"github.com/phmotad/fireguild/internal/proposals"
 	"github.com/phmotad/fireguild/internal/skills"
 	"github.com/phmotad/fireguild/internal/store"
@@ -60,6 +61,7 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 		st.Close()
 		return nil, err
 	}
+	st.Resource = cfg.PublicURL + "/mcp"
 	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, orgs: map[string]*Org{}}, nil
 }
 
@@ -153,8 +155,15 @@ func (h *Hub) Handler() http.Handler {
 		return h.newMCPServer(org, p)
 	}, nil)
 
+	as := &oauth.Server{
+		Store: h.Store, Audit: h.Audit, Issuer: h.Config.PublicURL, Resource: h.Config.PublicURL + "/mcp",
+		DynamicRegistration: h.Config.DCR(), TrustProxyHeaders: h.Config.TrustProxy,
+	}
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", auth.RequireBearerToken(identity.Verifier(h.Store), nil)(mcpHandler))
+	as.Register(mux)
+	mux.Handle("/mcp", auth.RequireBearerToken(identity.Verifier(h.Store), &auth.RequireBearerTokenOptions{
+		ResourceMetadataURL: as.ResourceMetadataURL(),
+	})(mcpHandler))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprintln(w, "ok")

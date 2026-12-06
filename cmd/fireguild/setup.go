@@ -1,0 +1,87 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/phmotad/fireguild/internal/setup"
+)
+
+func cmdSetup(out io.Writer, args []string) error {
+	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	server := fs.String("server", os.Getenv("FIREGUILD_SERVER"), "FireGuild address, for example https://guild.example.com")
+	clients := fs.String("clients", "claude-code,cursor", "comma-separated: "+strings.Join(setup.Clients(), ", "))
+	dir := fs.String("dir", ".", "project folder (where .mcp.json and .cursor/ live)")
+	project := fs.String("project", "", "send this project instead of detecting it from the git remote")
+	tokenEnv := fs.String("token-env", "", "environment variable holding a token; empty means sign in with OAuth")
+	dryRun := fs.Bool("dry-run", false, "show what would change without writing")
+	if err := fs.Parse(args); err != nil {
+		return fmt.Errorf("setup: %w", err)
+	}
+	if *server == "" {
+		return fmt.Errorf("setup needs -server (or FIREGUILD_SERVER)")
+	}
+	endpoint, err := setup.Endpoint(*server)
+	if err != nil {
+		return err
+	}
+	opts := setup.Options{Endpoint: endpoint, Project: *project, TokenEnv: *tokenEnv}
+	if opts.Project == "" {
+		opts.Repo = setup.GitRemote(*dir)
+	}
+	home, _ := os.UserHomeDir()
+
+	var changes []setup.Change
+	for _, c := range strings.Split(*clients, ",") {
+		var ch setup.Change
+		switch strings.TrimSpace(c) {
+		case "claude-code":
+			ch, err = setup.ClaudeCode(*dir, opts)
+		case "cursor":
+			ch, err = setup.Cursor(*dir, opts)
+		case "codex":
+			ch, err = setup.Codex(home, opts)
+		case "":
+			continue
+		default:
+			return fmt.Errorf("unknown client %q (supported: %s)", c, strings.Join(setup.Clients(), ", "))
+		}
+		if err != nil {
+			return err
+		}
+		changes = append(changes, ch)
+	}
+
+	fmt.Fprintf(out, "FireGuild endpoint: %s\n", endpoint)
+	switch {
+	case opts.Project != "":
+		fmt.Fprintf(out, "Project: %s\n", opts.Project)
+	case opts.Repo != "":
+		fmt.Fprintf(out, "Project: detected by the server from %s\n", opts.Repo)
+	default:
+		fmt.Fprintln(out, "Project: none (no git remote here; use -project to choose one)")
+	}
+	for _, ch := range changes {
+		verb := "updated"
+		if *dryRun {
+			verb = "would update"
+			fmt.Fprintf(out, "\n--- %s (%s), FireGuild entry:\n%s", ch.Path, ch.Client, ch.Show)
+		} else if err := setup.Apply(ch); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "%s: %s %s\n", ch.Client, verb, ch.Path)
+		if ch.Note != "" {
+			fmt.Fprintf(out, "  note: %s\n", ch.Note)
+		}
+	}
+	if *tokenEnv != "" {
+		fmt.Fprintf(out, "\nThe configs read the token from $%s; set it in your shell profile, not in a file you commit.\n", *tokenEnv)
+	} else {
+		fmt.Fprintln(out, "\nOpen your agent: on first use it opens the browser to sign in to FireGuild.")
+	}
+	return nil
+}
