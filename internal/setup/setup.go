@@ -31,6 +31,8 @@ type Options struct {
 	// TokenEnv names an environment variable holding a token. Empty means
 	// the client signs in with OAuth.
 	TokenEnv string
+	// Command is the path of the fireguild binary, for command hooks.
+	Command string
 }
 
 // Endpoint turns a server address into its MCP endpoint.
@@ -189,7 +191,7 @@ func Apply(c Change) error {
 
 // Clients lists the supported clients.
 func Clients() []string {
-	out := []string{"claude-code", "cursor", "codex"}
+	out := []string{"claude-code", "cursor", "codex", "hermes"}
 	sort.Strings(out)
 	return out
 }

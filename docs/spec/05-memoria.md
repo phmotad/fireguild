@@ -52,7 +52,7 @@ events  (bruto, append-only, com retenção configurável)
   id, org_id, user_id, client, session_id, type, payload jsonb, ts
 ```
 
-*Implementado na v0.2 (`internal/memory`): as tabelas se chamam `memory_items`, `memory_versions`, `memory_chunks` e `memory_edges`; `events` chega com os hooks. A busca textual usa uma configuração neutra de idioma (`simple` + `unaccent`), porque o time escreve em mais de uma língua e procura nomes exatos, ids de card e mensagens de erro.*
+*Implementado na v0.2 (`internal/memory`): as tabelas se chamam `memory_items`, `memory_versions`, `memory_chunks` e `memory_edges`; os eventos dos hooks ficam em `memory_events`. A busca textual usa uma configuração neutra de idioma (`simple` + `unaccent`), porque o time escreve em mais de uma língua e procura nomes exatos, ids de card e mensagens de erro.*
 
 ### Status na gravação
 
@@ -83,6 +83,22 @@ Regras de ingestão:
 - **Idempotência:** uma chave natural por evento (por exemplo, `commit_sha` + tipo). Reprocessar não duplica.
 - **Redação antes de gravar:** segredos (tokens, chaves, senhas) e dados pessoais configuráveis são mascarados **antes** de chegar ao banco (ver 08).
 - **Hooks nunca bloqueiam o agente:** timeout curto. Se falhar, o evento é perdido e um contador registra a perda.
+
+### Hooks do Claude Code (v0.2)
+
+*Implementado em `internal/memory/events.go`, `internal/server/hooks.go` e `fireguild setup -hooks`.*
+
+- **Endpoint:** `POST /hooks/{cliente}` com `Authorization: Bearer <token>` e o projeto em `Fireguild-Project` ou `Fireguild-Repo`. Exige `memory:write`. Eventos desconhecidos recebem 204 e são ignorados.
+- **Eventos gravados:** `SessionStart`, `UserPromptSubmit`, `PostToolUse` (só `Write`, `Edit`, `MultiEdit`, `NotebookEdit` e `Bash`), `PreCompact` e `SessionEnd`.
+- **Como chegam:** os quatro últimos são hooks HTTP do próprio Claude Code, sem processo novo a cada chamada de ferramenta. O `SessionStart` só aceita hooks de comando, então roda `fireguild hook`, que posta o evento e imprime o contexto que o hub devolve (`additionalContext` com as regras, notas de trabalho e conhecimento do projeto, o mesmo pacote de `session_context`). O comando sempre sai com 0: hub fora do ar ou token ausente nunca travam o agente.
+- **Onde ficam:** `.claude/settings.local.json`, o arquivo pessoal que não vai para o git. Cada pessoa entra com o próprio token, lido de `$FIREGUILD_TOKEN` (ou da variável de `-token-env`). Rodar o setup de novo troca os hooks do FireGuild e mantém os outros.
+- **Limpeza antes de gravar:** `transcript_path` e a resposta das ferramentas são descartados. De campos grandes da entrada (`content`, `new_string`, `old_string`, `edits`) fica só o tamanho. Toda string passa pela redação e é cortada em 4 KiB; de uma chamada que falhou fica a mensagem de erro (500 caracteres).
+- **Resumo da sessão:** no `SessionEnd` o hub monta um item `session` (episódico, `private`, no projeto da sessão) com o que foi pedido, os arquivos alterados, os comandos, as falhas e as ferramentas usadas. O resumo é determinístico, sem modelo. Uma sessão retomada é resumida de novo só com os eventos novos. Sessões sem `SessionEnd` (terminal fechado) são resumidas pela varredura depois de 2 horas paradas.
+- **Retenção:** os eventos brutos são apagados depois de `memory.events_retention` (padrão 90 dias). Os resumos ficam.
+
+### Hermes
+
+`fireguild setup -clients hermes` grava o servidor em `~/.hermes/config.yaml` (ou em `$HERMES_HOME`), em `mcp_servers.fireguild`, mantendo os comentários do arquivo. O Hermes costuma rodar sem navegador, numa VPS ou atrás de um app de chat, então lê o token de `${FIREGUILD_TOKEN}` (que pode estar em `~/.hermes/.env`). Ele não trabalha numa pasta: o projeto vem de `-project` ou de um token preso a um projeto.
 
 ## Busca híbrida
 

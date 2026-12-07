@@ -219,6 +219,9 @@ type Config struct {
 	// Timezone sets when a working day starts (default UTC), for example
 	// America/Sao_Paulo.
 	Timezone string `yaml:"timezone"`
+	// EventsRetention is how long raw hook events are kept (default 90
+	// days); session summaries stay.
+	EventsRetention time.Duration `yaml:"events_retention"`
 }
 
 // Limits of the write gate.

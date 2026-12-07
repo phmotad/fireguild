@@ -90,3 +90,89 @@ func TestEndpoint(t *testing.T) {
 		t.Error("a scheme is required")
 	}
 }
+
+func TestClaudeCodeHooks(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, ".claude", "settings.local.json")
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	os.WriteFile(path, []byte(`{"permissions":{"allow":["Bash(go test:*)"]},"hooks":{"PostToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"lint.sh"}]}]}}`), 0o644)
+	o := Options{Endpoint: "https://guild.example.com/mcp", Repo: "git@github.com:acme/app.git", Command: `C:\Program Files\fg\fireguild.exe`}
+	for range 2 { // running setup twice does not duplicate the hooks
+		ch, err := ClaudeCodeHooks(dir, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := Apply(ch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var doc map[string]any
+	b, _ := os.ReadFile(path)
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["permissions"] == nil {
+		t.Fatal("other settings are kept")
+	}
+	hooks := doc["hooks"].(map[string]any)
+	post := hooks["PostToolUse"].([]any)
+	if len(post) != 2 || post[0].(map[string]any)["matcher"] != "Bash" {
+		t.Fatalf("other hooks are kept, ours once: %s", b)
+	}
+	ours := post[1].(map[string]any)["hooks"].([]any)[0].(map[string]any)
+	h := ours["headers"].(map[string]any)
+	if ours["type"] != "http" || ours["url"] != "https://guild.example.com/hooks/claude-code" ||
+		h["Authorization"] != "Bearer $FIREGUILD_TOKEN" || h["Fireguild-Repo"] != "git@github.com:acme/app.git" ||
+		ours["allowedEnvVars"].([]any)[0] != "FIREGUILD_TOKEN" {
+		t.Fatalf("hook: %v", ours)
+	}
+	start := hooks["SessionStart"].([]any)[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)
+	if start["type"] != "command" || start["command"] != `"C:/Program Files/fg/fireguild.exe" hook -server "https://guild.example.com" -client claude-code -repo "git@github.com:acme/app.git"` {
+		t.Fatalf("SessionStart runs fireguild hook: %v", start)
+	}
+	// Without the binary there is no SessionStart hook, and a note says so.
+	ch, _ := ClaudeCodeHooks(t.TempDir(), Options{Endpoint: o.Endpoint})
+	if strings.Contains(string(ch.After), "SessionStart") || !strings.Contains(ch.Note, "binary") {
+		t.Fatalf("no binary: %s", ch.Note)
+	}
+	for _, ev := range []string{"SessionStart", "UserPromptSubmit", "PreCompact", "SessionEnd"} {
+		if len(hooks[ev].([]any)) != 1 {
+			t.Errorf("%s: %v", ev, hooks[ev])
+		}
+	}
+	if strings.Contains(string(b), "fg_") {
+		t.Fatal("no token is written")
+	}
+}
+
+func TestHermes(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "config.yaml")
+	os.WriteFile(path, []byte("# my hermes\nmodel:\n  default: some-model # keep me\nmcp_servers:\n  github:\n    command: npx\n"), 0o644)
+	o := Options{Endpoint: "https://guild.example.com/mcp", Project: "app", Repo: "ignored"}
+	for range 2 {
+		ch, err := Hermes(home, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := Apply(ch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, _ := os.ReadFile(path)
+	s := string(b)
+	for _, want := range []string{"# my hermes", "# keep me", "github:", "command: npx", "fireguild:", "url: https://guild.example.com/mcp",
+		"Authorization: Bearer ${FIREGUILD_TOKEN}", "Fireguild-Project: app"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q in:\n%s", want, s)
+		}
+	}
+	if strings.Count(s, "fireguild:") != 1 || strings.Contains(s, "Fireguild-Repo") {
+		t.Fatalf("one entry, no repo:\n%s", s)
+	}
+	// A fresh config.
+	ch, err := Hermes(t.TempDir(), Options{Endpoint: "http://localhost:8080/mcp", TokenEnv: "FG"})
+	if err != nil || !strings.Contains(string(ch.After), "Bearer ${FG}") || !strings.Contains(ch.Note, "no project") {
+		t.Fatalf("%s %v", ch.After, err)
+	}
+}

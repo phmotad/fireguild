@@ -19,6 +19,7 @@ func cmdSetup(out io.Writer, args []string) error {
 	project := fs.String("project", "", "send this project instead of detecting it from the git remote")
 	tokenEnv := fs.String("token-env", "", "environment variable holding a token; empty means sign in with OAuth")
 	dryRun := fs.Bool("dry-run", false, "show what would change without writing")
+	hooks := fs.Bool("hooks", false, "also install Claude Code hooks that record sessions (needs a token in -token-env, default "+setup.DefaultTokenEnv+")")
 	if err := fs.Parse(args); err != nil {
 		return fmt.Errorf("setup: %w", err)
 	}
@@ -30,6 +31,9 @@ func cmdSetup(out io.Writer, args []string) error {
 		return err
 	}
 	opts := setup.Options{Endpoint: endpoint, Project: *project, TokenEnv: *tokenEnv}
+	if exe, err := os.Executable(); err == nil && !strings.Contains(exe, "go-build") {
+		opts.Command = exe
+	}
 	if opts.Project == "" {
 		opts.Repo = setup.GitRemote(*dir)
 	}
@@ -45,6 +49,8 @@ func cmdSetup(out io.Writer, args []string) error {
 			ch, err = setup.Cursor(*dir, opts)
 		case "codex":
 			ch, err = setup.Codex(home, opts)
+		case "hermes":
+			ch, err = setup.Hermes(setup.HermesHome(home), opts)
 		case "":
 			continue
 		default:
@@ -54,6 +60,13 @@ func cmdSetup(out io.Writer, args []string) error {
 			return err
 		}
 		changes = append(changes, ch)
+		if *hooks && strings.TrimSpace(c) == "claude-code" {
+			hk, err := setup.ClaudeCodeHooks(*dir, opts)
+			if err != nil {
+				return err
+			}
+			changes = append(changes, hk)
+		}
 	}
 
 	fmt.Fprintf(out, "FireGuild endpoint: %s\n", endpoint)
@@ -78,9 +91,16 @@ func cmdSetup(out io.Writer, args []string) error {
 			fmt.Fprintf(out, "  note: %s\n", ch.Note)
 		}
 	}
-	if *tokenEnv != "" {
+	headless := *hooks || strings.Contains(*clients, "hermes")
+	switch {
+	case *tokenEnv != "":
 		fmt.Fprintf(out, "\nThe configs read the token from $%s; set it in your shell profile, not in a file you commit.\n", *tokenEnv)
-	} else {
+	case headless:
+		fmt.Fprintf(out, "\nHooks and Hermes read a token from $%s: create one in the panel (Tokens) with memory:write and set it in your environment.\n", setup.DefaultTokenEnv)
+		if strings.Contains(*clients, "claude-code") || strings.Contains(*clients, "cursor") {
+			fmt.Fprintln(out, "Claude Code and Cursor still sign in with the browser on first use.")
+		}
+	default:
 		fmt.Fprintln(out, "\nOpen your agent: on first use it opens the browser to sign in to FireGuild.")
 	}
 	return nil

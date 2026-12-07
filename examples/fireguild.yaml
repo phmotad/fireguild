@@ -39,3 +39,4 @@ catalog_ttl: 5s
 #     emails: false
 #     phones: false
 #   weights: {text: 1, vector: 1, graph: 0.5, k: 60}
+#   events_retention: 2160h           # raw hook events (90 days); session summaries stay

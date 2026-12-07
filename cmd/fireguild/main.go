@@ -128,6 +128,8 @@ func run(args []string, out io.Writer) error {
 		return admin(out, "init", rest, cmdInit)
 	case "setup":
 		return cmdSetup(out, rest)
+	case "hook":
+		return cmdHook(os.Stdin, out, os.Stderr, rest)
 	case "backup":
 		return admin(out, "backup", rest, cmdBackup)
 	case "restore":

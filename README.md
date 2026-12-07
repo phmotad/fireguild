@@ -61,14 +61,14 @@ O que já funciona:
 - Skills em camadas org → time → projeto → pessoa num repositório git, com busca BM25.
 - Propostas feitas pelos próprios agentes (cada uma vira um branch; aprovar faz merge), com revisão por quem mantém a camada e a regra dos quatro olhos.
 - Login por **OAuth 2.1** embutido: o agente abre o navegador no primeiro uso, a pessoa entra e consente. Detalhes em [04](docs/spec/04-gateway-auth-code-mode.md).
-- `fireguild setup`, que configura Claude Code, Cursor e Codex na máquina do dev.
+- `fireguild setup`, que configura Claude Code, Cursor, Codex e Hermes na máquina do dev, e opcionalmente os hooks do Claude Code.
 - **Painel** em `/panel/`: catálogo, fila de propostas com aprovação, projetos, times, membros, convites, tokens e auditoria, cada um com as permissões do [11](docs/spec/11-projetos-e-permissoes.md).
 - **Propostas como PR** no GitHub, GitLab ou Azure Repos, quando a org tem remoto: aprovar faz o merge lá, e o que é mergeado direto no forge chega ao hub sozinho.
 - **Backup e restauração** de tudo (banco, repositórios de skills, propostas e auditoria) com o servidor rodando.
 - Auditoria de tudo o que é administrativo.
 - **Memória do time** (v0.2, em andamento): notas de trabalho, decisões, gotchas, regras e fatos, com versões, redação de segredos e busca híbrida (texto, vetor e grafo, fundidos por RRF). Embeddings por qualquer API compatível com a da OpenAI (bloco `memory:` em [examples/fireguild.yaml](examples/fireguild.yaml)).
 
-Os agentes usam a memória pelas ferramentas `session_context`, `memory_search`, `memory_record`, `working_note_append` e outras (lista em [05](docs/spec/05-memoria.md)). Os hooks e o conjunto de referência vêm nas próximas fatias da v0.2 (ver [roadmap](docs/spec/09-roadmap.md)).
+Os agentes usam a memória pelas ferramentas `session_context`, `memory_search`, `memory_record`, `working_note_append` e outras (lista em [05](docs/spec/05-memoria.md)). Com os **hooks do Claude Code** (`fireguild setup -hooks`), o hub grava os eventos da sessão, já sem segredos, e no fim dela um resumo privado (o que foi pedido, arquivos, comandos, falhas). No início de cada sessão o agente recebe o contexto do projeto. O conjunto de referência vem na próxima fatia da v0.2 (ver [roadmap](docs/spec/09-roadmap.md)).
 
 ### Primeiros passos
 
@@ -104,7 +104,11 @@ Na máquina do dev, dentro do repositório:
 fireguild setup -server https://guild.exemplo.com              # Claude Code e Cursor
 fireguild setup -server https://guild.exemplo.com -clients codex -project site
 fireguild setup -server https://guild.exemplo.com -dry-run     # só mostra
+fireguild setup -server https://guild.exemplo.com -clients claude-code -hooks   # com hooks
+fireguild setup -server https://guild.exemplo.com -clients hermes -project site # Hermes
 ```
+
+Hooks e Hermes não fazem login pelo navegador: leem o token de `$FIREGUILD_TOKEN`. Crie um no painel (Tokens) com `memory:write` e defina a variável no seu perfil de shell (ou em `~/.hermes/.env`). Os hooks ficam em `.claude/settings.local.json`, que não vai para o git.
 
 O setup grava o endpoint e o header `Fireguild-Repo` (tirado do `git remote`); o hub acha o projeto pelo repositório. Nenhum token vai para arquivo: o agente faz login OAuth no primeiro uso. Para hooks, CI ou clientes sem OAuth, crie um token (`fireguild tokens new -org acme -user ana -name ci -ttl 90d`) e use `-token-env FIREGUILD_TOKEN`, que faz a config ler o token da variável.
 

@@ -218,4 +218,21 @@ CREATE TABLE memory_feedback (
 CREATE INDEX memory_feedback_item ON memory_feedback(item_id);
 CREATE INDEX memory_feedback_org ON memory_feedback(org, created_at);
 `,
+	// 4: raw events from agent hooks (docs/spec/05-memoria.md, ingestion),
+	// kept for a retention period and summarized per session.
+	`
+CREATE TABLE memory_events (
+	id         BIGSERIAL PRIMARY KEY,
+	org        TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	user_id    TEXT NOT NULL,
+	client     TEXT NOT NULL,
+	session_id TEXT NOT NULL,
+	project    TEXT NOT NULL DEFAULT '',
+	type       TEXT NOT NULL,
+	payload    JSONB NOT NULL DEFAULT '{}',
+	ts         BIGINT NOT NULL
+);
+CREATE INDEX memory_events_session ON memory_events(org, session_id, id);
+CREATE INDEX memory_events_ts ON memory_events(ts);
+`,
 }

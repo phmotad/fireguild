@@ -94,8 +94,22 @@ const backfillEvery = time.Minute
 
 // StartBackground starts the work a running server does besides answering
 // requests: embedding memory written while the embeddings API was down, or
-// before the model changed. Remote sync starts with each organization.
+// before the model changed; summarizing sessions whose agent never said
+// they ended; pruning old hook events. Remote sync starts with each
+// organization.
 func (h *Hub) StartBackground() {
+	go func() {
+		t := time.NewTicker(10 * time.Minute)
+		defer t.Stop()
+		for {
+			h.sweepSessions()
+			select {
+			case <-h.ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
 	if !h.Memory.Embeddings() {
 		return
 	}
@@ -288,9 +302,47 @@ func (h *Hub) Handler() http.Handler {
 	mux.Handle("/mcp", auth.RequireBearerToken(identity.Verifier(h.Store), &auth.RequireBearerTokenOptions{
 		ResourceMetadataURL: as.ResourceMetadataURL(),
 	})(mcpHandler))
+	mux.Handle("POST /hooks/{client}", auth.RequireBearerToken(identity.Verifier(h.Store), &auth.RequireBearerTokenOptions{
+		ResourceMetadataURL: as.ResourceMetadataURL(),
+	})(http.HandlerFunc(h.hooks)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprintln(w, "ok")
 	})
 	return mux
+}
+
+// sweepSessions summarizes abandoned sessions and prunes old events.
+func (h *Hub) sweepSessions() {
+	ctx, cancel := context.WithTimeout(h.ctx, 5*time.Minute)
+	defer cancel()
+	stale, err := h.Memory.StaleSessions(ctx, staleSessionIdle)
+	if err != nil {
+		if h.ctx.Err() == nil {
+			h.Logger.Warn("listing stale sessions failed", "err", err)
+		}
+		return
+	}
+	for _, st := range stale {
+		p, err := h.Store.Principal(st.Org, st.UserID)
+		if err == nil {
+			p.Scopes = []string{identity.ScopeMemoryWrite}
+			_, err = h.Memory.SummarizeSession(ctx, p, st.SessionID)
+		}
+		if err != nil {
+			h.Logger.Warn("session not summarized; skipping it", "org", st.Org, "user", st.UserID, "session", st.SessionID, "err", err)
+			if err := h.Memory.SkipSession(ctx, st); err != nil {
+				h.Logger.Warn("could not skip session", "err", err)
+			}
+		}
+	}
+	retention := h.Config.Memory.EventsRetention
+	if retention <= 0 {
+		retention = memory.EventRetention
+	}
+	if n, err := h.Memory.PruneEvents(ctx, retention); err != nil {
+		h.Logger.Warn("pruning hook events failed", "err", err)
+	} else if n > 0 {
+		h.Logger.Info("pruned old hook events", "deleted", n)
+	}
 }
