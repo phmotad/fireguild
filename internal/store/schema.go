@@ -316,4 +316,42 @@ CREATE TABLE llm_usage (
 );
 CREATE INDEX llm_usage_org ON llm_usage(org, at);
 `,
+	// 7: git webhooks (docs/spec/05-memoria.md, consolidation). The secret
+	// and the optional API token are sealed with FIREGUILD_SECRET_KEY.
+	// A delivery keeps the merged pull request until it is summarized.
+	`
+CREATE TABLE git_hooks (
+	org         TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	provider    TEXT NOT NULL,
+	secret      TEXT NOT NULL,
+	secret_hint TEXT NOT NULL,
+	token       TEXT NOT NULL DEFAULT '',
+	token_hint  TEXT NOT NULL DEFAULT '',
+	updated_by  TEXT NOT NULL,
+	updated_at  BIGINT NOT NULL,
+	PRIMARY KEY (org, provider)
+);
+CREATE TABLE git_deliveries (
+	id           BIGSERIAL PRIMARY KEY,
+	org          TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	provider     TEXT NOT NULL,
+	key          TEXT NOT NULL,
+	repo         TEXT NOT NULL,
+	number       INT NOT NULL,
+	title        TEXT NOT NULL,
+	project      TEXT NOT NULL DEFAULT '',
+	status       TEXT NOT NULL,
+	attempts     INT NOT NULL DEFAULT 0,
+	next_at      BIGINT NOT NULL DEFAULT 0,
+	error        TEXT NOT NULL DEFAULT '',
+	note         TEXT NOT NULL DEFAULT '',
+	item_id      TEXT NOT NULL DEFAULT '',
+	payload      JSONB NOT NULL,
+	received_at  BIGINT NOT NULL,
+	processed_at BIGINT NOT NULL DEFAULT 0,
+	UNIQUE (org, key)
+);
+CREATE INDEX git_deliveries_queue ON git_deliveries(status, next_at);
+CREATE INDEX git_deliveries_org ON git_deliveries(org, received_at);
+`,
 }

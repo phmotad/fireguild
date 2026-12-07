@@ -84,6 +84,8 @@ O que já funciona:
 
 **Modelos de linguagem** (v0.3): cada organização escolhe os provedores (OpenAI, Claude, Gemini, OpenRouter, Ollama com Llama ou Qwen, ou qualquer servidor compatível) e os modelos de cada tarefa, em ordem de preferência, na tela **Modelos** do painel ou com `fireguild llm`. As chaves ficam seladas com `FIREGUILD_SECRET_KEY`, o texto passa pela redação antes de sair, e há orçamento mensal e a opção de usar só modelos locais. Detalhes na decisão D13 de [10](docs/spec/10-decisoes-em-aberto.md).
 
+**Webhooks de git** (v0.3): quando um PR é mergeado no GitHub, GitLab ou Azure DevOps, o hub escreve um resumo dele (`pr_summary`) na memória do projeto do repositório, ligado aos arquivos, ao commit e ao card. Ligue na tela **Git webhooks** do painel ou com `fireguild webhooks enable -org acme -provider github`. Detalhes em [05](docs/spec/05-memoria.md).
+
 Os agentes usam a memória pelas ferramentas `session_context`, `memory_search`, `memory_record`, `working_note_append` e outras (lista em [05](docs/spec/05-memoria.md)). Com os **hooks do Claude Code** (`fireguild setup -hooks`), o hub grava os eventos da sessão, já sem segredos, e no fim dela um resumo privado (o que foi pedido, arquivos, comandos, falhas). No início de cada sessão o agente recebe o contexto do projeto.
 
 No painel, **Memória** mostra o que o time sabe, com busca, histórico, feedback e a fila de revisão de quem cura. A qualidade da busca é medida por um **conjunto de referência**: perguntas reais e os itens que deveriam responder, que entram sozinhas quando alguém marca um item como útil para uma pergunta. `fireguild eval run -org acme` mede hit@5 e MRR e compara com a rodada anterior (detalhes em [06](docs/spec/06-curadoria.md)).

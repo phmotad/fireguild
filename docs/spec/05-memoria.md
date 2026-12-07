@@ -76,7 +76,7 @@ Um item é `private` (só o dono), `team` (membros do time) ou `org` (quem vê o
 |---|---|---|
 | Hooks do agente de código: início de sessão, prompt, uso de ferramenta, compactação, fim de sessão | POST "dispare e esqueça" para `/hooks`, com token de serviço por usuário | `events`. No fim da sessão, um item `session` (episódico) com um resumo |
 | Ferramentas MCP de memória | Chamadas do agente | Notas de trabalho, e propostas semânticas como `draft` |
-| Webhook de git (push, PR aberto ou mergeado) | GitHub, GitLab ou Azure Repos | Item `pr_summary` no merge, com arestas para commit, arquivos, card e autor |
+| Webhook de git (PR mergeado) | GitHub, GitLab ou Azure Repos | Item `pr_summary` no merge, com arestas para commit, arquivos e card. *Feito na v0.3* |
 | Webhook de tracker (card criado ou movido) | Azure Boards, Linear, Jira, GitHub Issues | Arestas card ↔ branch ↔ PR, usadas pelo painel e pela busca |
 
 Regras de ingestão:
@@ -95,6 +95,18 @@ Regras de ingestão:
 - **Limpeza antes de gravar:** `transcript_path` e a resposta das ferramentas são descartados. De campos grandes da entrada (`content`, `new_string`, `old_string`, `edits`) fica só o tamanho. Toda string passa pela redação e é cortada em 4 KiB; de uma chamada que falhou fica a mensagem de erro (500 caracteres).
 - **Resumo da sessão:** no `SessionEnd` o hub monta um item `session` (episódico, `private`, no projeto da sessão) com o que foi pedido, os arquivos alterados, os comandos, as falhas e as ferramentas usadas. O resumo é determinístico, sem modelo. Uma sessão retomada é resumida de novo só com os eventos novos. Sessões sem `SessionEnd` (terminal fechado) são resumidas pela varredura depois de 2 horas paradas.
 - **Retenção:** os eventos brutos são apagados depois de `memory.events_retention` (padrão 90 dias). Os resumos ficam.
+
+### Webhooks de git (v0.3)
+
+*Implementado em `internal/gitevents`, `internal/server/webhooks.go`, na tela **Git webhooks** do painel e em `fireguild webhooks`.*
+
+- **Endpoint:** `POST /webhooks/{org}/{provedor}`, com provedor `github`, `gitlab` ou `azure`. Fica fora do OAuth: o provedor se prova com o segredo do webhook, gerado pelo hub e mostrado uma vez. O GitHub assina o corpo (HMAC-SHA256 em `X-Hub-Signature-256`), o GitLab manda o segredo em `X-Gitlab-Token`, e o Azure DevOps como senha de autenticação básica. Organização sem webhook e organização inexistente recebem o mesmo 404.
+- **O que conta:** só o merge (GitHub: `pull_request` fechado com `merged`; GitLab: merge request com `action=merge`; Azure DevOps: PR com status `completed`). Ping e outros eventos recebem 200 e são ignorados.
+- **Fila:** o webhook só enfileira o merge (202) e o provedor tem a resposta na hora. A chave natural é provedor + repositório + número, então reentregas viram `duplicate`. Título e descrição são mascarados antes de gravar. Um worker processa a fila, com até 5 tentativas e espera exponencial; depois disso a entrega fica `failed` e pode ser reenviada no painel.
+- **Projeto:** o repositório do PR é casado com os repositórios dos projetos. Sem projeto, a entrega fica `ignored` com o motivo, e volta para a fila quando alguém liga o repositório e clica em Retry.
+- **Arquivos:** com um token de API (somente leitura basta, guardado selado), o hub lista os arquivos alterados: GitHub (`/pulls/{n}/files`, que responde sem token para repositórios públicos), GitLab (`/merge_requests/{iid}/diffs`) e Azure DevOps (mudanças da última iteração). O token só vai para endereços https.
+- **Resumo:** com um modelo na tarefa `summarize` da organização (D13), o resumo lê a descrição e o diff (cortado em 24 KB) e diz o que mudou, por quê e o que pede cuidado. Sem modelo, com o orçamento esgotado ou com o provedor fora do ar, o resumo é a descrição mais a lista de arquivos, e a nota da entrega diz qual caminho foi usado.
+- **O item:** `pr_summary` (episódico, `active`, visibilidade `org`) no projeto do repositório, com título `repo#n: título`, ramo, autor, contagem de linhas e link. A proveniência leva a URL do PR, o commit de merge, os arquivos e o card citado no ramo, no título ou na descrição (`AB#123` do Azure Boards ou `CHAVE-123` do Jira e do Linear), o que cria as arestas do grafo para a busca. Depois do resumo, a fila guarda só os metadados.
 
 ### Hermes
 

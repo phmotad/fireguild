@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/phmotad/fireguild/internal/audit"
+	"github.com/phmotad/fireguild/internal/gitevents"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/llm"
 	"github.com/phmotad/fireguild/internal/memory"
@@ -41,6 +42,8 @@ type Panel struct {
 	Memory *memory.Service
 	// LLM holds the organizations' model providers; nil hides the page.
 	LLM *llm.Service
+	// Git receives the organizations' git webhooks; nil hides the page.
+	Git *gitevents.Service
 	// EvalPrincipal gives the eyes reference cases search with.
 	EvalPrincipal func(org string) func(user string) (identity.Principal, error)
 }
@@ -80,6 +83,8 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	org("POST /panel/o/{org}/memory-eval", pn.memoryEvalAction)
 	org("GET /panel/o/{org}/llm", pn.llmPage)
 	org("POST /panel/o/{org}/llm", pn.llmAction)
+	org("GET /panel/o/{org}/git", pn.gitPage)
+	org("POST /panel/o/{org}/git", pn.gitAction)
 	org("GET /panel/o/{org}/members", pn.members)
 	org("POST /panel/o/{org}/members", pn.memberAction)
 	org("POST /panel/o/{org}/invite", pn.invite)
@@ -269,6 +274,7 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 		v["Pending"] = len(q.reviewable())
 		v["MemoryOn"] = q.pn.Memory != nil
 		v["LLMOn"] = q.pn.LLM != nil
+		v["GitOn"] = q.pn.Git != nil
 		v["MemoryPending"] = len(q.reviewQueue())
 	}
 	return writePage(q.w, http.StatusOK, page, v)

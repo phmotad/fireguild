@@ -13,6 +13,7 @@ O hub concentra skills, que dirigem o comportamento dos agentes, memória, que c
 | Token roubado | Acesso a tudo que a pessoa vê | Tokens de curta duração, escopos mínimos, revogação no painel, sessões ativas listadas |
 | Abuso do Code Mode | Código tenta acessar rede, disco ou outras organizações | Sandbox em processo separado, sem rede, sem disco, só RPC ao gateway com o escopo do usuário, e limites de recurso (04) |
 | Credencial de sistema externo exposta | Token do Azure DevOps em log | Cofre criptografado, sem credenciais em logs ou na memória, redação de segredos na ingestão |
+| Webhook forjado | Alguém posta um "merge" falso para envenenar a memória | Segredo por organização e provedor, gerado pelo hub e guardado selado; assinatura HMAC (GitHub) ou segredo comparado em tempo constante (GitLab, Azure); 404 igual para organização inexistente; só repositórios ligados a um projeto viram memória; o texto do PR vai ao modelo marcado como dado, não instrução |
 | Texto do time enviado a um LLM externo | Um resumo leva um segredo ou dado de cliente para o provedor | Redação antes de cada chamada (a mesma da ingestão), opção "só local" por organização (só Ollama ou servidor marcado como local), chaves seladas com `FIREGUILD_SECRET_KEY` e nunca em logs, auditoria ou na CLI (a chave vem de uma variável), orçamento mensal |
 | Excesso de dados pessoais | Prompts com dados de clientes | Redação configurável, retenção de `events`, visibilidade `resumo` como padrão |
 

@@ -91,6 +91,20 @@ docker compose exec ollama ollama pull nomic-embed-text
 
 No painel, adicione o provedor **Ollama** com o endereço `http://ollama:11434/v1`. O texto nunca sai do servidor.
 
+## Webhooks de git (opcional)
+
+Para que cada PR mergeado vire memória do projeto:
+
+1. Em **Projetos**, confira que o repositório está ligado ao projeto (`https://github.com/acme/site`, por exemplo).
+2. Em **Git webhooks**, clique em **Turn on** no provedor. A página mostra o endereço (`https://guild.suaempresa.com/webhooks/<org>/github`) e o segredo, **uma vez só**.
+3. No provedor, crie o webhook com esse endereço e esse segredo:
+   - **GitHub:** Settings › Webhooks, tipo `application/json`, evento *Pull requests*.
+   - **GitLab:** Settings › Webhooks, o segredo como *Secret token*, gatilho *Merge request events*.
+   - **Azure DevOps:** Project settings › Service hooks › Web Hooks, evento *Pull request updated*, autenticação básica com o segredo como senha.
+4. Opcional: um token de API somente leitura, para o resumo listar os arquivos alterados e ler o diff.
+
+Os merges recebidos aparecem na mesma tela, com o status e um link para o resumo.
+
 ## Configuração avançada
 
 Para memória (fuso, redação de CPF e e-mail, pesos da busca), modelos padrão compartilhados por todas as organizações e repositórios de skills no GitHub, GitLab ou Azure Repos, crie um `fireguild.yaml` ao lado do compose a partir de [examples/fireguild.yaml](../examples/fireguild.yaml) e descomente esta linha do `docker-compose.yml`:

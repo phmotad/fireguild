@@ -20,6 +20,7 @@ import (
 	"github.com/phmotad/fireguild/internal/config"
 	"github.com/phmotad/fireguild/internal/embed"
 	"github.com/phmotad/fireguild/internal/forge"
+	"github.com/phmotad/fireguild/internal/gitevents"
 	"github.com/phmotad/fireguild/internal/gitrepo"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/llm"
@@ -59,6 +60,8 @@ type Hub struct {
 	Memory *memory.Service
 	// LLM holds each organization's model providers and runs their tasks.
 	LLM *llm.Service
+	// Git turns merged pull requests into memory.
+	Git *gitevents.Service
 
 	mu   sync.Mutex
 	orgs map[string]*Org
@@ -106,8 +109,16 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 		return nil, err
 	}
 	mem.SetEmbedders(models)
+	git := gitevents.New(st.DB(), gitevents.Options{Box: box, Memory: mem, LLM: models, Redact: redactOpts, Log: logger,
+		Project: func(org, repo string) (string, error) {
+			p, err := st.ProjectByRepo(org, repo)
+			if errors.Is(err, store.ErrNotFound) {
+				return "", nil
+			}
+			return p, err
+		}})
 	ctx, stop := context.WithCancel(context.Background())
-	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
+	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, Git: git, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
 }
 
 // backfillEvery is how often chunks without vectors are embedded.
@@ -115,10 +126,12 @@ const backfillEvery = time.Minute
 
 // StartBackground starts the work a running server does besides answering
 // requests: embedding memory written while the embeddings API was down, or
-// before the model changed; summarizing sessions whose agent never said
+// before the model changed; summarizing merged pull requests from git
+// webhooks; summarizing sessions whose agent never said
 // they ended; pruning old hook events. Remote sync starts with each
 // organization.
 func (h *Hub) StartBackground() {
+	go h.Git.Run(h.ctx)
 	go func() {
 		t := time.NewTicker(10 * time.Minute)
 		defer t.Stop()
@@ -310,7 +323,7 @@ func (h *Hub) Handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	as.Register(mux)
-	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL, Memory: h.Memory, LLM: h.LLM, EvalPrincipal: h.EvalPrincipal,
+	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL, Memory: h.Memory, LLM: h.LLM, Git: h.Git, EvalPrincipal: h.EvalPrincipal,
 		Org: func(slug string) (panel.Runtime, error) {
 			o, err := h.Org(slug)
 			if err != nil {
@@ -325,6 +338,7 @@ func (h *Hub) Handler() http.Handler {
 	mux.Handle("POST /hooks/{client}", auth.RequireBearerToken(identity.Verifier(h.Store), &auth.RequireBearerTokenOptions{
 		ResourceMetadataURL: as.ResourceMetadataURL(),
 	})(http.HandlerFunc(h.hooks)))
+	mux.HandleFunc("POST /webhooks/{org}/{provider}", h.webhook)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprintln(w, "ok")

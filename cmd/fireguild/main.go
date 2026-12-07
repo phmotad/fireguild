@@ -121,6 +121,14 @@ Language models (per organization; owners and admins also use the panel)
   fireguild llm settings -org o [-budget 50] [-local-only=true] [-embed provider:model|default] [-dimensions n]
   fireguild llm usage    -org o                 this month's calls, tokens and cost
 
+Git webhooks (merged pull requests become pr_summary memory)
+  fireguild webhooks enable     -org o -provider github|gitlab|azure   prints the address and a new secret
+  fireguild webhooks token      -org o -provider p [-key-env VAR]      API token to list changed files; no VAR removes it
+  fireguild webhooks list       -org o
+  fireguild webhooks deliveries -org o                                 latest merges received
+  fireguild webhooks retry      -org o -id n                           a failed or ignored delivery
+  fireguild webhooks disable    -org o -provider p
+
 Backup
   fireguild backup  [-out file.tar.gz]      database, skills repositories, proposals, audit
   fireguild restore -in file.tar.gz [-force]  into data_dir and an empty database_url (server stopped)
@@ -272,7 +280,7 @@ type handler func(*env) error
 var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "role", "team", "project",
 	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note", "out",
 	"query", "expect", "in", "weights",
-	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions"}
+	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions", "provider"}
 
 func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}

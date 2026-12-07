@@ -98,7 +98,7 @@ flowchart TB
 ```
 Internet ──HTTPS──> Caddy/Traefik (TLS automático)
                        │
-                       ├── fireguild      :8080  (MCP em /mcp, painel em /, webhooks em /hooks)
+                       ├── fireguild      :8080  (MCP em /mcp, painel em /panel, hooks em /hooks, webhooks de git em /webhooks)
                        ├── sandbox        (rede interna, sem acesso externo além do gateway)
                        └── postgres       (volume persistente, só na rede interna)
 ```
