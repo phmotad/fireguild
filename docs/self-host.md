@@ -93,7 +93,7 @@ No painel, adicione o provedor **Ollama** com o endereço `http://ollama:11434/v
 
 Com um modelo na tarefa **extract**, a consolidação diária passa a propor conhecimento a partir das notas, sessões e PRs do dia anterior (depois das 3h no fuso da memória; mude com `memory.consolidation_hour`). As propostas aparecem em Memória → Revisão.
 
-Toda segunda-feira (mude com `memory.curation_weekday`), a curadoria semanal revisa o conhecimento. Com um modelo na tarefa **contradictions**, ela também propõe mesclas e aponta contradições; sem modelo, faz só as verificações sem LLM (código que mudou, itens sem uso, regras a promover). Ligue os webhooks de git para que ela saiba quais arquivos mudaram.
+Toda segunda-feira (mude com `memory.curation_weekday`), a curadoria semanal revisa o conhecimento. Com um modelo na tarefa **contradictions**, ela também propõe mesclas e aponta contradições; sem modelo, faz só as verificações sem LLM (código que mudou, itens sem uso, regras a promover). Ligue os webhooks de git para que ela saiba quais arquivos mudaram. As propostas ficam em Memória → Curadoria.
 
 ## Webhooks de git (opcional)
 

@@ -40,7 +40,7 @@ draft ──aprovação──> active ──sinal de problema──> needs_revie
 
 O curador **só propõe**. Quem aplica é a política de risco abaixo.
 
-*Implementado na v0.3 (`internal/curate`, `internal/memory/curation.go`, painel em Memória → Revisão, `fireguild curate`):*
+*Implementado na v0.3 (`internal/curate`, `internal/memory/curation.go`, painel em Memória → Curadoria, `fireguild curate`):*
 
 - **Quando:** uma vez por semana ISO, no dia `memory.curation_weekday` (padrão segunda-feira, `off` desliga), depois de `memory.consolidation_hour` (3h se ela estiver desligada), no fuso da memória. Owners e admins rodam à mão no painel ou com `fireguild curate run`; `-force` roda de novo a mesma semana.
 - **O que lê:** só conhecimento `active` e compartilhado (visibilidade `org` ou `team`). Itens privados nunca entram, e um grupo nunca mistura escopos (projeto, visibilidade e time iguais).
@@ -49,7 +49,6 @@ O curador **só propõe**. Quem aplica é a política de risco abaixo.
 - **Promover:** um `gotcha`, `decision` ou `fact` com 3 ou mais sessões, PRs ou notas de trabalho distintas por trás (a própria origem, as duplicatas dobradas e as arestas `derived_from`) gera uma `rule` em rascunho com o mesmo texto, ligada por `derived_from`. Risco alto. A promoção para skill fica para depois.
 - **Consolidar e contradições:** pares por embedding (similaridade 0,85 ou mais no primeiro chunk) e por arquivo citado em comum viram grupos de até 6 itens, no máximo 30 grupos por rodada. Cada grupo vai numa chamada à tarefa `contradictions` (D13), que responde mesclas (só do mesmo tipo) e contradições. Uma mescla vira um item novo em rascunho, ligado por `derived_from`; aprovar ativa esse item, que substitui (`supersedes`) e arquiva os antigos. Uma contradição põe os dois em `needs_review` e os liga com `contradicts`, sem escolher quem vence. O veredito de cada par fica gravado com o hash do texto, e um grupo sem mudança não é pago de novo. Sem modelo, essa etapa é pulada e o resto roda.
 - **Registro:** cada execução guarda itens verificados, propostas, mudanças aplicadas, custo e notas. Cada proposta (aberta ou já aplicada) fica com tipo, risco, itens, rascunho e motivo. Aprovar, descartar e desfazer exigem curar todos os itens da proposta e ficam na auditoria. Quem não cura os itens não vê a proposta.
-- **Ainda não:** o diff antes e depois e a aprovação em lote (nível 4) ficam para a tela de curadoria.
 
 ## 4. Fila de revisão humana (painel)
 
@@ -64,6 +63,14 @@ Cada proposta aparece como um **diff** (antes e depois), com as evidências e os
 - **Aprovação em lote** para o risco baixo e médio, para a fila não virar um segundo emprego.
 - **Curadores** são definidos por escopo (projeto, time) no painel.
 - **Prazo:** uma proposta parada há mais de 14 dias aparece no resumo semanal do time.
+
+*Implementado na v0.3 (painel em Memória → Curadoria, `internal/curate/view.go`):*
+
+- **Fila:** cada pessoa vê só as propostas cujos itens ela cura (mantenedor do projeto ou do time, ou admin da org), com abas aberta, aplicada, descartada, desfeita e todas, e filtros por tipo, risco e projeto.
+- **Diff:** mesclas e regras mostram, linha a linha, o texto dos itens antes e o rascunho proposto depois, com o tipo no topo (assim a promoção mostra `[gotcha]` virando `[rule]`). Cada proposta diz o que aprovar faz e traz a evidência do rascunho e de cada item (justificativa, PR, arquivos, confiança, uso).
+- **Lote:** propostas abertas de risco baixo e médio têm caixa de seleção para aprovar ou descartar várias de uma vez. As de risco alto são aprovadas uma a uma; num lote, são recusadas com o motivo. O dono do escopo, por enquanto, é o mantenedor do escopo ou um admin da org.
+- **Prazo:** uma proposta aberta há mais de 14 dias aparece destacada como atrasada, e o painel conta quantas estão nessa situação. Ainda não há resumo semanal do time para onde mandá-las.
+- **Desfazer:** o arquivamento automático tem botão Desfazer por 30 dias na aba das aplicadas.
 
 ## Conjunto de referência (avaliação)
 
@@ -87,3 +94,5 @@ Cada proposta aparece como um **diff** (antes e depois), com as evidências e os
 - Itens em `needs_review` e a idade média da fila
 - `useful_count` por item e por tipo
 - Custo de LLM por semana com consolidação e curadoria
+
+*Implementado na v0.3, para admins, no topo da tela de curadoria:* duplicatas barradas (exatas dobradas mais quase-duplicatas, sobre tudo o que foi gravado), conhecimento ativo com evidência, itens em `needs_review` com a espera média, propostas abertas e atrasadas, uso por tipo (itens ativos e `useful_count` somado) e o custo de modelos por semana ISO, separado em consolidação (`extract`), curadoria (`contradictions`), resumos (`summarize`) e outros. O `useful_count` por item fica na página do item.

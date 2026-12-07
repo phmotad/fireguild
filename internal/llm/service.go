@@ -667,3 +667,35 @@ func (s *Service) forget(org string) {
 	delete(s.cache, org)
 	s.mu.Unlock()
 }
+
+// WeekCost is what one task cost in one ISO week.
+type WeekCost struct {
+	Week  string  `json:"week"` // 2026-W49
+	Task  string  `json:"task"`
+	Calls int     `json:"calls"`
+	Cost  float64 `json:"cost"`
+}
+
+// WeeklyCost sums the calls of the last weeks by ISO week (in loc) and
+// task, newest week first.
+func (s *Service) WeeklyCost(ctx context.Context, org string, weeks int, loc *time.Location) ([]WeekCost, error) {
+	if loc == nil {
+		loc = time.UTC
+	}
+	since := time.Now().In(loc).AddDate(0, 0, -7*weeks)
+	rows, err := s.db.QueryContext(ctx, `SELECT to_char(to_timestamp(at) AT TIME ZONE $3, 'IYYY-"W"IW') AS week, task, count(*), coalesce(sum(cost), 0)
+		FROM llm_usage WHERE org = $1 AND at >= $2 GROUP BY week, task ORDER BY week DESC, task`, org, since.Unix(), loc.String())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []WeekCost
+	for rows.Next() {
+		var w WeekCost
+		if err := rows.Scan(&w.Week, &w.Task, &w.Calls, &w.Cost); err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}

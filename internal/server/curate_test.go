@@ -45,10 +45,10 @@ func TestWeeklyCuration(t *testing.T) {
 	must(t, err)
 
 	ana, bob := f.signIn(t, "ana"), f.signIn(t, "bob")
-	if code, _ := ana.post("/panel/o/acme/memory-review", url.Values{"action": {"curate"}}); code != http.StatusForbidden {
+	if code, _ := ana.post("/panel/o/acme/curation", url.Values{"act": {"curate"}}); code != http.StatusForbidden {
 		t.Fatalf("members do not run it: %d", code)
 	}
-	if _, page := bob.post("/panel/o/acme/memory-review", url.Values{"action": {"curate"}}); !strings.Contains(page, "Curation of "+f.hub.Curation.ThisWeek()+" started") {
+	if _, page := bob.post("/panel/o/acme/curation", url.Values{"act": {"curate"}}); !strings.Contains(page, "Curation of "+f.hub.Curation.ThisWeek()+" started") {
 		t.Fatalf("curate now: %s", page)
 	}
 	var run curate.Run
@@ -64,22 +64,34 @@ func TestWeeklyCuration(t *testing.T) {
 		t.Fatalf("run: %+v", run)
 	}
 
-	// Ana curates nothing: she sees no proposal.
-	if _, page := ana.get("/panel/o/acme/memory-review"); strings.Contains(page, "We tried Redis") || strings.Contains(page, "Curate now") {
+	// Ana curates nothing: she sees no proposal, no metrics and no run button.
+	if _, page := ana.get("/panel/o/acme/curation"); strings.Contains(page, "We tried Redis") || strings.Contains(page, "Curate now") ||
+		strings.Contains(page, "Duplicates stopped") || !strings.Contains(page, "No proposal waits for you") {
 		t.Fatalf("Ana sees the curation: %s", page)
 	}
-	_, page := bob.get("/panel/o/acme/memory-review")
-	if !strings.Contains(page, "10 or 50 requests per second") || !strings.Contains(page, "Changed by the curation") {
-		t.Fatalf("Bob's queue: %s", page)
+
+	// Bob: the decision's archive is high risk, so not in a batch.
+	_, page := bob.get("/panel/o/acme/curation")
+	m := regexp.MustCompile(`value="approve:(\d+)"`).FindStringSubmatch(page)
+	if m == nil || !strings.Contains(page, "high risk") || strings.Contains(page, `name="id" value="`+m[1]+`"`) ||
+		!strings.Contains(page, "Duplicates stopped") || !strings.Contains(page, "Model cost by week") || !strings.Contains(page, `Curation <span class="count">1</span>`) {
+		t.Fatalf("Bob's open proposals: %s", page)
 	}
-	ids := regexp.MustCompile(`name="action" value="(approve|undo)"><input type="hidden" name="id" value="(\d+)"`).FindAllStringSubmatch(page, -1)
-	if len(ids) != 2 {
-		t.Fatalf("buttons: %v", ids)
+	if _, page = bob.post("/panel/o/acme/curation", url.Values{"act": {"approve-selected"}, "id": {m[1]}}); !strings.Contains(page, "one at a time") {
+		t.Fatalf("batch with a high-risk proposal: %s", page)
 	}
-	for _, m := range ids {
-		if _, page = bob.post("/panel/o/acme/memory-review", url.Values{"action": {m[1]}, "id": {m[2]}}); !strings.Contains(page, "Approved.") && !strings.Contains(page, "Restored.") {
-			t.Fatalf("%s: %s", m[1], page)
-		}
+	if _, page = bob.post("/panel/o/acme/curation", url.Values{"act": {"approve:" + m[1]}}); !strings.Contains(page, "Approved.") {
+		t.Fatalf("approve: %s", page)
+	}
+
+	// Applied: the contradiction and the archive, which Bob undoes.
+	_, page = bob.get("/panel/o/acme/curation?status=applied")
+	u := regexp.MustCompile(`value="undo:(\d+)"`).FindStringSubmatch(page)
+	if u == nil || !strings.Contains(page, "10 or 50 requests per second") || !strings.Contains(page, "Archived automatically") {
+		t.Fatalf("applied: %s", page)
+	}
+	if _, page = bob.post("/panel/o/acme/curation?status=applied", url.Values{"act": {"undo:" + u[1]}}); !strings.Contains(page, "Restored.") {
+		t.Fatalf("undo: %s", page)
 	}
 	for id, want := range map[string]string{oldFact: memory.StatusActive, oldDecision: memory.StatusArchived} {
 		d, err := f.hub.Memory.Get(ctx, p, id)

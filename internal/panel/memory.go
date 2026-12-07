@@ -7,10 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
-	"github.com/phmotad/fireguild/internal/curate"
-	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/memory"
 )
 
@@ -109,58 +106,9 @@ func (pn *Panel) memoryReview(q *req) error {
 		data["ConsolidationOn"] = true
 	}
 	if pn.Curation != nil {
-		data["Curation"], data["Changed"] = q.curation(), q.curationRows([]string{curate.Applied}, 30)
-		data["CurationOn"], data["Schedule"] = true, pn.Curation.Schedule()
-		if q.admin() {
-			runs, err := pn.Curation.Runs(q.r.Context(), q.org, 6)
-			if err != nil {
-				return err
-			}
-			data["CurationRuns"] = runs
-		}
+		data["CurationOpen"] = len(q.curation())
 	}
 	return q.render("memory-review", "Memory review", "memory-review", data)
-}
-
-// curationRow is a proposal of the weekly curation with its items.
-type curationRow struct {
-	curate.Proposal
-	Refs      []memory.Item
-	DraftItem *memory.Item
-	Undo      bool
-}
-
-// curation lists the weekly curation's open proposals the person curates.
-func (q *req) curation() []curationRow { return q.curationRows([]string{curate.Open}, 100) }
-
-func (q *req) curationRows(statuses []string, limit int) []curationRow {
-	if q.pn.Curation == nil || q.pn.Memory == nil {
-		return nil
-	}
-	ctx := q.r.Context()
-	props, err := q.pn.Curation.Proposals(ctx, q.org, statuses, limit)
-	if err != nil {
-		return nil
-	}
-	var out []curationRow
-	for _, p := range props {
-		if !q.pn.Curation.Curates(ctx, q.p, p) {
-			continue
-		}
-		row := curationRow{Proposal: p, Undo: p.CanUndo(time.Now())}
-		for _, id := range p.Items {
-			if d, err := q.pn.Memory.Get(ctx, q.p, id); err == nil {
-				row.Refs = append(row.Refs, d.Item)
-			}
-		}
-		if p.Draft != "" {
-			if d, err := q.pn.Memory.Get(ctx, q.p, p.Draft); err == nil {
-				row.DraftItem = &d.Item
-			}
-		}
-		out = append(out, row)
-	}
-	return out
 }
 
 // suggestions are the person's private drafts: what the daily consolidation
@@ -211,38 +159,6 @@ func (pn *Panel) memoryReviewAction(q *req) error {
 		q.flash("ok:Consolidation of " + day + " started. Reload to see the result.")
 		http.Redirect(q.w, q.r, back, http.StatusSeeOther)
 		return nil
-	case "curate":
-		if pn.Curation == nil || !q.admin() {
-			return errForbidden
-		}
-		force := q.form("force") == "on"
-		if err := q.record("memory.curate", pn.Curation.ThisWeek(), map[string]any{"force": force}); err != nil {
-			return err
-		}
-		run, err := pn.Curation.Claim(q.r.Context(), q.org, q.user.ID, force)
-		if err != nil {
-			return q.back(back, err)
-		}
-		go pn.Curation.Finish(context.Background(), run)
-		q.flash("ok:Curation of " + run.Week + " started. Reload to see the result.")
-		http.Redirect(q.w, q.r, back, http.StatusSeeOther)
-		return nil
-	case "approve", "dismiss", "undo":
-		if pn.Curation == nil {
-			return errForbidden
-		}
-		id, err := strconv.ParseInt(q.form("id"), 10, 64)
-		if err != nil {
-			return q.back(back, errBadForm)
-		}
-		act := map[string]func(context.Context, identity.Principal, int64) (curate.Proposal, error){
-			"approve": pn.Curation.Approve, "dismiss": pn.Curation.Dismiss, "undo": pn.Curation.Undo}[q.form("action")]
-		p, err := act(q.r.Context(), q.p, id)
-		if err != nil {
-			return q.back(back, err)
-		}
-		msg := map[string]string{"approve": "Approved.", "dismiss": "Dismissed.", "undo": "Restored."}[q.form("action")]
-		return q.done(back, msg, "memory.curation."+q.form("action"), strconv.FormatInt(id, 10), map[string]any{"kind": p.Kind, "items": p.Items})
 	}
 	return q.back(back, errBadForm)
 }

@@ -287,3 +287,82 @@ func scanItemWith(rows interface{ Scan(...any) error }, extra ...any) (Item, err
 	it.LastVerifiedAt = fromUnix(verified)
 	return it, nil
 }
+
+// Metrics are the health numbers of an organization's memory shown on the
+// curation page (docs/spec/06-curadoria.md).
+type Metrics struct {
+	// Written counts episodic and semantic items; Folded the exact
+	// duplicates folded into them and Near the near duplicates held as
+	// drafts: together, what the write gate stopped.
+	Written, Folded, Near int
+	// Active is the active knowledge; Backed the part with evidence (a
+	// commit, PR, card, link, file or justification).
+	Active, Backed int
+	// Review is the items in needs_review and ReviewAge their mean wait.
+	Review    int
+	ReviewAge time.Duration
+	// ByKind is the active knowledge by kind, with useful_count summed.
+	ByKind []KindUse
+}
+
+// KindUse is the active knowledge of one kind.
+type KindUse struct {
+	Kind   string
+	Items  int
+	Useful int
+}
+
+// DuplicateRate is the share of writes the gate folded or held.
+func (m Metrics) DuplicateRate() float64 {
+	if m.Written+m.Folded == 0 {
+		return 0
+	}
+	return float64(m.Folded+m.Near) / float64(m.Written+m.Folded)
+}
+
+// BackedRate is the share of active knowledge with evidence.
+func (m Metrics) BackedRate() float64 {
+	if m.Active == 0 {
+		return 0
+	}
+	return float64(m.Backed) / float64(m.Active)
+}
+
+// CurationMetrics computes an organization's memory metrics.
+func (s *Service) CurationMetrics(ctx context.Context, org string) (Metrics, error) {
+	var m Metrics
+	var age float64
+	err := s.db.QueryRowContext(ctx, `SELECT
+			count(*) FILTER (WHERE layer IN ('semantic', 'episodic')),
+			coalesce(sum(jsonb_array_length(provenance->'sources')) FILTER (WHERE jsonb_typeof(provenance->'sources') = 'array'), 0),
+			count(*) FILTER (WHERE layer = 'semantic' AND status = 'active'),
+			count(*) FILTER (WHERE layer = 'semantic' AND status = 'active' AND (
+				coalesce(provenance->>'commit_sha', '') <> '' OR coalesce(provenance->>'pr_url', '') <> '' OR
+				coalesce(provenance->>'card_id', '') <> '' OR coalesce(provenance->>'source_url', '') <> '' OR
+				coalesce(jsonb_array_length(CASE WHEN jsonb_typeof(provenance->'files') = 'array' THEN provenance->'files' END), 0) > 0 OR
+				btrim(coalesce(provenance->>'evidence', '')) <> '')),
+			count(*) FILTER (WHERE status = 'needs_review'),
+			coalesce(avg($2 - updated_at) FILTER (WHERE status = 'needs_review'), 0)
+		FROM memory_items WHERE org = $1`, org, s.now().Unix()).Scan(&m.Written, &m.Folded, &m.Active, &m.Backed, &m.Review, &age)
+	if err != nil {
+		return m, err
+	}
+	m.ReviewAge = time.Duration(age) * time.Second
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM memory_edges WHERE org = $1 AND rel = 'near_duplicate_of'`, org).Scan(&m.Near); err != nil {
+		return m, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT kind, count(*), coalesce(sum(useful_count), 0) FROM memory_items
+		WHERE org = $1 AND layer = 'semantic' AND status = 'active' GROUP BY kind ORDER BY kind`, org)
+	if err != nil {
+		return m, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k KindUse
+		if err := rows.Scan(&k.Kind, &k.Items, &k.Useful); err != nil {
+			return m, err
+		}
+		m.ByKind = append(m.ByKind, k)
+	}
+	return m, rows.Err()
+}

@@ -42,7 +42,7 @@ As ferramentas MCP têm nomes em inglês (`skills_list`, `skills_search`, `skill
 - Webhooks de git, com `pr_summary` no merge. *Feito:* GitHub, GitLab e Azure DevOps, fila com novas tentativas, arquivos pela API do provedor, resumo pelo modelo da organização ou sem modelo, tela Git webhooks e `fireguild webhooks`.
 - Consolidação diária. *Feito:* o dia anterior vira rascunhos (`decision`, `gotcha`, `rule`, `fact`) pelo modelo `extract`, com lotes separados por privacidade, sugestões privadas que o dono compartilha, execuções registradas com custo, painel em Memória → Revisão e `fireguild consolidate`.
 - Curadoria semanal (06, nível 3). *Feito:* itens sobre arquivos removidos, renomeados ou muito alterados por PRs vão para revisão; arquivamento do que ninguém usa (reversível por 30 dias); regras propostas a partir do que aparece em 3 ou mais sessões ou PRs; mesclas e contradições pelo modelo `contradictions`, sem pagar de novo por grupos que não mudaram; propostas no painel em Memória → Revisão e `fireguild curate`. Ficou de fora: validação por símbolo e contra o HEAD (só arquivos, pelos webhooks) e promoção para skill.
-- Tela de curadoria com aprovação em lote.
+- Tela de curadoria com aprovação em lote. *Feito:* Memória → Curadoria, com diff antes e depois, evidências, filtros, aprovação e descarte em lote para risco baixo e médio, destaque das propostas paradas há mais de 14 dias, métricas da memória e custo de modelos por semana. Ficou de fora: o resumo semanal do time.
 
 ## v0.4: Gateway e Code Mode
 

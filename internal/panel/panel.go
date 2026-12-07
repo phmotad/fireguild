@@ -86,6 +86,8 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	org("POST /panel/o/{org}/memory/{id}", pn.memoryAction)
 	org("GET /panel/o/{org}/memory-review", pn.memoryReview)
 	org("POST /panel/o/{org}/memory-review", pn.memoryReviewAction)
+	org("GET /panel/o/{org}/curation", pn.curationPage)
+	org("POST /panel/o/{org}/curation", pn.curationAction)
 	org("GET /panel/o/{org}/memory-eval", pn.memoryEval)
 	org("POST /panel/o/{org}/memory-eval", pn.memoryEvalAction)
 	org("GET /panel/o/{org}/llm", pn.llmPage)
@@ -282,7 +284,11 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 		v["MemoryOn"] = q.pn.Memory != nil
 		v["LLMOn"] = q.pn.LLM != nil
 		v["GitOn"] = q.pn.Git != nil
-		v["MemoryPending"] = len(q.reviewQueue()) + len(q.suggestions()) + len(q.curation())
+		v["MemoryPending"] = len(q.reviewQueue()) + len(q.suggestions())
+		v["CurationOn"] = q.pn.Curation != nil
+		if q.pn.Curation != nil {
+			v["CurationPending"] = len(q.curation())
+		}
 	}
 	return writePage(q.w, http.StatusOK, page, v)
 }

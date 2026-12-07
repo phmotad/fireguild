@@ -97,7 +97,7 @@ func toString(v any) string {
 	}
 }
 
-var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates + llmTemplates + gitTemplates))
+var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates + curationTemplates + llmTemplates + gitTemplates))
 
 // writePage renders a page with headers that keep it out of frames and caches.
 func writePage(w http.ResponseWriter, status int, name string, data map[string]any) error {
@@ -155,6 +155,8 @@ code{font-size:13px;background:var(--soft);padding:1px 5px;border-radius:4px}
 .secret{font-size:15px;padding:14px;user-select:all}
 .filters{display:flex;gap:8px;margin-bottom:14px}.filters input{max-width:280px}.filters select{max-width:200px}
 details summary{cursor:pointer}
+.diff{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 0;font:13px/1.45 ui-monospace,monospace;overflow:auto;margin:8px 0}.diff div{padding:0 12px;white-space:pre-wrap;word-break:break-word}.diff .add{background:color-mix(in srgb,var(--ok) 16%,transparent)}.diff .del{background:color-mix(in srgb,var(--warn) 14%,transparent)}
+tr.late td{background:color-mix(in srgb,var(--warn) 6%,transparent)}
 .tabs{display:flex;gap:4px;margin-bottom:14px}.tabs a{padding:5px 12px;border-radius:7px;color:var(--text)}.tabs a.on{background:var(--soft);font-weight:600}
 @media (max-width:760px){.shell{grid-template-columns:1fr}nav{border-right:0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:2px}nav .group{display:none}main{padding:18px}}
 </style>{{end}}
@@ -178,6 +180,7 @@ details summary{cursor:pointer}
 {{if .MemoryOn}}<div class="group">Memory</div>
 <a href="/panel/o/{{.Org}}/memory" {{if eq .Nav "memory"}}class="on" aria-current="page"{{end}}>Browse</a>
 <a href="/panel/o/{{.Org}}/memory-review" {{if eq .Nav "memory-review"}}class="on" aria-current="page"{{end}}>Review {{if .MemoryPending}}<span class="count">{{.MemoryPending}}</span>{{end}}</a>
+{{if .CurationOn}}<a href="/panel/o/{{.Org}}/curation" {{if eq .Nav "curation"}}class="on" aria-current="page"{{end}}>Curation {{if .CurationPending}}<span class="count">{{.CurationPending}}</span>{{end}}</a>{{end}}
 {{if .Admin}}<a href="/panel/o/{{.Org}}/memory-eval" {{if eq .Nav "memory-eval"}}class="on" aria-current="page"{{end}}>Evaluation</a>{{end}}{{end}}
 <div class="group">Organization</div>
 <a href="/panel/o/{{.Org}}/projects" {{if eq .Nav "projects"}}class="on" aria-current="page"{{end}}>Projects</a>

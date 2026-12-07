@@ -260,8 +260,27 @@ func TestWeeklyCuration(t *testing.T) {
 	if page := e.item(m[0].Draft); page.Status != memory.StatusDraft || page.Kind != "decision" || page.Confidence < 0.69 {
 		t.Fatalf("merged page: %+v", page)
 	}
-	if _, err := e.svc.Approve(e.ctx, bob, m[0].ID); err != nil {
-		t.Fatal(err)
+	views, err := e.svc.Views(e.ctx, bob, Filter{Statuses: []string{Open}, Kind: KindMerge})
+	if err != nil || len(views) != 1 || !views[0].Batch || views[0].Late || views[0].Draft == nil || len(views[0].Items) != 2 {
+		t.Fatalf("merge view: %+v %v", views, err)
+	}
+	var adds, dels int
+	for _, l := range views[0].Diff {
+		switch l.Op {
+		case '+':
+			adds++
+		case '-':
+			dels++
+		}
+	}
+	if adds == 0 || dels == 0 || !strings.Contains(views[0].Effect, "2 items it replaces") {
+		t.Fatalf("merge diff: %+v", views[0])
+	}
+	if v, _ := e.svc.Views(e.ctx, ana, Filter{Statuses: []string{Open}}); len(v) != 0 {
+		t.Fatalf("Ana curates nothing: %+v", v)
+	}
+	if res := e.svc.ApproveMany(e.ctx, bob, []int64{m[0].ID}); len(res) != 1 || res[0].Err != nil {
+		t.Fatalf("batch approve: %+v", res)
 	}
 	for _, id := range []string{q1.ID, q2.ID} {
 		if it := e.item(id); it.Status != memory.StatusArchived || it.SupersededBy != m[0].Draft {
@@ -329,5 +348,56 @@ func TestSchedule(t *testing.T) {
 	runs, err := e.svc.Runs(e.ctx, "acme", 0)
 	if err != nil || len(runs) != 1 || runs[0].Week != "2026-W50" {
 		t.Fatalf("runs: %+v %v", runs, err)
+	}
+}
+
+func TestDiff(t *testing.T) {
+	got := Diff(strings.Join([]string{"a", "b", "c"}, "\n"), strings.Join([]string{"a", "c", "d"}, "\n"))
+	var b strings.Builder
+	for _, l := range got {
+		b.WriteByte(l.Op)
+		b.WriteString(l.Text)
+		b.WriteByte('|')
+	}
+	if b.String() != " a|-b| c|+d|" {
+		t.Fatal(b.String())
+	}
+}
+
+func TestBatchRefusesHighRisk(t *testing.T) {
+	e := setup(t)
+	old := e.record("decision", "We tried Redis for sessions", "Sessions moved to Redis, for now.", 0.3)
+	e.age(old.ID, 100*24*time.Hour)
+	_, err := e.svc.RunWeek(e.ctx, "acme", "", false)
+	must(t, err)
+	ps := e.proposals(KindAged)
+	if len(ps) != 1 || ps[0].Risk != RiskHigh {
+		t.Fatalf("proposals: %+v", ps)
+	}
+	res := e.svc.ApproveMany(e.ctx, e.who("bob"), []int64{ps[0].ID, 999})
+	if !errors.Is(res[0].Err, ErrHighRisk) || !errors.Is(res[1].Err, ErrNotFound) {
+		t.Fatalf("batch: %+v", res)
+	}
+	e.svc.now = func() time.Time { return time.Now().Add(15 * 24 * time.Hour) }
+	if open, late, err := e.svc.Stats(e.ctx, "acme"); err != nil || open != 1 || late != 1 {
+		t.Fatalf("stats: %d %d %v", open, late, err)
+	}
+	if res := e.svc.DismissMany(e.ctx, e.who("bob"), []int64{ps[0].ID}); res[0].Err != nil {
+		t.Fatalf("dismiss: %+v", res)
+	}
+}
+
+func TestMetrics(t *testing.T) {
+	e := setup(t)
+	e.record("fact", "The router lives in one file", "All routes are declared in router.go.", 0.8, "router.go")
+	_, err := e.mem.Record(e.ctx, e.who("bob"), memory.Input{Kind: "fact", Project: "app", Title: "The router lives in one file", Body: "All routes are declared in router.go.",
+		Provenance: memory.Provenance{Evidence: "again"}})
+	must(t, err)
+	_, err = e.mem.Record(e.ctx, e.who("bob"), memory.Input{Kind: "gotcha", Project: "app", Title: "No evidence", Body: "Just a hunch."})
+	must(t, err)
+	m, err := e.mem.CurationMetrics(e.ctx, "acme")
+	must(t, err)
+	if m.Written != 2 || m.Folded != 1 || m.Active != 1 || m.Backed != 1 || m.DuplicateRate() < 0.33 || m.BackedRate() != 1 || len(m.ByKind) != 1 {
+		t.Fatalf("metrics: %+v", m)
 	}
 }
