@@ -136,6 +136,8 @@ Para um servidor MCP local, que roda por linha de comando (stdio), use a ponte. 
 
 Para outro servidor, troque o `command` do serviço `files` (e a imagem base em `deploy/bridge/Dockerfile`, se ele não for Node). O hub nunca inicia processos: o container da ponte é o isolamento do servidor.
 
+**Code Mode** (desligado por padrão): com `FIREGUILD_CODE_MODE=true` no `.env`, os agentes ganham `code_run`, que roda TypeScript chamando as ferramentas concedidas num processo isolado, sem arquivos, rede ou variáveis, com limites de 30 s, 128 MB e 100 chamadas (mude em `code_mode.limits` no `fireguild.yaml`). Ferramentas "asks first" não rodam em código. Admins veem cada execução, com o código, em **Conectores**, em "Code runs".
+
 Os agentes veem as ferramentas como `tracker__nome` na próxima sessão. Cada chamada aparece na página do conector. Pela linha de comando: `fireguild connectors add -org acme -name tracker -url https://... -key-env TRACKER_TOKEN`, depois `connectors enable` e `connectors grant`. Com `-auth user` (OAuth) ou `-auth user_key`, cada pessoa conecta a conta no painel; `connectors accounts` lista quem conectou.
 
 ## Configuração avançada

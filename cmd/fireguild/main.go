@@ -24,6 +24,7 @@ import (
 
 	"github.com/phmotad/fireguild/internal/audit"
 	"github.com/phmotad/fireguild/internal/backup"
+	"github.com/phmotad/fireguild/internal/codemode"
 	"github.com/phmotad/fireguild/internal/config"
 	"github.com/phmotad/fireguild/internal/forge"
 	"github.com/phmotad/fireguild/internal/gitrepo"
@@ -218,6 +219,9 @@ func run(args []string, out io.Writer) error {
 		return cmdSetup(out, rest)
 	case "bridge":
 		return cmdBridge(out, rest)
+	case "sandbox":
+		// Started by the hub for Code Mode; not for people.
+		os.Exit(codemode.ChildMain(os.Stdin, os.Stdout))
 	case "hook":
 		return cmdHook(os.Stdin, out, os.Stderr, rest)
 	case "backup":

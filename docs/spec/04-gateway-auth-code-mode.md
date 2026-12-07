@@ -121,15 +121,27 @@ O agente escreve **código** que chama as ferramentas, em vez de pedir uma ferra
 
 | Ferramenta | O que faz |
 |---|---|
-| `tools_search` | Retorna as definições tipadas (TypeScript) das ferramentas relevantes |
+| `tools_search` | Retorna as ferramentas relevantes, cada uma com a definição TypeScript (`typescript`) |
 | `code_run` | Recebe código TypeScript ou JavaScript, executa no sandbox e devolve o valor final, os logs e as chamadas feitas |
 
 Code Mode é **opcional**: as ferramentas normais do gateway continuam disponíveis. Para uma chamada simples, a chamada direta é mais rápida e mais fácil de auditar.
 
 ### Sandbox: requisitos obrigatórios
 
-- Roda num **processo separado** do hub, nunca dentro dele. Opções a avaliar: workerd, Deno com permissões zeradas, isolates V8 ou container com gVisor. Ver 10.
+- Roda num **processo separado** do hub, nunca dentro dele. Escolhido: um motor JavaScript em Go (goja) no próprio binário, iniciado como `fireguild sandbox`. Ver D7 em 10.
 - Sem sistema de arquivos, sem rede e sem variáveis de ambiente. O **único** canal é uma chamada interna ao gateway, com o escopo do token do usuário.
 - Limites por execução (configuráveis): 30 s de tempo total, 128 MB de memória, 100 chamadas de ferramenta e 1 MB de saída.
 - Ferramentas com política `requer_aprovacao` **não** ficam disponíveis no Code Mode, porque não há como pedir confirmação no meio do código. O agente precisa chamá-las direto.
 - O código executado e cada chamada interna vão para a auditoria, ligados à mesma sessão.
+
+### Como a v0.4 implementa (fatia 6)
+
+| Peça | Detalhe |
+|---|---|
+| Ligar | Desligado por padrão. `FIREGUILD_CODE_MODE=true` ou `code_mode.enabled: true`; `code_mode.limits` muda os limites (`timeout_ms`, `memory_mb`, `max_calls`, `max_output`) |
+| Ferramentas | Com Code Mode, toda sessão com conectores recebe `code_run` e `tools_search`. A descrição de `code_run` lista até 30 ferramentas; `tools_search` devolve a declaração TypeScript de cada uma (`tracker__create_issue(args: { title: string }): Promise<unknown>;`) |
+| Código | O código é o corpo de uma função `async`: `await tools.<conector>__<ferramenta>(args)` devolve o conteúdo estruturado da ferramenta, ou o texto lido como JSON quando é JSON; um erro da ferramenta vira exceção. O agente recebe `value` (o que o código retorna), `logs` (`console.log`), `calls`, `error`, `duration_ms` e `run_id`. O TypeScript é convertido por esbuild (só remove os tipos) |
+| Processo | Cada execução inicia `fireguild sandbox`: ambiente vazio, pasta temporária vazia, e o motor não oferece arquivos, rede, timers, módulos nem `process`. O único canal são linhas JSON no stdin e stdout com o hub. Até 8 execuções ao mesmo tempo |
+| Limites | O hub confere cada chamada (só ferramentas da lista, no máximo `max_calls`) e mata o processo no tempo limite mais 3 s. No sandbox: interrupção do motor no tempo limite, limite de memória do Go com um vigia que encerra o processo, pilha limitada e saída (valor e logs) de até 1 MB |
+| Regras | Cada chamada passa pelo gateway como uma chamada direta: concessões, ferramenta ligada, retenção e credencial. Ferramentas `approve` nem aparecem no objeto `tools`, e o gateway recusa a chamada se vier de uma execução |
+| Registro | A tabela `code_runs` guarda o código (até 64 KB), quem rodou, cliente, projeto, estado, erro, número de chamadas e duração; cada chamada de `connector_calls` leva o `run_id`. Na tela Conectores, admins veem "Code runs" e as chamadas marcadas "from code" |

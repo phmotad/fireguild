@@ -71,6 +71,12 @@ func (pn *Panel) connectorsPage(q *req) error {
 			return err
 		}
 		data["Connectors"], data["Calls"] = rows, calls
+		if pn.CodeMode {
+			data["CodeMode"] = true
+			if data["Runs"], err = pn.Connect.Runs(ctx, q.org, 20); err != nil {
+				return err
+			}
+		}
 	}
 	return q.render("connectors", "Connectors", "connectors", data)
 }

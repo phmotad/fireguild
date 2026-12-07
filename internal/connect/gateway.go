@@ -413,6 +413,8 @@ type CallInfo struct {
 	// that asks: "elicitation" (they said yes) or "declined". Empty: the
 	// hub looks for an approval given in the panel.
 	Approval string
+	// RunID is the Code Mode run the call comes from, if any.
+	RunID string
 }
 
 // Call calls connector__tool as the principal and records the call. A tool
@@ -432,6 +434,11 @@ func (s *Service) Call(ctx context.Context, p identity.Principal, fullName strin
 		return nil, ErrDenied
 	}
 	rec.credential = c.Auth
+	rec.run = info.RunID
+	if tool.Policy == PolicyApprove && info.RunID != "" {
+		s.record(ctx, rec, StatusDenied, ErrApprovalInCode, start)
+		return nil, ErrApprovalInCode
+	}
 	if tool.Policy == PolicyApprove {
 		switch info.Approval {
 		case "declined":
@@ -514,6 +521,7 @@ type callRecord struct {
 	info                  CallInfo
 	connector, tool, args string
 	credential, approval  string
+	run                   string
 }
 
 func (s *Service) record(ctx context.Context, r callRecord, status string, err error, start time.Time) {
@@ -522,10 +530,10 @@ func (s *Service) record(ctx context.Context, r callRecord, status string, err e
 		msg = truncate(err.Error(), 500)
 	}
 	// The record is written even when the caller has gone.
-	if _, e := s.db.ExecContext(context.WithoutCancel(ctx), `INSERT INTO connector_calls(org, user_id, token_id, client, project, connector, tool, credential, args_hash, status, error, duration_ms, at, approval)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+	if _, e := s.db.ExecContext(context.WithoutCancel(ctx), `INSERT INTO connector_calls(org, user_id, token_id, client, project, connector, tool, credential, args_hash, status, error, duration_ms, at, approval, run_id)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
 		r.p.Org, r.p.UserID, r.p.TokenID, truncate(r.info.Client, 100), r.p.Project, truncate(r.connector, 100), truncate(r.tool, 200), r.credential,
-		r.args, status, msg, s.now().Sub(start).Milliseconds(), start.Unix(), r.approval); e != nil {
+		r.args, status, msg, s.now().Sub(start).Milliseconds(), start.Unix(), r.approval, r.run); e != nil {
 		s.log.Error("connector call not recorded", "org", r.p.Org, "connector", r.connector, "tool", r.tool, "err", e)
 	}
 }
@@ -543,7 +551,9 @@ type CallRow struct {
 	Status     string `json:"status"`
 	// Approval says who let a call of a tool that asks run: the person in
 	// their client, or in the panel.
-	Approval string    `json:"approval,omitempty"`
+	Approval string `json:"approval,omitempty"`
+	// RunID is the Code Mode run the call came from.
+	RunID    string    `json:"run_id,omitempty"`
 	Error    string    `json:"error,omitempty"`
 	Duration int64     `json:"duration_ms"`
 	At       time.Time `json:"at"`
@@ -555,7 +565,7 @@ func (s *Service) Calls(ctx context.Context, org, connector string, limit int) (
 	if limit <= 0 || limit > 1000 {
 		limit = 100
 	}
-	q := `SELECT id, user_id, client, project, connector, tool, credential, args_hash, status, error, duration_ms, at, approval FROM connector_calls WHERE org = $1`
+	q := `SELECT id, user_id, client, project, connector, tool, credential, args_hash, status, error, duration_ms, at, approval, run_id FROM connector_calls WHERE org = $1`
 	args := []any{org}
 	if connector != "" {
 		q += ` AND connector = $2`
@@ -572,7 +582,7 @@ func (s *Service) Calls(ctx context.Context, org, connector string, limit int) (
 	for rows.Next() {
 		var c CallRow
 		var at int64
-		if err := rows.Scan(&c.ID, &c.User, &c.Client, &c.Project, &c.Connector, &c.Tool, &c.Credential, &c.ArgsHash, &c.Status, &c.Error, &c.Duration, &at, &c.Approval); err != nil {
+		if err := rows.Scan(&c.ID, &c.User, &c.Client, &c.Project, &c.Connector, &c.Tool, &c.Credential, &c.ArgsHash, &c.Status, &c.Error, &c.Duration, &at, &c.Approval, &c.RunID); err != nil {
 			return nil, err
 		}
 		c.At = time.Unix(at, 0).UTC()

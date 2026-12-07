@@ -9,6 +9,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/phmotad/fireguild/internal/codemode"
 	"github.com/phmotad/fireguild/internal/connect"
 	"github.com/phmotad/fireguild/internal/identity"
 )
@@ -70,7 +71,10 @@ func (h *Hub) addConnectorTools(srv *mcp.Server, p identity.Principal, profile s
 			hidden++
 		}
 	}
-	if hidden == 0 && profile == "" {
+	if h.Code != nil {
+		cs.addCodeRun()
+	}
+	if hidden == 0 && profile == "" && h.Code == nil {
 		return
 	}
 	mcp.AddTool(srv, &mcp.Tool{
@@ -86,11 +90,18 @@ func (h *Hub) addConnectorTools(srv *mcp.Server, p identity.Principal, profile s
 		out := toolSearchOut{Tools: []foundTool{}}
 		for _, t := range found {
 			cs.add(t)
-			out.Tools = append(out.Tools, foundTool{Name: t.FullName(), Title: t.Title, Description: t.Description, InputSchema: t.InputSchema,
-				ReadOnly: t.ReadOnly(), AsksApproval: t.Policy == connect.PolicyApprove})
+			f := foundTool{Name: t.FullName(), Title: t.Title, Description: t.Description, InputSchema: t.InputSchema,
+				ReadOnly: t.ReadOnly(), AsksApproval: t.Policy == connect.PolicyApprove}
+			if h.Code != nil && !f.AsksApproval {
+				f.TypeScript = codemode.Declare(f.Name, t.Description, t.InputSchema)
+			}
+			out.Tools = append(out.Tools, f)
 		}
 		return nil, out, nil
 	})
+	if hidden == 0 && profile == "" {
+		return
+	}
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "tools_call",
 		Description: "Call a connector tool by name (connector__tool), as found by tools_search, with its arguments. Use it when your client does not refresh its tool list.",
@@ -111,6 +122,8 @@ type foundTool struct {
 	InputSchema  any    `json:"input_schema"`
 	ReadOnly     bool   `json:"read_only,omitempty"`
 	AsksApproval bool   `json:"asks_approval,omitempty"`
+	// TypeScript declares the tool as a member of code_run's tools object.
+	TypeScript string `json:"typescript,omitempty"`
 }
 
 type toolSearchOut struct {

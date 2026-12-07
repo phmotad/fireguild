@@ -48,7 +48,14 @@ const connectTemplates = `
 <div style="flex:3"><label for="pt">Tools (connector__tool or connector__* for all of a connector; commas or lines). Saving a name that exists replaces it.</label><textarea id="pt" name="tools" rows="2" spellcheck="false" placeholder="tracker__*, monitoring__search_logs"></textarea></div></div>
 <button class="primary" type="submit">Save profile</button></form>
 
-<h2>Recent calls</h2>{{template "calls" $d.Calls}}{{end}}
+<h2>Recent calls</h2>{{template "calls" $d.Calls}}
+{{if $d.CodeMode}}<h2 id="code-runs">Code runs</h2>
+<p class="muted">Code agents ran with <code>code_run</code>, in the sandbox. Each tool call it made is also in the calls above, marked <em>from code</em>. Tools that ask first never run from code.</p>
+{{if $d.Runs}}<table><tr><th>When</th><th>Who</th><th>Result</th><th>Tool calls</th><th>Time</th><th>Client · project</th></tr>
+{{range $d.Runs}}<tr><td>{{date .At}}</td><td>{{.User}}</td><td>{{if eq .Status "ok"}}<span class="badge ok">ok</span>{{else if eq .Status "running"}}<span class="badge">running</span>{{else}}<span class="badge high" title="{{.Error}}">error</span>{{end}}</td>
+<td>{{.Calls}}</td><td>{{.DurationMS}} ms</td><td class="muted">{{.Client}}{{if .Project}} · {{.Project}}{{end}}</td></tr>
+<tr><td></td><td colspan="5"><details><summary class="muted">code{{if .Error}} · {{.Error}}{{end}}</summary><pre style="margin:4px 0;white-space:pre-wrap;max-height:300px;overflow:auto">{{.Code}}</pre></details></td></tr>{{end}}</table>
+{{else}}<div class="card muted">No code runs yet.</div>{{end}}{{end}}{{end}}
 {{template "foot"}}{{end}}
 
 {{define "credential"}}{{$auth := index . 0}}{{$owner := eq (index . 2) "true"}}{{$secrets := eq (index . 3) "true"}}
@@ -83,8 +90,8 @@ const connectTemplates = `
 
 {{define "calls"}}{{if .}}<table><tr><th>When</th><th>Who</th><th>Tool</th><th>Result</th><th>Time</th><th>Client · project</th></tr>
 {{range .}}<tr><td>{{date .At}}</td><td>{{.User}}</td><td><code>{{.Connector}}__{{.Tool}}</code>{{if eq .Credential "org"}} <span class="muted">as the organization</span>{{else if or (eq .Credential "user") (eq .Credential "user_key")}} <span class="muted">as {{.User}}</span>{{end}}</td>
-<td>{{if eq .Status "ok"}}<span class="badge ok">ok</span>{{else if eq .Status "tool_error"}}<span class="badge medium">tool error</span>{{else if eq .Status "denied"}}<span class="badge">denied</span>{{else if eq .Status "no_account"}}<span class="badge">no account</span>{{else if eq .Status "needs_approval"}}<span class="badge">waiting for approval</span>{{else if eq .Status "declined"}}<span class="badge">declined</span>{{else}}<span class="badge high" title="{{.Error}}">failed</span>{{end}}</td>
-{{if .Approval}} <span class="muted">approved in {{if eq .Approval "client"}}the client{{else}}the panel{{end}}</span>{{end}}</td><td>{{.Duration}} ms</td><td class="muted">{{.Client}}{{if .Project}} · {{.Project}}{{end}}</td></tr>
+<td>{{if eq .Status "ok"}}<span class="badge ok">ok</span>{{else if eq .Status "tool_error"}}<span class="badge medium">tool error</span>{{else if eq .Status "denied"}}<span class="badge">denied</span>{{else if eq .Status "no_account"}}<span class="badge">no account</span>{{else if eq .Status "needs_approval"}}<span class="badge">waiting for approval</span>{{else if eq .Status "declined"}}<span class="badge">declined</span>{{else}}<span class="badge high" title="{{.Error}}">failed</span>{{end}}
+{{if .Approval}} <span class="muted">approved in {{if eq .Approval "client"}}the client{{else}}the panel{{end}}</span>{{end}}{{if .RunID}} <span class="muted" title="run {{.RunID}}">from code</span>{{end}}</td><td>{{.Duration}} ms</td><td class="muted">{{.Client}}{{if .Project}} · {{.Project}}{{end}}</td></tr>
 {{if .Error}}<tr><td></td><td colspan="5" class="muted">{{.Error}}</td></tr>{{end}}{{end}}</table>
 <p class="muted">The arguments are not kept, only their fingerprint (SHA-256), to tell repeated calls apart.</p>
 {{else}}<div class="card muted">No calls yet.</div>{{end}}{{end}}

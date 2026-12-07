@@ -17,6 +17,8 @@ services:
       FIREGUILD_TRUST_PROXY: "true"
       FIREGUILD_DATABASE_URL: postgres://fireguild:${POSTGRES_PASSWORD}@postgres:5432/fireguild?sslmode=disable
       FIREGUILD_SECRET_KEY: ${FIREGUILD_SECRET_KEY:?set FIREGUILD_SECRET_KEY in .env}
+      # Code Mode (code_run): true to let agents run code against their tools.
+      FIREGUILD_CODE_MODE: ${FIREGUILD_CODE_MODE:-false}
       # Keys of the server's default providers (llm: in fireguild.yaml), if any.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

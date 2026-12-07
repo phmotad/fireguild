@@ -570,4 +570,23 @@ CREATE TABLE connector_profiles (
 	PRIMARY KEY (org, name)
 );
 `,
+	// 14: Code Mode runs, and the calls each one made.
+	`
+CREATE TABLE code_runs (
+	id          TEXT PRIMARY KEY,
+	org         TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	user_id     TEXT NOT NULL,
+	token_id    TEXT NOT NULL DEFAULT '',
+	client      TEXT NOT NULL DEFAULT '',
+	project     TEXT NOT NULL DEFAULT '',
+	code        TEXT NOT NULL,
+	status      TEXT NOT NULL,
+	error       TEXT NOT NULL DEFAULT '',
+	calls       INTEGER NOT NULL DEFAULT 0,
+	duration_ms BIGINT NOT NULL DEFAULT 0,
+	at          BIGINT NOT NULL
+);
+CREATE INDEX code_runs_org ON code_runs(org, at DESC);
+ALTER TABLE connector_calls ADD COLUMN run_id TEXT NOT NULL DEFAULT '';
+`,
 }

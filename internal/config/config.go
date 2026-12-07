@@ -12,6 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/phmotad/fireguild/internal/codemode"
 	"github.com/phmotad/fireguild/internal/forge"
 	"github.com/phmotad/fireguild/internal/llm"
 	"github.com/phmotad/fireguild/internal/memory"
@@ -48,9 +49,18 @@ type Config struct {
 	// and the default model of each task. Organizations add their own in
 	// the panel.
 	LLM llm.Config `yaml:"llm"`
+	// CodeMode lets agents run code against their connector tools
+	// (docs/spec/04). Off unless enabled.
+	CodeMode CodeMode `yaml:"code_mode"`
 }
 
 // DCR reports whether dynamic client registration is on.
+// CodeMode configures code_run.
+type CodeMode struct {
+	Enabled bool            `yaml:"enabled"`
+	Limits  codemode.Limits `yaml:"limits"`
+}
+
 func (c *Config) DCR() bool {
 	return c.DynamicClientRegistration == nil || *c.DynamicClientRegistration
 }
@@ -100,6 +110,9 @@ func (c *Config) fill(base string) {
 	}
 	if c.PublicURL == "" {
 		c.PublicURL = os.Getenv("FIREGUILD_PUBLIC_URL")
+	}
+	if v := os.Getenv("FIREGUILD_CODE_MODE"); v == "true" || v == "1" {
+		c.CodeMode.Enabled = true
 	}
 	if v := os.Getenv("FIREGUILD_TRUST_PROXY"); v == "true" || v == "1" {
 		c.TrustProxy = true

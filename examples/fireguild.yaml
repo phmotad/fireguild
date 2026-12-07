@@ -68,3 +68,10 @@ catalog_ttl: 5s
 #       - {provider: claude, model: claude-haiku-5-5, price_in: 1, price_out: 5}
 #     contradictions:
 #       - {provider: claude, model: claude-haiku-5-5, price_in: 1, price_out: 5}
+
+# Code Mode: agents write TypeScript that calls their connector tools
+# (code_run), run in a sandbox process with no files, network or
+# environment. Off by default; FIREGUILD_CODE_MODE=true also turns it on.
+# code_mode:
+#   enabled: true
+#   limits: {timeout_ms: 30000, memory_mb: 128, max_calls: 100, max_output: 1048576}

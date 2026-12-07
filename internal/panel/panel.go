@@ -53,6 +53,8 @@ type Panel struct {
 	Curation *curate.Service
 	// Connect holds the gateway's connectors; nil hides the page.
 	Connect *connect.Service
+	// CodeMode shows the record of Code Mode runs.
+	CodeMode bool
 	// EvalPrincipal gives the eyes reference cases search with.
 	EvalPrincipal func(org string) func(user string) (identity.Principal, error)
 }
