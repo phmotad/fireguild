@@ -82,6 +82,17 @@ Um único endpoint MCP que agrega as ferramentas da organização.
 | Renovação | O hub renova o token um minuto antes de vencer, com a linha travada para que chamadas simultâneas renovem uma vez só. Se o servidor recusar a conta, ela fica marcada com o erro e a pessoa reconecta. Desconectar revoga o token quando o servidor oferece revogação. Mudar o endereço ou o cliente apaga as contas |
 | Sessões | Uma sessão MCP por pessoa e conector, fechada após 15 minutos parada. O admin sincroniza as ferramentas com a própria conta. A página do conector lista quem conectou e quando, sem mostrar tokens |
 
+### Como a v0.4 implementa (fatia 3)
+
+| Peça | Detalhe |
+|---|---|
+| Cadastro | Um conector do tipo `openapi` aponta para um documento OpenAPI 3 (JSON ou YAML, até 5 MB) por endereço, ou recebe o documento colado no painel ou com `-spec`. Swagger 2.0 é recusado com a dica de converter. O documento é lido ao salvar, para recusar um quebrado na hora |
+| Endereço das chamadas | O endereço base vem do campo informado ou do primeiro `servers` do documento (com as variáveis no padrão), e fica gravado. Ler o documento de novo nunca o muda: o documento não decide para onde vai a credencial. Mudar o endereço base segue a regra do endereço MCP (só o `owner` quando há credencial da organização, e com a credencial informada de novo; as contas das pessoas são apagadas) |
+| Ferramentas | Cada operação vira uma ferramenta, pelo `operationId` ou por `método_caminho`. Os parâmetros de caminho, query e header viram argumentos, e o corpo JSON vira `body`. As `$ref` locais são resolvidas, com ciclos cortados e limite de tamanho; um esquema acima de 100 KB fica com o corpo descrito de forma solta. Operações que só aceitam formulário ou arquivo, ou que exigem cookie, ficam de fora e aparecem como puladas. Headers de credencial (`Authorization`, o header do conector) não viram argumento. GET, HEAD e OPTIONS são marcadas como só leitura; DELETE como destrutiva. Até 500 operações |
+| Aprovação | O método e o caminho entram na impressão digital da ferramenta: se o documento muda o caminho de uma operação ligada, ela fica retida até alguém ligar de novo |
+| Chamada | O hub monta a requisição a partir dos argumentos: valores de caminho escapados (`.` e `..` recusados), arrays repetidos na query, headers sem quebra de linha, argumentos desconhecidos recusados. A URL final é conferida contra o endereço base. Redirecionamentos só na mesma origem. A resposta volta como texto (e como conteúdo estruturado quando é um objeto JSON); HTTP 4xx e 5xx voltam como erro da ferramenta. Limite de 60 s e 1 MB |
+| Credenciais | Nenhuma, a da organização ou a chave de cada pessoa, num header. OAuth de cada pessoa fica para os servidores MCP: o hub ainda não lê os `securitySchemes` do documento. Chave por query string não é suportada |
+
 ## Code Mode
 
 O agente escreve **código** que chama as ferramentas, em vez de pedir uma ferramenta por vez. Os dados intermediários ficam no sandbox, e só o resultado volta para o modelo, o que economiza tokens quando há muitas ferramentas ou muitos dados. É o padrão descrito pela Cloudflare (Code Mode) e pela Anthropic (code execution with MCP).

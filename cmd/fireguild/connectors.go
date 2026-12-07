@@ -24,10 +24,26 @@ func init() {
 		return e.print(list)
 	}
 	commands["connectors add"] = func(e *env) error {
-		if err := e.need("org", "name", "url"); err != nil {
+		if err := e.need("org", "name"); err != nil {
 			return err
 		}
-		in := connect.Input{Slug: e.s("name"), Title: e.s("title"), URL: e.s("url"), Auth: e.s("auth"), Header: e.s("header"), ClientID: e.s("client-id")}
+		in := connect.Input{Slug: e.s("name"), Title: e.s("title"), Kind: e.s("kind"), URL: e.s("url"), BaseURL: e.s("base-url"),
+			Auth: e.s("auth"), Header: e.s("header"), ClientID: e.s("client-id")}
+		if f := e.s("spec"); f != "" {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				return err
+			}
+			in.Spec, in.Kind = string(b), connect.KindOpenAPI
+		}
+		if in.Kind == "" {
+			if c, err := e.hub.Connect.Get(context.Background(), e.s("org"), in.Slug); err == nil {
+				in.Kind = c.Kind
+			}
+		}
+		if in.URL == "" && in.Kind != connect.KindOpenAPI {
+			return fmt.Errorf("-url is required")
+		}
 		if v := e.s("key-env"); v != "" {
 			if in.Secret = strings.TrimSpace(os.Getenv(v)); in.Secret == "" {
 				return fmt.Errorf("$%s is empty", v)
@@ -51,8 +67,9 @@ func init() {
 		if err != nil {
 			return err
 		}
-		e.record(e.s("org"), "connector.save", c.Slug, map[string]any{"url": c.URL, "auth": c.Auth, "header": c.Header, "secret_changed": in.Secret != "", "client_id": c.ClientID})
-		if connect.PerPerson(c.Auth) {
+		e.record(e.s("org"), "connector.save", c.Slug, map[string]any{"kind": c.Kind, "url": c.URL, "base_url": c.BaseURL, "spec_uploaded": in.Spec != "",
+			"auth": c.Auth, "header": c.Header, "secret_changed": in.Secret != "", "client_id": c.ClientID})
+		if c.SyncNeedsAccount() {
 			fmt.Fprintln(e.out, "Saved. Each person connects their own account in the panel (Connectors); then read the tools with connectors sync -user <someone who connected>.")
 			return e.print(c)
 		}
@@ -63,6 +80,9 @@ func init() {
 		}
 		e.record(e.s("org"), "connector.sync", c.Slug, map[string]any{"tools": res.Tools, "added": res.Added, "changed": res.Changed, "gone": res.Gone})
 		fmt.Fprintf(e.out, "Saved; %d tools found, all disabled until you enable them (connectors enable).\n", res.Tools)
+		if len(res.Skipped) > 0 {
+			fmt.Fprintf(e.out, "Skipped (not callable as JSON, or names agents cannot use): %s\n", strings.Join(res.Skipped, ", "))
+		}
 		return e.print(c)
 	}
 	commands["connectors sync"] = func(e *env) error {

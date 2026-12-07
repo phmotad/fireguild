@@ -76,13 +76,17 @@ var headerRE = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 // Connector is a registered connector. Its credential never leaves the
 // service: HasSecret and SecretHint say whether there is one.
 type Connector struct {
-	Org        string `json:"org"`
-	Slug       string `json:"slug"`
-	Title      string `json:"title,omitempty"`
-	Kind       string `json:"kind"`
-	URL        string `json:"url"`
-	Auth       string `json:"auth"`
-	Header     string `json:"header,omitempty"`
+	Org    string `json:"org"`
+	Slug   string `json:"slug"`
+	Title  string `json:"title,omitempty"`
+	Kind   string `json:"kind"`
+	URL    string `json:"url"`
+	Auth   string `json:"auth"`
+	Header string `json:"header,omitempty"`
+	// BaseURL is where an OpenAPI connector's calls go; URL is then the
+	// address of its document, and HasSpec says the document was uploaded.
+	BaseURL    string `json:"base_url,omitempty"`
+	HasSpec    bool   `json:"has_spec,omitempty"`
 	HasSecret  bool   `json:"has_secret"`
 	SecretHint string `json:"secret_hint,omitempty"`
 	// ClientID is the OAuth client the hub uses with the server's
@@ -100,6 +104,19 @@ type Connector struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+// Destination is where the connector's calls, and its credential, go.
+func (c Connector) Destination() string {
+	if c.Kind == KindOpenAPI {
+		return c.BaseURL
+	}
+	return c.URL
+}
+
+// SyncNeedsAccount reports whether reading the tools needs a person's
+// account: an MCP server where each person brings a credential. An OpenAPI
+// connector reads its document without one.
+func (c Connector) SyncNeedsAccount() bool { return c.Kind != KindOpenAPI && PerPerson(c.Auth) }
+
 // Name is the connector's title, or its slug.
 func (c Connector) Name() string {
 	if c.Title != "" {
@@ -111,9 +128,18 @@ func (c Connector) Name() string {
 // Input registers or changes a connector. An empty Secret keeps the stored
 // one.
 type Input struct {
-	Slug   string
-	Title  string
-	URL    string
+	Slug  string
+	Title string
+	// Kind is mcp (the default) or openapi.
+	Kind string
+	// URL is the MCP server's address, or the OpenAPI document's.
+	URL string
+	// BaseURL is where an OpenAPI connector's calls go; empty takes the
+	// document's first server (or keeps the one stored).
+	BaseURL string
+	// Spec is an uploaded OpenAPI document, used instead of URL. Empty
+	// keeps the stored one unless URL is given.
+	Spec   string
 	Auth   string
 	Header string
 	Secret string
@@ -132,7 +158,9 @@ type Tool struct {
 	Description string          `json:"description,omitempty"`
 	InputSchema json.RawMessage `json:"input_schema"`
 	Annotations json.RawMessage `json:"annotations,omitempty"`
-	Hash        string          `json:"hash"`
+	// Op is how an OpenAPI tool is called.
+	Op   *Operation `json:"op,omitempty"`
+	Hash string     `json:"hash"`
 	// Enabled tools are offered once their definition is the one approved.
 	Enabled bool `json:"enabled"`
 	// Changed: the server changed an enabled tool's description or schema
@@ -212,12 +240,12 @@ func (s *Service) SecretsEnabled() bool { return s.box.Enabled() }
 
 func where(org, slug string) string { return "connector:" + org + ":" + slug }
 
-const connectorColumns = `org, slug, title, kind, url, auth, header, secret <> '', secret_hint, oauth_client_id, oauth_client_source, disabled, synced_at, sync_error, created_by, created_at, updated_by, updated_at`
+const connectorColumns = `org, slug, title, kind, url, base_url, spec <> '', auth, header, secret <> '', secret_hint, oauth_client_id, oauth_client_source, disabled, synced_at, sync_error, created_by, created_at, updated_by, updated_at`
 
 func scanConnector(sc interface{ Scan(...any) error }) (Connector, error) {
 	var c Connector
 	var synced, created, updated int64
-	err := sc.Scan(&c.Org, &c.Slug, &c.Title, &c.Kind, &c.URL, &c.Auth, &c.Header, &c.HasSecret, &c.SecretHint, &c.ClientID, &c.ClientSource, &c.Disabled,
+	err := sc.Scan(&c.Org, &c.Slug, &c.Title, &c.Kind, &c.URL, &c.BaseURL, &c.HasSpec, &c.Auth, &c.Header, &c.HasSecret, &c.SecretHint, &c.ClientID, &c.ClientSource, &c.Disabled,
 		&synced, &c.SyncError, &c.CreatedBy, &created, &c.UpdatedBy, &updated)
 	if synced > 0 {
 		c.SyncedAt = time.Unix(synced, 0).UTC()
@@ -261,8 +289,15 @@ func (s *Service) Save(ctx context.Context, org string, in Input, by string, own
 	in.Slug, in.Title = strings.TrimSpace(in.Slug), strings.TrimSpace(in.Title)
 	in.URL, in.Header, in.Secret = strings.TrimSpace(in.URL), strings.TrimSpace(in.Header), strings.TrimSpace(in.Secret)
 	in.ClientID, in.ClientSecret = strings.TrimSpace(in.ClientID), strings.TrimSpace(in.ClientSecret)
+	in.BaseURL = strings.TrimRight(strings.TrimSpace(in.BaseURL), "/")
 	if in.Auth == "" {
 		in.Auth = AuthNone
+	}
+	if in.Kind == "" {
+		in.Kind = KindMCP
+	}
+	if in.Kind != KindMCP && in.Kind != KindOpenAPI {
+		return Connector{}, invalid("a connector is an MCP server (mcp) or an API described by OpenAPI (openapi)")
 	}
 	if !slugRE.MatchString(in.Slug) || strings.Contains(in.Slug, "--") {
 		return Connector{}, invalid("a connector name is 2 to 30 lowercase letters, digits and single dashes, like linear or sentry")
@@ -270,14 +305,20 @@ func (s *Service) Save(ctx context.Context, org string, in Input, by string, own
 	if len(in.Title) > 80 {
 		return Connector{}, invalid("the title is at most 80 characters")
 	}
-	u, err := url.Parse(in.URL)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.Fragment != "" {
-		return Connector{}, invalid("the address must be an http(s) URL of the MCP server, like https://mcp.linear.app/mcp")
-	}
 	old, err := s.Get(ctx, org, in.Slug)
 	exists := err == nil
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return Connector{}, err
+	}
+	if in.Kind == KindOpenAPI {
+		if err := s.checkOpenAPI(ctx, org, &in, old, exists); err != nil {
+			return Connector{}, err
+		}
+	} else {
+		in.BaseURL, in.Spec = "", ""
+		if !webURL(in.URL) {
+			return Connector{}, invalid("the address must be an http(s) URL of the MCP server, like https://mcp.linear.app/mcp")
+		}
 	}
 	if in.Auth != AuthUser {
 		in.ClientID, in.ClientSecret = "", ""
@@ -329,7 +370,12 @@ func (s *Service) Save(ctx context.Context, org string, in Input, by string, own
 	if exists && old.Auth == AuthOrg && !owner {
 		return Connector{}, fmt.Errorf("%w: this connector holds the organization's credential; only an owner changes it", ErrForbidden)
 	}
-	if exists && old.HasSecret && in.Secret == "" && (old.URL != in.URL || !strings.EqualFold(old.Header, in.Header)) {
+	dest := in.URL
+	if in.Kind == KindOpenAPI {
+		dest = in.BaseURL
+	}
+	moved := exists && (old.Kind != in.Kind || old.Destination() != dest)
+	if exists && old.HasSecret && in.Secret == "" && (moved || !strings.EqualFold(old.Header, in.Header)) {
 		return Connector{}, invalid("give the credential again to send it to another address or header")
 	}
 	sealed, hint := "", ""
@@ -354,7 +400,7 @@ func (s *Service) Save(ctx context.Context, org string, in Input, by string, own
 	// The people's accounts and the OAuth client belong to the server and
 	// credential the connector had: a new address, kind of credential or
 	// client drops them, and everyone connects again.
-	if exists && (old.URL != in.URL || old.Auth != in.Auth || !strings.EqualFold(old.Header, in.Header) || clientChanged(old, in)) {
+	if exists && (moved || old.URL != in.URL || old.Auth != in.Auth || !strings.EqualFold(old.Header, in.Header) || clientChanged(old, in)) {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM connector_accounts WHERE org = $1 AND connector = $2`, org, in.Slug); err != nil {
 			return Connector{}, err
 		}
@@ -372,13 +418,14 @@ func (s *Service) Save(ctx context.Context, org string, in Input, by string, own
 			return Connector{}, err
 		}
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO connectors(org, slug, title, kind, url, auth, header, secret, secret_hint, created_by, created_at, updated_by, updated_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$10,$11)
-		ON CONFLICT (org, slug) DO UPDATE SET title = EXCLUDED.title, url = EXCLUDED.url, auth = EXCLUDED.auth, header = EXCLUDED.header,
+	_, err = tx.ExecContext(ctx, `INSERT INTO connectors(org, slug, title, kind, url, auth, header, secret, secret_hint, created_by, created_at, updated_by, updated_at, base_url, spec)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$10,$11,$12,$13)
+		ON CONFLICT (org, slug) DO UPDATE SET title = EXCLUDED.title, kind = EXCLUDED.kind, url = EXCLUDED.url, auth = EXCLUDED.auth, header = EXCLUDED.header,
+			base_url = EXCLUDED.base_url, spec = EXCLUDED.spec,
 			secret = CASE WHEN EXCLUDED.auth <> 'org' THEN '' WHEN EXCLUDED.secret = '' THEN connectors.secret ELSE EXCLUDED.secret END,
 			secret_hint = CASE WHEN EXCLUDED.auth <> 'org' THEN '' WHEN EXCLUDED.secret = '' THEN connectors.secret_hint ELSE EXCLUDED.secret_hint END,
 			updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
-		org, in.Slug, in.Title, KindMCP, in.URL, in.Auth, in.Header, sealed, hint, by, at)
+		org, in.Slug, in.Title, in.Kind, in.URL, in.Auth, in.Header, sealed, hint, by, at, in.BaseURL, in.Spec)
 	if err != nil {
 		return Connector{}, err
 	}
@@ -387,6 +434,60 @@ func (s *Service) Save(ctx context.Context, org string, in Input, by string, own
 	}
 	s.drop(org, in.Slug)
 	return s.Get(ctx, org, in.Slug)
+}
+
+func webURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && u.User == nil && u.Fragment == ""
+}
+
+// checkOpenAPI reads the document of an OpenAPI connector being saved, so
+// a broken one is refused now, and settles where its calls go: the address
+// given, the one stored, or the document's first server. A sync never
+// changes it: the document does not decide where the credential goes.
+func (s *Service) checkOpenAPI(ctx context.Context, org string, in *Input, old Connector, exists bool) error {
+	if in.Auth == AuthUser {
+		return invalid("an OpenAPI connector takes no credential, the organization's or each person's key; signing in with OAuth is for MCP servers")
+	}
+	if in.URL != "" && !webURL(in.URL) {
+		return invalid("the document's address must be an http(s) URL, like https://api.example.com/openapi.json")
+	}
+	if len(in.Spec) > MaxSpec {
+		return invalid("the OpenAPI document has more than %d MB", MaxSpec>>20)
+	}
+	var raw []byte
+	var err error
+	switch {
+	case in.Spec != "":
+		raw = []byte(in.Spec)
+	case in.URL != "":
+		raw, err = s.fetchSpec(ctx, in.URL)
+	case exists && old.Kind == KindOpenAPI && old.HasSpec:
+		raw, err = s.specBytes(ctx, org, in.Slug, "")
+		in.Spec = string(raw)
+	default:
+		return invalid("give the address of the OpenAPI document or upload it")
+	}
+	if err != nil {
+		return invalid("%v", err)
+	}
+	doc, err := parseSpec(raw)
+	if err != nil {
+		return invalid("the OpenAPI document: %v", err)
+	}
+	if in.BaseURL == "" && exists && old.Kind == KindOpenAPI {
+		in.BaseURL = old.BaseURL
+	}
+	if in.BaseURL == "" {
+		in.BaseURL = doc.server(in.URL)
+	}
+	if in.BaseURL == "" {
+		return invalid("the document names no server: give the API's base address, like https://api.example.com/v1")
+	}
+	if !webURL(in.BaseURL) || strings.Contains(in.BaseURL, "?") {
+		return invalid("the API's base address must be an http(s) URL without a query, like https://api.example.com/v1")
+	}
+	return nil
 }
 
 func reservedHeader(h string) bool {
@@ -428,7 +529,7 @@ func (s *Service) Remove(ctx context.Context, org, slug string) error {
 
 // Tools lists a connector's tools.
 func (s *Service) Tools(ctx context.Context, org, slug string) ([]Tool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT connector, name, title, description, input_schema, annotations, hash, enabled, approved_hash, gone, seen_at
+	rows, err := s.db.QueryContext(ctx, `SELECT connector, name, title, description, input_schema, annotations, hash, enabled, approved_hash, gone, seen_at, op
 		FROM connector_tools WHERE org = $1 AND connector = $2 ORDER BY gone, name`, org, slug)
 	if err != nil {
 		return nil, err
@@ -441,10 +542,16 @@ func scanTools(rows *sql.Rows) ([]Tool, error) {
 	out := []Tool{}
 	for rows.Next() {
 		var t Tool
-		var schema, ann, approved string
+		var schema, ann, approved, op string
 		var seen int64
-		if err := rows.Scan(&t.Connector, &t.Name, &t.Title, &t.Description, &schema, &ann, &t.Hash, &t.Enabled, &approved, &t.Gone, &seen); err != nil {
+		if err := rows.Scan(&t.Connector, &t.Name, &t.Title, &t.Description, &schema, &ann, &t.Hash, &t.Enabled, &approved, &t.Gone, &seen, &op); err != nil {
 			return nil, err
+		}
+		if op != "" {
+			t.Op = &Operation{}
+			if err := json.Unmarshal([]byte(op), t.Op); err != nil {
+				return nil, err
+			}
 		}
 		t.InputSchema = json.RawMessage(schema)
 		if ann != "" {

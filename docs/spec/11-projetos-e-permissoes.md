@@ -107,6 +107,7 @@ O cadastro de MCPs e APIs segue o mesmo modelo:
 - Ferramentas que escrevem em sistemas externos podem exigir confirmação humana.
 - A credencial fica no hub, cifrada. O agente nunca a vê (ver 04).
 - *Implementado (v0.4, fatia 1):* `owner` e `admin` cadastram, ligam ferramentas e concedem; só o `owner` define, troca ou remove a credencial da organização. A concessão a um projeto vale nas sessões daquele projeto. Quem não administra vê na tela Conectores o que foi concedido a ele e por quê.
+- *Implementado (fatia 3):* APIs HTTP descritas por OpenAPI seguem o mesmo cadastro, as mesmas concessões e a mesma regra de credencial; o endereço para onde vão as chamadas é parte do cadastro, não do documento.
 - *Implementado (fatia 2):* num conector com conta de cada pessoa, cada um conecta a própria conta (OAuth ou chave) na tela Conectores e só ela é usada nas chamadas dele. Admins veem quem conectou, nunca o token.
 
 ## Onde se administra

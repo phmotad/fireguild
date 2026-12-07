@@ -15,17 +15,19 @@ const connectTemplates = `
 {{if not $d.Secrets}}<div class="flash err" role="status">The server has no master key (<code>FIREGUILD_SECRET_KEY</code>), so it cannot store credentials. Connectors without one still work.</div>{{end}}
 <table><tr><th>Name</th><th>Address</th><th>Credential</th><th>Tools</th><th>Granted to</th><th>Last read</th></tr>
 {{range $d.Connectors}}<tr><td><a href="/panel/o/{{$.Org}}/connectors/{{.Slug}}"><strong>{{.Name}}</strong></a>{{if .Title}} <span class="muted">{{.Slug}}</span>{{end}}{{if .Disabled}} <span class="badge">off</span>{{end}}</td>
-<td class="muted"><code>{{.URL}}</code></td><td>{{if eq .Auth "org"}}<span class="badge medium">organization</span>{{else if eq .Auth "user"}}each person (OAuth){{else if eq .Auth "user_key"}}each person (key){{else}}<span class="muted">none</span>{{end}}</td>
+<td class="muted">{{if eq .Kind "openapi"}}<span class="badge">OpenAPI</span> {{end}}<code>{{.Destination}}</code></td><td>{{if eq .Auth "org"}}<span class="badge medium">organization</span>{{else if eq .Auth "user"}}each person (OAuth){{else if eq .Auth "user_key"}}each person (key){{else}}<span class="muted">none</span>{{end}}</td>
 <td>{{.Live}} of {{.Tools}} on{{if .Held}} <span class="badge high">{{.Held}} changed</span>{{end}}</td>
 <td>{{range $i, $g := .Grants}}{{if $i}}, {{end}}{{$g.Kind}} {{$g.Subject}}{{else}}<span class="muted">nobody</span>{{end}}</td>
 <td>{{if .SyncError}}<span class="badge high" title="{{.SyncError}}">failed</span>{{else}}{{date .SyncedAt}}{{end}}</td></tr>
 {{else}}<tr><td colspan="6" class="muted">No connectors yet. Add one below.</td></tr>{{end}}</table>
 
 <form class="card" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="add">
-<h3 style="margin:0 0 8px;font-size:15px">Add a remote MCP server</h3>
+<h3 style="margin:0 0 8px;font-size:15px">Add a connector</h3>
 <div class="inline"><div><label for="cs">Name</label><input id="cs" name="slug" type="text" required pattern="[a-z0-9][a-z0-9-]*[a-z0-9]" placeholder="linear"></div>
 <div><label for="ct">Title (optional)</label><input id="ct" name="title" type="text" placeholder="Linear"></div>
-<div style="flex:2"><label for="cu">Address</label><input id="cu" name="url" type="text" inputmode="url" required placeholder="https://mcp.example.com/mcp"></div></div>
+<div><label for="ck2">Kind</label><select id="ck2" name="kind"><option value="mcp">MCP server</option><option value="openapi">HTTP API (OpenAPI)</option></select></div>
+<div style="flex:2"><label for="cu">Address of the MCP server or the OpenAPI document</label><input id="cu" name="url" type="text" inputmode="url" placeholder="https://mcp.example.com/mcp"></div></div>
+{{template "openapi" (list "" "")}}
 {{template "credential" (list "none" "Authorization" (printf "%t" .Owner) (printf "%t" $d.Secrets) "")}}
 <div class="inline"><p class="muted" style="margin:0;flex:3">The name prefixes the tools agents see (<code>linear__create_issue</code>). Adding reads the server's tools; they come disabled until you enable them on the connector's page.</p><button class="primary" type="submit">Add connector</button></div></form>
 
@@ -44,6 +46,11 @@ const connectTemplates = `
 <div class="inline" style="margin-top:6px"><div><label for="ci">Client ID</label><input id="ci" name="client_id" type="text" value="{{index . 4}}" autocomplete="off"></div>
 <div><label for="cx">Client secret (sealed; empty keeps it)</label><input id="cx" name="client_secret" type="password" autocomplete="off"></div></div></details>
 <p class="muted" style="margin:4px 0 10px"><strong>Each person</strong>: everyone granted connects their own account on this page, and the other system sees who did what; the hub keeps the tokens sealed and renews them. {{if $owner}}<strong>Organization account</strong>: every call of everyone granted acts as one account, and the record says so.{{else}}Only an owner sets an organization account.{{end}} A bare token in Authorization is sent as <code>Bearer</code>.</p>{{end}}
+
+{{define "openapi"}}<details style="margin:6px 0"><summary class="muted">HTTP API (OpenAPI): base address, or paste the document</summary>
+<div class="inline" style="margin-top:6px"><div style="flex:2"><label for="cb">API base address (empty takes the document's first server{{if index . 1}}, or keeps <code>{{index . 1}}</code>{{end}})</label><input id="cb" name="base_url" type="text" inputmode="url" placeholder="https://api.example.com/v1"></div></div>
+<label for="cd">OpenAPI 3 document, JSON or YAML (instead of its address{{if eq (index . 0) "true"}}; empty keeps the one uploaded{{end}})</label><textarea id="cd" name="spec" rows="5" spellcheck="false" placeholder="openapi: 3.0.0"></textarea>
+<p class="muted" style="margin:4px 0 0">Each operation becomes a tool (<code>tracker__getIssue</code>). Calls go only to the base address, never to one the document names later. Credentials: none, the organization's, or each person's key.</p></details>{{end}}
 
 {{define "account"}}{{$c := .C}}{{$to := printf "/panel/o/%s/connectors/%s/account" .Org $c.Slug}}
 {{if eq $c.Auth "user"}}{{if .A}}{{template "accountState" .A}}
@@ -68,7 +75,7 @@ const connectTemplates = `
 {{define "connector"}}{{template "head" .}}{{$d := .D}}{{$c := $d.C}}
 <p class="muted"><a href="/panel/o/{{.Org}}/connectors">Connectors</a> /</p>
 <h1>{{$c.Name}} {{if $c.Disabled}}<span class="badge">off</span>{{end}}</h1>
-<p class="lead"><code>{{$c.URL}}</code> · {{if eq $c.Auth "org"}}organization credential in <code>{{$c.Header}}</code> (<code>{{$c.SecretHint}}</code>){{else if eq $c.Auth "user"}}each person signs in (OAuth){{if $c.ClientID}}, client <code>{{$c.ClientID}}</code> ({{$c.ClientSource}}){{end}}{{else if eq $c.Auth "user_key"}}each person's key in <code>{{$c.Header}}</code>{{else}}no credential{{end}} · tools read {{date $c.SyncedAt}}</p>
+<p class="lead">{{if eq $c.Kind "openapi"}}HTTP API calls to <code>{{$c.BaseURL}}</code>, operations from {{if $c.HasSpec}}an uploaded OpenAPI document{{else}}<code>{{$c.URL}}</code>{{end}}{{else}}<code>{{$c.URL}}</code>{{end}} · {{if eq $c.Auth "org"}}organization credential in <code>{{$c.Header}}</code> (<code>{{$c.SecretHint}}</code>){{else if eq $c.Auth "user"}}each person signs in (OAuth){{if $c.ClientID}}, client <code>{{$c.ClientID}}</code> ({{$c.ClientSource}}){{end}}{{else if eq $c.Auth "user_key"}}each person's key in <code>{{$c.Header}}</code>{{else}}no credential{{end}} · tools read {{date $c.SyncedAt}}</p>
 {{if $c.SyncError}}<div class="flash err" role="status">The last read failed: {{$c.SyncError}}</div>{{end}}
 
 {{if $d.PerPerson}}<h2>Your account</h2>
@@ -103,7 +110,8 @@ const connectTemplates = `
 <h2>Settings</h2>
 {{if $d.Editable}}<form class="card" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="save">
 <div class="inline"><div><label for="et">Title</label><input id="et" name="title" type="text" value="{{$c.Title}}"></div>
-<div style="flex:2"><label for="eu">Address</label><input id="eu" name="url" type="text" inputmode="url" required value="{{$c.URL}}"></div></div>
+<div style="flex:2"><label for="eu">{{if eq $c.Kind "openapi"}}Address of the OpenAPI document{{else}}Address{{end}}</label><input id="eu" name="url" type="text" inputmode="url"{{if ne $c.Kind "openapi"}} required{{end}} value="{{$c.URL}}"></div></div>
+{{if eq $c.Kind "openapi"}}{{template "openapi" (list (printf "%t" $c.HasSpec) $c.BaseURL)}}{{end}}
 {{template "credential" (list $c.Auth (or $c.Header "Authorization") (printf "%t" .Owner) (printf "%t" $d.Secrets) (or (and (eq $c.ClientSource "manual") $c.ClientID) ""))}}
 <button class="primary" type="submit">Save</button></form>
 {{else}}<div class="card muted">This connector holds the organization's credential: only an owner changes its address or credential, or removes it.</div>{{end}}

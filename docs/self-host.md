@@ -122,6 +122,8 @@ Para que os agentes do time usem outros sistemas pelo hub (o MCP do seu tracker,
 2. Na página do conector, ligue as ferramentas que os agentes podem chamar. Comece pelas que só leem.
 3. Conceda o conector a um projeto, a um time ou a uma pessoa.
 
+Para uma API HTTP sem servidor MCP, escolha **HTTP API (OpenAPI)** e informe o endereço do documento OpenAPI 3 ou cole o documento. Cada operação vira uma ferramenta, e as chamadas vão só para o endereço base (o primeiro `servers` do documento, ou o que você informar). Pela linha de comando: `fireguild connectors add -org acme -name status -kind openapi -spec openapi.yaml -base-url https://api.exemplo.com/v1`.
+
 Os agentes veem as ferramentas como `tracker__nome` na próxima sessão. Cada chamada aparece na página do conector. Pela linha de comando: `fireguild connectors add -org acme -name tracker -url https://... -key-env TRACKER_TOKEN`, depois `connectors enable` e `connectors grant`. Com `-auth user` (OAuth) ou `-auth user_key`, cada pessoa conecta a conta no painel; `connectors accounts` lista quem conectou.
 
 ## Configuração avançada

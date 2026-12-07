@@ -80,8 +80,8 @@ func (pn *Panel) connectorsAction(q *req) error {
 	if q.form("action") != "add" {
 		return q.back(back, errBadForm)
 	}
-	in := connect.Input{Slug: q.form("slug"), Title: q.form("title"), URL: q.form("url"), Auth: q.form("auth"),
-		Header: q.form("header"), Secret: q.r.PostFormValue("secret"), ClientID: q.form("client_id"), ClientSecret: q.r.PostFormValue("client_secret")}
+	in := connect.Input{Slug: q.form("slug"), Title: q.form("title"), Kind: q.form("kind"), URL: q.form("url"), BaseURL: q.form("base_url"), Spec: q.r.PostFormValue("spec"),
+		Auth: q.form("auth"), Header: q.form("header"), Secret: q.r.PostFormValue("secret"), ClientID: q.form("client_id"), ClientSecret: q.r.PostFormValue("client_secret")}
 	if _, err := pn.Connect.Get(q.r.Context(), q.org, in.Slug); err == nil {
 		return q.back(back, errors.New("a connector named "+in.Slug+" exists; change it on its page"))
 	}
@@ -89,11 +89,11 @@ func (pn *Panel) connectorsAction(q *req) error {
 	if err != nil {
 		return q.back(back, err)
 	}
-	if err := q.record("connector.save", c.Slug, map[string]any{"url": c.URL, "auth": c.Auth, "header": c.Header, "secret_changed": strings.TrimSpace(in.Secret) != "", "client_id": c.ClientID}); err != nil {
+	if err := q.record("connector.save", c.Slug, saveDetail(c, in)); err != nil {
 		return err
 	}
 	page := back + "/" + c.Slug
-	if connect.PerPerson(c.Auth) {
+	if c.SyncNeedsAccount() {
 		q.flash("ok:Connector saved. Each person connects their own account; connect yours below to read the tools.")
 		http.Redirect(q.w, q.r, page, http.StatusSeeOther)
 		return nil
@@ -182,13 +182,13 @@ func (pn *Panel) connectorAction(q *req) error {
 	page := "/panel/o/" + q.org + "/connectors/" + slug
 	switch q.form("action") {
 	case "save":
-		in := connect.Input{Slug: slug, Title: q.form("title"), URL: q.form("url"), Auth: q.form("auth"), Header: q.form("header"), Secret: q.r.PostFormValue("secret"),
-			ClientID: q.form("client_id"), ClientSecret: q.r.PostFormValue("client_secret")}
+		in := connect.Input{Slug: slug, Title: q.form("title"), Kind: c.Kind, URL: q.form("url"), BaseURL: q.form("base_url"), Spec: q.r.PostFormValue("spec"),
+			Auth: q.form("auth"), Header: q.form("header"), Secret: q.r.PostFormValue("secret"), ClientID: q.form("client_id"), ClientSecret: q.r.PostFormValue("client_secret")}
 		c, err := pn.Connect.Save(ctx, q.org, in, q.user.ID, q.owner())
 		if err != nil {
 			return q.back(page, err)
 		}
-		return q.done(page, "Connector saved.", "connector.save", slug, map[string]any{"url": c.URL, "auth": c.Auth, "header": c.Header, "secret_changed": strings.TrimSpace(in.Secret) != "", "client_id": c.ClientID})
+		return q.done(page, "Connector saved.", "connector.save", slug, saveDetail(c, in))
 	case "sync":
 		res, err := pn.Connect.Sync(ctx, q.org, slug, q.user.ID)
 		if err != nil {
@@ -203,6 +203,9 @@ func (pn *Panel) connectorAction(q *req) error {
 		}
 		if len(res.Gone) > 0 {
 			msg += ", " + plural(len(res.Gone), "gone", "gone")
+		}
+		if len(res.Skipped) > 0 {
+			msg += ", " + plural(len(res.Skipped), "skipped", "skipped") + " (" + strings.Join(res.Skipped, ", ") + ")"
 		}
 		return q.done(page, msg+".", "connector.sync", slug, map[string]any{"tools": res.Tools, "added": res.Added, "changed": res.Changed, "gone": res.Gone})
 	case "tools":
@@ -255,6 +258,16 @@ func (pn *Panel) connectorAction(q *req) error {
 		return q.done("/panel/o/"+q.org+"/connectors", "Connector "+slug+" removed; the record of its calls stays.", "connector.remove", slug, nil)
 	}
 	return q.back(page, errBadForm)
+}
+
+// saveDetail is what the audit keeps of a save: never the credential or
+// the document.
+func saveDetail(c connect.Connector, in connect.Input) map[string]any {
+	d := map[string]any{"kind": c.Kind, "url": c.URL, "auth": c.Auth, "header": c.Header, "secret_changed": strings.TrimSpace(in.Secret) != "", "client_id": c.ClientID}
+	if c.Kind == connect.KindOpenAPI {
+		d["base_url"], d["spec_uploaded"] = c.BaseURL, strings.TrimSpace(in.Spec) != ""
+	}
+	return d
 }
 
 func plural(n int, one, many string) string {

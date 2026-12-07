@@ -532,4 +532,11 @@ CREATE TABLE connector_oauth_states (
 	FOREIGN KEY (org, connector) REFERENCES connectors(org, slug) ON DELETE CASCADE
 );
 `,
+	// 12: OpenAPI connectors: where calls go, an uploaded spec, and each
+	// tool's operation.
+	`
+ALTER TABLE connectors ADD COLUMN base_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE connectors ADD COLUMN spec TEXT NOT NULL DEFAULT '';
+ALTER TABLE connector_tools ADD COLUMN op TEXT NOT NULL DEFAULT '';
+`,
 }

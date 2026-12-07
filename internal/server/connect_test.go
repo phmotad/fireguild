@@ -286,3 +286,39 @@ func TestPersonalAccount(t *testing.T) {
 }
 
 type whoCtx struct{}
+
+// TestOpenAPIConnector: an owner adds an HTTP API by pasting its OpenAPI
+// document in the panel; Ana's agent calls one of its operations.
+func TestOpenAPIConnector(t *testing.T) {
+	t.Setenv(secret.EnvKey, "a test master key, long enough")
+	var got []string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.RequestURI()+" "+r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"status":"green"}`)
+	}))
+	defer api.Close()
+	spec := "openapi: 3.0.0\ninfo: {title: Status, version: '1'}\nservers: [{url: '" + api.URL + "/api'}]\npaths:\n  /status/{service}:\n    get:\n      operationId: getStatus\n      summary: A service's status.\n      parameters: [{name: service, in: path, required: true, schema: {type: string}}]\n      responses: {200: {description: ok}}\n"
+
+	f := setup(t)
+	bob := f.signIn(t, "bob")
+	_, page := bob.post("/panel/o/acme/connectors", url.Values{"action": {"add"}, "slug": {"status"}, "kind": {"openapi"}, "spec": {spec}, "auth": {"org"}, "secret": {"status-token"}})
+	if !strings.Contains(page, "1 tool found") || !strings.Contains(page, "an uploaded OpenAPI document") || !strings.Contains(page, api.URL+"/api") {
+		t.Fatalf("add: %s", page)
+	}
+	bob.post("/panel/o/acme/connectors/status", url.Values{"action": {"tools"}, "tool": {"getStatus"}})
+	bob.post("/panel/o/acme/connectors/status", url.Values{"action": {"grant"}, "grant": {"team:mobile"}})
+
+	cs := f.mustConnect(t, "ana", nil)
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "status__getStatus", Arguments: map[string]any{"service": "billing"}})
+	must(t, err)
+	if res.IsError || !strings.Contains(jsonOf(t, res.StructuredContent), "green") {
+		t.Fatalf("call: %+v %s", res, textOf(res))
+	}
+	if len(got) != 1 || got[0] != "GET /api/status/billing Bearer status-token" {
+		t.Fatalf("the API saw %v", got)
+	}
+	if _, page = bob.get("/panel/o/acme/connectors"); !strings.Contains(page, "OpenAPI") {
+		t.Fatalf("list: %s", page)
+	}
+}

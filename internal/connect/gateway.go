@@ -203,12 +203,13 @@ func (s *Service) Sync(ctx context.Context, org, slug, user string) (SyncResult,
 	return res, err
 }
 
-func (s *Service) sync(ctx context.Context, c Connector, user string) (SyncResult, error) {
+// mcpTools lists the tools of an MCP connector.
+func (s *Service) mcpTools(ctx context.Context, c Connector, user string) ([]toolDef, error) {
 	var listed []*mcp.Tool
 	for attempt := 0; ; attempt++ {
 		sess, err := s.session(ctx, c, user)
 		if err != nil {
-			return SyncResult{}, err
+			return nil, err
 		}
 		listed, err = listTools(ctx, sess, s.timeout)
 		if err == nil {
@@ -216,8 +217,36 @@ func (s *Service) sync(ctx context.Context, c Connector, user string) (SyncResul
 		}
 		s.dropUser(c.Org, c.Slug, sessionUser(c, user))
 		if attempt > 0 || !stale(err) {
-			return SyncResult{}, fmt.Errorf("listing the tools of %s: %w", c.URL, err)
+			return nil, fmt.Errorf("listing the tools of %s: %w", c.URL, err)
 		}
+	}
+	defs := make([]toolDef, 0, len(listed))
+	for _, t := range listed {
+		schema, err := json.Marshal(t.InputSchema)
+		if err != nil || string(schema) == "null" {
+			schema = []byte(`{"type":"object"}`)
+		}
+		ann := ""
+		if t.Annotations != nil {
+			b, _ := json.Marshal(t.Annotations)
+			ann = string(b)
+		}
+		defs = append(defs, toolDef{Name: t.Name, Title: t.Title, Description: t.Description, Schema: schema, Annotations: ann})
+	}
+	return defs, nil
+}
+
+func (s *Service) sync(ctx context.Context, c Connector, user string) (SyncResult, error) {
+	var listed []toolDef
+	var res SyncResult
+	var err error
+	if c.Kind == KindOpenAPI {
+		listed, res.Skipped, err = s.openAPITools(ctx, c)
+	} else {
+		listed, err = s.mcpTools(ctx, c, user)
+	}
+	if err != nil {
+		return SyncResult{}, err
 	}
 	old, err := s.Tools(ctx, c.Org, c.Slug)
 	if err != nil {
@@ -233,8 +262,8 @@ func (s *Service) sync(ctx context.Context, c Connector, user string) (SyncResul
 	}
 	defer tx.Rollback()
 	at := s.now().Unix()
-	var res SyncResult
 	seen := map[string]bool{}
+	skippedNames := 0
 	for _, t := range listed {
 		if seen[t.Name] {
 			continue
@@ -242,18 +271,15 @@ func (s *Service) sync(ctx context.Context, c Connector, user string) (SyncResul
 		seen[t.Name] = true
 		if !validName(c.Slug + Separator + t.Name) {
 			res.Skipped = append(res.Skipped, t.Name)
+			skippedNames++
 			continue
 		}
-		schema, err := json.Marshal(t.InputSchema)
-		if err != nil || string(schema) == "null" {
-			schema = []byte(`{"type":"object"}`)
-		}
-		ann := ""
-		if t.Annotations != nil {
-			b, _ := json.Marshal(t.Annotations)
-			ann = string(b)
-		}
+		schema, ann := t.Schema, t.Annotations
+		// An operation's method and path are part of what was approved.
 		h := hashTool(t.Title, t.Description, string(schema), ann)
+		if t.Op != "" {
+			h = hashTool(t.Title, t.Description, string(schema), ann+"\n"+t.Op)
+		}
 		prev, had := before[t.Name]
 		switch {
 		case !had || prev.Gone:
@@ -261,11 +287,11 @@ func (s *Service) sync(ctx context.Context, c Connector, user string) (SyncResul
 		case prev.Enabled && prev.Hash != h && !prev.Changed:
 			res.Changed = append(res.Changed, t.Name)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO connector_tools(org, connector, name, title, description, input_schema, annotations, hash, gone, seen_at)
-			VALUES($1,$2,$3,$4,$5,$6,$7,$8,false,$9)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO connector_tools(org, connector, name, title, description, input_schema, annotations, hash, gone, seen_at, op)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,false,$9,$10)
 			ON CONFLICT (org, connector, name) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description,
-				input_schema = EXCLUDED.input_schema, annotations = EXCLUDED.annotations, hash = EXCLUDED.hash, gone = false, seen_at = EXCLUDED.seen_at`,
-			c.Org, c.Slug, t.Name, truncate(t.Title, 200), truncate(t.Description, 8000), string(schema), ann, h, at); err != nil {
+				input_schema = EXCLUDED.input_schema, annotations = EXCLUDED.annotations, hash = EXCLUDED.hash, gone = false, seen_at = EXCLUDED.seen_at, op = EXCLUDED.op`,
+			c.Org, c.Slug, t.Name, truncate(t.Title, 200), truncate(t.Description, 8000), string(schema), ann, h, at, t.Op); err != nil {
 			return SyncResult{}, err
 		}
 	}
@@ -277,7 +303,7 @@ func (s *Service) sync(ctx context.Context, c Connector, user string) (SyncResul
 			}
 		}
 	}
-	res.Tools = len(seen) - len(res.Skipped)
+	res.Tools = len(seen) - skippedNames
 	return res, tx.Commit()
 }
 
@@ -320,7 +346,7 @@ func truncate(s string, n int) string {
 }
 
 // usableQuery selects the live tools of a principal's grants.
-const usableQuery = `SELECT t.connector, t.name, t.title, t.description, t.input_schema, t.annotations, t.hash, t.enabled, t.approved_hash, t.gone, t.seen_at
+const usableQuery = `SELECT t.connector, t.name, t.title, t.description, t.input_schema, t.annotations, t.hash, t.enabled, t.approved_hash, t.gone, t.seen_at, t.op
 	FROM connector_tools t JOIN connectors c ON c.org = t.org AND c.slug = t.connector
 	WHERE t.org = $1 AND NOT c.disabled AND t.enabled AND NOT t.gone AND t.approved_hash = t.hash
 	AND EXISTS (SELECT 1 FROM connector_grants g WHERE g.org = t.org AND g.connector = t.connector AND (
@@ -388,7 +414,8 @@ func (s *Service) Call(ctx context.Context, p identity.Principal, fullName strin
 	start := s.now()
 	slug, name, _ := strings.Cut(fullName, Separator)
 	rec := callRecord{p: p, info: info, connector: slug, tool: name, args: argsHash(args), credential: AuthNone}
-	if _, err := s.usable(ctx, p, slug, name); err != nil {
+	tool, err := s.usable(ctx, p, slug, name)
+	if err != nil {
 		s.record(ctx, rec, StatusDenied, err, start)
 		return nil, err
 	}
@@ -398,6 +425,23 @@ func (s *Service) Call(ctx context.Context, p identity.Principal, fullName strin
 		return nil, ErrDenied
 	}
 	rec.credential = c.Auth
+	if c.Kind == KindOpenAPI {
+		res, err := s.callOperation(ctx, c, tool, p.UserID, args)
+		switch {
+		case errors.Is(err, ErrNoAccount):
+			s.record(ctx, rec, StatusNoAccount, err, start)
+			return nil, err
+		case err != nil:
+			s.record(ctx, rec, StatusFailed, err, start)
+			return nil, err
+		}
+		status := StatusOK
+		if res.IsError {
+			status = StatusToolError
+		}
+		s.record(ctx, rec, status, nil, start)
+		return res, nil
+	}
 	var arguments any = map[string]any{}
 	if len(args) > 0 && string(args) != "null" {
 		arguments = args

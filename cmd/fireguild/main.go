@@ -121,8 +121,9 @@ Language models (per organization; owners and admins also use the panel)
   fireguild llm settings -org o [-budget 50] [-local-only=true] [-embed provider:model|default] [-dimensions n]
   fireguild llm usage    -org o                 this month's calls, tokens and cost
 
-Connectors (other MCP servers whose tools the hub offers; owners and admins also use the panel)
+Connectors (other MCP servers and HTTP APIs whose tools the hub offers; owners and admins also use the panel)
   fireguild connectors add     -org o -name n -url https://mcp.example.com/mcp [-title t]
+                               [-kind mcp|openapi] [-spec openapi.yaml] [-base-url https://api.example.com/v1]
                                [-auth none|org|user|user_key] [-key-env VAR] [-header Authorization]
                                [-client-id id [-client-secret-env VAR]]
       org: one credential of the organization, read from $VAR (never a flag),
@@ -132,7 +133,11 @@ Connectors (other MCP servers whose tools the hub offers; owners and admins also
         (Connectors). -client-id registers FireGuild by hand where the server
         registers no clients on its own (redirect URL: <public_url>/panel/connectors/callback).
       user_key: each person gives their own key in the panel, sent in -header.
-      Adding reads the tools, except where each person brings a credential.
+      openapi: an HTTP API; -url is its OpenAPI 3 document (or -spec, a local
+        file, uploaded). Each operation becomes a tool. Calls go to -base-url,
+        by default the document's first server, and never to one the document
+        names later. Credentials: none, org or user_key.
+      Adding reads the tools, except on MCP servers where each person brings a credential.
   fireguild connectors list    -org o
   fireguild connectors sync    -org o -name n [-user u]   reads the tools again (as u, who connected, for user and user_key)
   fireguild connectors accounts -org o -name n            who connected their own account
@@ -316,7 +321,7 @@ var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "r
 	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note", "out",
 	"query", "expect", "in", "weights",
 	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions", "provider", "day",
-	"url", "title", "header", "tools", "limit", "auth", "client-id", "client-secret-env"}
+	"url", "title", "header", "tools", "limit", "auth", "client-id", "client-secret-env", "kind", "spec"}
 
 func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}
