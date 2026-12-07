@@ -6,9 +6,9 @@ const curationTemplates = `
 {{define "curation"}}{{template "head" .}}{{$d := .D}}
 <h1>Curation</h1><p class="lead">What the weekly curation found in the knowledge you curate. Merges, rules and archiving decisions wait for you; flags and the archive of unused facts were applied already and are listed for the record. Low and medium risk proposals can be approved in a batch; high risk ones (rules, archiving a decision) one at a time.</p>
 {{if .Admin}}{{with $d.M}}<div class="grid">
-<div class="card"><div class="muted">Duplicates stopped at the write gate</div><div class="stat">{{pct .DuplicateRate}}</div><div class="muted">{{.Folded}} folded, {{.Near}} held as near duplicates, of {{.Written}} items written</div></div>
+<div class="card"><div class="muted">Duplicates stopped at the write gate</div><div class="stat">{{pct .DuplicateRate}}</div><div class="muted">{{.Stopped}} of {{.Writes}} writes: {{.Folded}} folded into an existing item, {{.Near}} held as near duplicates</div></div>
 <div class="card"><div class="muted">Knowledge with evidence</div><div class="stat">{{pct .BackedRate}}</div><div class="muted">{{.Backed}} of {{.Active}} active items</div></div>
-<div class="card"><div class="muted">Needs review</div><div class="stat">{{.Review}}</div><div class="muted">waiting {{$d.ReviewDays}} days on average</div></div>
+<div class="card"><div class="muted">Needs review</div><div class="stat">{{.Review}}</div><div class="muted">{{if .Review}}waiting {{$d.ReviewWait}} on average{{else}}nothing waits{{end}}</div></div>
 <div class="card"><div class="muted">Open proposals</div><div class="stat">{{$d.Open}}</div><div class="muted">{{if $d.LateAll}}<strong>{{$d.LateAll}} older than {{$d.StaleDays}} days</strong>{{else}}none older than {{$d.StaleDays}} days{{end}}</div></div>
 </div>
 {{if .ByKind}}<details class="card"><summary>Use by kind</summary><table style="margin-top:10px"><tr><th>Kind</th><th>Active items</th><th>Marked useful</th></tr>{{range .ByKind}}<tr><td>{{.Kind}}</td><td>{{.Items}}</td><td>{{.Useful}}</td></tr>{{end}}</table></details>{{end}}{{end}}
@@ -32,7 +32,7 @@ const curationTemplates = `
 <table><tr><th></th><th>Proposal</th><th>Items</th><th>When</th><th></th></tr>
 {{range $d.Views}}<tr{{if .Late}} class="late"{{end}}>
 <td>{{if .Batch}}<input type="checkbox" name="id" value="{{.ID}}" aria-label="Select proposal {{.ID}}">{{end}}</td>
-<td><strong>{{.Kind}}</strong> <span class="badge {{.Risk}}">{{.Risk}} risk</span>{{if .Late}} <span class="badge high">late</span>{{end}}{{if ne .Status "open"}} <span class="badge">{{.Status}}</span>{{end}}
+<td><strong>{{words .Kind}}</strong> <span class="badge {{.Risk}}">{{.Risk}} risk</span>{{if .Late}} <span class="badge high">late</span>{{end}}{{if ne .Status "open"}} <span class="badge">{{.Status}}</span>{{end}}
 <div class="muted">{{.Reason}}</div><div>{{.Effect}}</div>
 <details><summary>{{if .Diff}}Change and evidence{{else}}Evidence{{end}}</summary>
 {{if .Diff}}<div class="diff" role="group" aria-label="Before and after">{{range .Diff}}<div class="{{.Class}}">{{printf "%c" .Op}} {{.Text}}</div>{{end}}</div>{{end}}
@@ -49,7 +49,7 @@ const curationTemplates = `
 {{if $d.Runs}}<table><tr><th>Week</th><th>Status</th><th>Checked</th><th>Proposed</th><th>Applied</th><th>Cost</th><th>Note</th></tr>
 {{range $d.Runs}}<tr><td>{{.Week}}</td><td><span class="badge{{if eq .Status "done"}} ok{{else if eq .Status "failed"}} high{{end}}">{{.Status}}</span></td><td>{{.Checked}}</td><td>{{.Proposals}}</td><td>{{.Applied}}</td><td>US$ {{money .Cost}}</td>
 <td class="muted">{{.Note}}{{if .Error}} {{.Error}}{{end}}{{if .StartedBy}} (asked by {{.StartedBy}}){{end}}</td></tr>{{end}}</table>{{end}}
-<form method="post" class="card inline">{{template "csrf" .CSRF}}
+<form method="post" class="card inline" style="margin-top:12px">{{template "csrf" .CSRF}}
 <div style="flex:2"><label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:28px 0 0"><input type="checkbox" name="force"> Run {{$d.Week}} again if it already ran</label></div>
 <button class="primary" type="submit" name="act" value="curate">Curate now</button></form>{{end}}
 {{template "foot"}}{{end}}

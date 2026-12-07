@@ -312,6 +312,12 @@ type KindUse struct {
 	Useful int
 }
 
+// Writes counts every write that reached the gate.
+func (m Metrics) Writes() int { return m.Written + m.Folded }
+
+// Stopped counts the writes the gate folded or held.
+func (m Metrics) Stopped() int { return m.Folded + m.Near }
+
 // DuplicateRate is the share of writes the gate folded or held.
 func (m Metrics) DuplicateRate() float64 {
 	if m.Written+m.Folded == 0 {

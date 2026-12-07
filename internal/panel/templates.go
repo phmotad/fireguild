@@ -22,6 +22,7 @@ var funcs = template.FuncMap{
 	"hasPrefix": strings.HasPrefix,
 	"pct":       func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
 	"num":       func(f float64) string { return fmt.Sprintf("%.2f", f) },
+	"words":     func(s string) string { return strings.ReplaceAll(s, "_", " ") },
 	"delta":     func(a, b float64) string { return fmt.Sprintf("%+.2f", a-b) },
 	"money":     func(f float64) string { return fmt.Sprintf("%.2f", f) },
 	"inc":       func(i int) int { return i + 1 },
