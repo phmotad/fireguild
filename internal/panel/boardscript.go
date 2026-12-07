@@ -6,6 +6,11 @@ package panel
 // The board works without it: each card's page has move buttons.
 const boardJS = `(() => {
   "use strict";
+  // A select that submits its form when it changes (no inline handlers:
+  // the panel's CSP forbids them).
+  for (const el of document.querySelectorAll("select[data-autosubmit]")) {
+    el.addEventListener("change", () => el.form && el.form.submit());
+  }
   const board = document.querySelector("[data-board]");
   if (!board) return;
   const org = board.dataset.org, project = board.dataset.project, csrf = board.dataset.csrf;

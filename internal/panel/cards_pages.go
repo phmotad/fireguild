@@ -4,7 +4,7 @@ const cardsTemplates = `
 {{define "cards"}}{{template "head" .}}{{$d := .D}}
 <h1>Cards</h1><p class="lead">Each project keeps its own cards. Agents read and move them with <code>cards_list</code>, <code>card_create</code> and <code>card_update</code>; name branches after them (<code>feat/{{if $d.Key}}{{$d.Key}}{{else}}APP{{end}}-12-short-name</code>).</p>
 {{if not $d.Projects}}<div class="card muted">You are in no project yet.</div>{{else}}
-<form class="filters" method="get"><select name="project" aria-label="Project" onchange="this.form.submit()">{{range $d.Projects}}<option value="{{.}}"{{if eq . $d.Project}} selected{{end}}>{{.}}</option>{{end}}</select>
+<form class="filters" method="get"><select name="project" aria-label="Project" data-autosubmit>{{range $d.Projects}}<option value="{{.}}"{{if eq . $d.Project}} selected{{end}}>{{.}}</option>{{end}}</select>
 <select name="assignee" aria-label="Assignee"><option value="">Anyone</option><option value="me"{{if eq $d.Filter.Assignee "me"}} selected{{end}}>Me</option><option value="none"{{if eq $d.Filter.Assignee "none"}} selected{{end}}>Nobody</option>
 {{range $d.Members}}<option value="{{.UserID}}"{{if eq $d.Filter.Assignee .UserID}} selected{{end}}>{{.UserID}}</option>{{end}}</select>
 <input name="label" type="text" placeholder="label" value="{{$d.Filter.Label}}" aria-label="Label"><input name="q" type="search" placeholder="Search titles and text" value="{{$d.Filter.Text}}" aria-label="Search">

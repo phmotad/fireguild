@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -37,7 +38,11 @@ func TestLiveBoard(t *testing.T) {
 		!strings.Contains(page, "PR open") || !strings.Contains(page, "feat/"+one.Ref+"-cache") {
 		t.Fatalf("board page: %s", page)
 	}
-	if code, js := bob.get("/panel/static/board.js"); code != http.StatusOK || !strings.Contains(js, "EventSource") {
+	// The CSP forbids inline handlers: none may be in the page.
+	if m := regexp.MustCompile(` on[a-z]+="`).FindString(page); m != "" {
+		t.Fatalf("inline handler %q", m)
+	}
+	if code, js := bob.get("/panel/static/board.js"); code != http.StatusOK || !strings.Contains(js, "EventSource") || !strings.Contains(js, "data-autosubmit") {
 		t.Fatalf("script: %d", code)
 	}
 	if _, frag := bob.get("/panel/o/acme/cards?project=app&fragment=board"); strings.Contains(frag, "<html") || !strings.Contains(frag, `data-ref="`+one.Ref+`"`) {
