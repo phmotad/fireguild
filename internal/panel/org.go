@@ -387,7 +387,7 @@ func (q *req) grantableScopes() []string {
 	if q.admin() {
 		return identity.AllScopes
 	}
-	return []string{identity.ScopeSkillsRead, identity.ScopeSkillsPropose, identity.ScopeSkillsReview, identity.ScopeMemoryRead, identity.ScopeMemoryWrite}
+	return []string{identity.ScopeSkillsRead, identity.ScopeSkillsPropose, identity.ScopeSkillsReview, identity.ScopeMemoryRead, identity.ScopeMemoryWrite, identity.ScopeConnectors}
 }
 
 // canManageTokensOf: your own tokens, and admins for service accounts.

@@ -18,6 +18,7 @@ import (
 
 	"github.com/phmotad/fireguild/internal/audit"
 	"github.com/phmotad/fireguild/internal/config"
+	"github.com/phmotad/fireguild/internal/connect"
 	"github.com/phmotad/fireguild/internal/consolidate"
 	"github.com/phmotad/fireguild/internal/curate"
 	"github.com/phmotad/fireguild/internal/embed"
@@ -68,6 +69,8 @@ type Hub struct {
 	Consolidation *consolidate.Service
 	// Curation reviews the knowledge each week.
 	Curation *curate.Service
+	// Connect is the gateway's registry of connectors.
+	Connect *connect.Service
 
 	mu   sync.Mutex
 	orgs map[string]*Org
@@ -131,8 +134,10 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 	weekday, on, _ := memory.Weekday(cfg.Memory.CurationWeekday) // memory.New checked it
 	cur := curate.New(st.DB(), curate.Options{Memory: mem, LLM: models, Weekday: weekday, Hour: max(hour, 0), Off: !on, Log: logger})
 	ctx, stop := context.WithCancel(context.Background())
+	connect.Version = Version
+	conn := connect.New(st.DB(), connect.Options{Box: box, Log: logger})
 	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, Git: git, Consolidation: cons, Curation: cur,
-		orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
+		Connect: conn, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
 }
 
 // backfillEvery is how often chunks without vectors are embedded.
@@ -188,6 +193,7 @@ func (h *Hub) StartBackground() {
 // Close stops background work and releases the database.
 func (h *Hub) Close() error {
 	h.stop()
+	h.Connect.Close()
 	return h.Store.Close()
 }
 
@@ -341,7 +347,7 @@ func (h *Hub) Handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	as.Register(mux)
-	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL, Memory: h.Memory, LLM: h.LLM, Git: h.Git, Consolidation: h.Consolidation, Curation: h.Curation, EvalPrincipal: h.EvalPrincipal,
+	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL, Memory: h.Memory, LLM: h.LLM, Git: h.Git, Consolidation: h.Consolidation, Curation: h.Curation, Connect: h.Connect, EvalPrincipal: h.EvalPrincipal,
 		Org: func(slug string) (panel.Runtime, error) {
 			o, err := h.Org(slug)
 			if err != nil {

@@ -106,6 +106,7 @@ O cadastro de MCPs e APIs segue o mesmo modelo:
 - O acesso é concedido por projeto, time ou pessoa.
 - Ferramentas que escrevem em sistemas externos podem exigir confirmação humana.
 - A credencial fica no hub, cifrada. O agente nunca a vê (ver 04).
+- *Implementado (v0.4, fatia 1):* `owner` e `admin` cadastram, ligam ferramentas e concedem; só o `owner` define, troca ou remove a credencial da organização. A concessão a um projeto vale nas sessões daquele projeto. Quem não administra vê na tela Conectores o que foi concedido a ele e por quê.
 
 ## Onde se administra
 

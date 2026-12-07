@@ -431,4 +431,72 @@ CREATE TABLE curation_pairs (
 	PRIMARY KEY (org, a, b)
 );
 `,
+	// 10: connectors of the gateway (docs/spec/04, 11).
+	`
+CREATE TABLE connectors (
+	org         TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	slug        TEXT NOT NULL,
+	title       TEXT NOT NULL DEFAULT '',
+	kind        TEXT NOT NULL,
+	url         TEXT NOT NULL,
+	auth        TEXT NOT NULL DEFAULT 'none',
+	header      TEXT NOT NULL DEFAULT '',
+	secret      TEXT NOT NULL DEFAULT '',
+	secret_hint TEXT NOT NULL DEFAULT '',
+	disabled    BOOLEAN NOT NULL DEFAULT false,
+	synced_at   BIGINT NOT NULL DEFAULT 0,
+	sync_error  TEXT NOT NULL DEFAULT '',
+	created_by  TEXT NOT NULL,
+	created_at  BIGINT NOT NULL,
+	updated_by  TEXT NOT NULL,
+	updated_at  BIGINT NOT NULL,
+	PRIMARY KEY (org, slug)
+);
+
+CREATE TABLE connector_tools (
+	org          TEXT NOT NULL,
+	connector    TEXT NOT NULL,
+	name         TEXT NOT NULL,
+	title        TEXT NOT NULL DEFAULT '',
+	description  TEXT NOT NULL DEFAULT '',
+	input_schema TEXT NOT NULL DEFAULT '{}',
+	annotations  TEXT NOT NULL DEFAULT '',
+	hash         TEXT NOT NULL,
+	enabled      BOOLEAN NOT NULL DEFAULT false,
+	approved_hash TEXT NOT NULL DEFAULT '',
+	gone         BOOLEAN NOT NULL DEFAULT false,
+	seen_at      BIGINT NOT NULL,
+	PRIMARY KEY (org, connector, name),
+	FOREIGN KEY (org, connector) REFERENCES connectors(org, slug) ON DELETE CASCADE
+);
+
+CREATE TABLE connector_grants (
+	org        TEXT NOT NULL,
+	connector  TEXT NOT NULL,
+	kind       TEXT NOT NULL,
+	subject    TEXT NOT NULL,
+	created_by TEXT NOT NULL,
+	created_at BIGINT NOT NULL,
+	PRIMARY KEY (org, connector, kind, subject),
+	FOREIGN KEY (org, connector) REFERENCES connectors(org, slug) ON DELETE CASCADE
+);
+
+CREATE TABLE connector_calls (
+	id          BIGSERIAL PRIMARY KEY,
+	org         TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	user_id     TEXT NOT NULL,
+	token_id    TEXT NOT NULL DEFAULT '',
+	client      TEXT NOT NULL DEFAULT '',
+	project     TEXT NOT NULL DEFAULT '',
+	connector   TEXT NOT NULL,
+	tool        TEXT NOT NULL,
+	credential  TEXT NOT NULL,
+	args_hash   TEXT NOT NULL,
+	status      TEXT NOT NULL,
+	error       TEXT NOT NULL DEFAULT '',
+	duration_ms BIGINT NOT NULL,
+	at          BIGINT NOT NULL
+);
+CREATE INDEX connector_calls_recent ON connector_calls(org, at DESC);
+`,
 }

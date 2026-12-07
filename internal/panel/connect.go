@@ -1,0 +1,247 @@
+package panel
+
+import (
+	"errors"
+	"strconv"
+	"strings"
+
+	"github.com/phmotad/fireguild/internal/connect"
+	"github.com/phmotad/fireguild/internal/store"
+)
+
+// The connectors pages: owners and admins register other MCP servers,
+// choose their tools and grant them; everyone sees what is granted to them
+// (docs/spec/04, 11).
+
+type connectorRow struct {
+	connect.Connector
+	Tools, Live, Held int
+	Grants            []connect.Grant
+}
+
+func (pn *Panel) connectorsPage(q *req) error {
+	if pn.Connect == nil {
+		return errors.New("connectors are not available on this server")
+	}
+	ctx := q.r.Context()
+	data := map[string]any{"Secrets": pn.Connect.SecretsEnabled()}
+	offers, err := pn.Connect.Offers(ctx, q.p)
+	if err != nil {
+		return err
+	}
+	data["Offers"] = offers
+	if q.admin() {
+		list, err := pn.Connect.List(ctx, q.org)
+		if err != nil {
+			return err
+		}
+		rows := make([]connectorRow, 0, len(list))
+		for _, c := range list {
+			row := connectorRow{Connector: c}
+			tools, err := pn.Connect.Tools(ctx, q.org, c.Slug)
+			if err != nil {
+				return err
+			}
+			for _, t := range tools {
+				if t.Gone {
+					continue
+				}
+				row.Tools++
+				switch {
+				case t.Live():
+					row.Live++
+				case t.Changed:
+					row.Held++
+				}
+			}
+			if row.Grants, err = pn.Connect.Grants(ctx, q.org, c.Slug); err != nil {
+				return err
+			}
+			rows = append(rows, row)
+		}
+		calls, err := pn.Connect.Calls(ctx, q.org, "", 20)
+		if err != nil {
+			return err
+		}
+		data["Connectors"], data["Calls"] = rows, calls
+	}
+	return q.render("connectors", "Connectors", "connectors", data)
+}
+
+func (pn *Panel) connectorsAction(q *req) error {
+	if pn.Connect == nil {
+		return errors.New("connectors are not available on this server")
+	}
+	if !q.admin() {
+		return errForbidden
+	}
+	back := "/panel/o/" + q.org + "/connectors"
+	if q.form("action") != "add" {
+		return q.back(back, errBadForm)
+	}
+	in := connect.Input{Slug: q.form("slug"), Title: q.form("title"), URL: q.form("url"), Auth: q.form("auth"),
+		Header: q.form("header"), Secret: q.r.PostFormValue("secret")}
+	if _, err := pn.Connect.Get(q.r.Context(), q.org, in.Slug); err == nil {
+		return q.back(back, errors.New("a connector named "+in.Slug+" exists; change it on its page"))
+	}
+	c, err := pn.Connect.Save(q.r.Context(), q.org, in, q.user.ID, q.owner())
+	if err != nil {
+		return q.back(back, err)
+	}
+	if err := q.record("connector.save", c.Slug, map[string]any{"url": c.URL, "auth": c.Auth, "header": c.Header, "secret_changed": strings.TrimSpace(in.Secret) != ""}); err != nil {
+		return err
+	}
+	page := back + "/" + c.Slug
+	res, err := pn.Connect.Sync(q.r.Context(), q.org, c.Slug)
+	if err != nil {
+		return q.back(page, errors.New("saved, but the tools could not be read: "+err.Error()))
+	}
+	return q.done(page, "Connector saved; "+plural(res.Tools, "tool", "tools")+" found. Enable the ones agents may call, then grant the connector.",
+		"connector.sync", c.Slug, map[string]any{"tools": res.Tools, "added": res.Added})
+}
+
+func (pn *Panel) connectorPage(q *req) error {
+	if pn.Connect == nil {
+		return errors.New("connectors are not available on this server")
+	}
+	if !q.admin() {
+		return errForbidden
+	}
+	ctx := q.r.Context()
+	c, err := pn.Connect.Get(ctx, q.org, q.r.PathValue("slug"))
+	if errors.Is(err, connect.ErrNotFound) {
+		return store.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	tools, err := pn.Connect.Tools(ctx, q.org, c.Slug)
+	if err != nil {
+		return err
+	}
+	grants, err := pn.Connect.Grants(ctx, q.org, c.Slug)
+	if err != nil {
+		return err
+	}
+	calls, err := pn.Connect.Calls(ctx, q.org, c.Slug, 50)
+	if err != nil {
+		return err
+	}
+	projects, err := pn.Store.ListProjects(q.org)
+	if err != nil {
+		return err
+	}
+	teams, err := pn.Store.ListTeams(q.org)
+	if err != nil {
+		return err
+	}
+	members, err := pn.Store.ListMembers(q.org)
+	if err != nil {
+		return err
+	}
+	// An admin who is not an owner sees, but cannot change, a connector that
+	// holds the organization's credential.
+	editable := q.owner() || c.Auth != connect.AuthOrg
+	return q.render("connector", c.Name(), "connectors", map[string]any{"C": c, "Tools": tools, "Grants": grants, "Calls": calls,
+		"Projects": projects, "Teams": teams, "Members": members, "Editable": editable, "Secrets": pn.Connect.SecretsEnabled()})
+}
+
+func (pn *Panel) connectorAction(q *req) error {
+	if pn.Connect == nil {
+		return errors.New("connectors are not available on this server")
+	}
+	if !q.admin() {
+		return errForbidden
+	}
+	ctx := q.r.Context()
+	slug := q.r.PathValue("slug")
+	c, err := pn.Connect.Get(ctx, q.org, slug)
+	if errors.Is(err, connect.ErrNotFound) {
+		return store.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	page := "/panel/o/" + q.org + "/connectors/" + slug
+	switch q.form("action") {
+	case "save":
+		in := connect.Input{Slug: slug, Title: q.form("title"), URL: q.form("url"), Auth: q.form("auth"), Header: q.form("header"), Secret: q.r.PostFormValue("secret")}
+		c, err := pn.Connect.Save(ctx, q.org, in, q.user.ID, q.owner())
+		if err != nil {
+			return q.back(page, err)
+		}
+		return q.done(page, "Connector saved.", "connector.save", slug, map[string]any{"url": c.URL, "auth": c.Auth, "header": c.Header, "secret_changed": strings.TrimSpace(in.Secret) != ""})
+	case "sync":
+		res, err := pn.Connect.Sync(ctx, q.org, slug)
+		if err != nil {
+			return q.back(page, err)
+		}
+		msg := "Tools read: " + plural(res.Tools, "tool", "tools")
+		if len(res.Added) > 0 {
+			msg += ", " + plural(len(res.Added), "new one", "new ones") + " (disabled)"
+		}
+		if len(res.Changed) > 0 {
+			msg += ", " + plural(len(res.Changed), "changed one", "changed ones") + " held until you approve again"
+		}
+		if len(res.Gone) > 0 {
+			msg += ", " + plural(len(res.Gone), "gone", "gone")
+		}
+		return q.done(page, msg+".", "connector.sync", slug, map[string]any{"tools": res.Tools, "added": res.Added, "changed": res.Changed, "gone": res.Gone})
+	case "tools":
+		if err := q.r.ParseForm(); err != nil {
+			return q.back(page, errBadForm)
+		}
+		names := q.r.PostForm["tool"]
+		if _, err := pn.Connect.SetTools(ctx, q.org, slug, names, false); err != nil {
+			return q.back(page, err)
+		}
+		return q.done(page, "Tools saved: "+plural(len(names), "tool", "tools")+" enabled.", "connector.tools", slug, map[string]any{"enabled": names})
+	case "grant":
+		kind, subject, err := connect.ParseGrant(q.form("grant"))
+		if err != nil {
+			return q.back(page, err)
+		}
+		if err := pn.Connect.Grant(ctx, q.org, slug, kind, subject, q.user.ID); err != nil {
+			return q.back(page, err)
+		}
+		return q.done(page, "Granted to "+kind+" "+subject+".", "connector.grant", slug, map[string]any{"kind": kind, "subject": subject})
+	case "revoke":
+		kind, subject, err := connect.ParseGrant(q.form("grant"))
+		if err != nil {
+			return q.back(page, err)
+		}
+		if err := pn.Connect.Revoke(ctx, q.org, slug, kind, subject); err != nil {
+			return q.back(page, err)
+		}
+		return q.done(page, "Grant to "+kind+" "+subject+" removed.", "connector.revoke", slug, map[string]any{"kind": kind, "subject": subject})
+	case "off", "on":
+		off := q.form("action") == "off"
+		if err := pn.Connect.SetDisabled(ctx, q.org, slug, off, q.user.ID); err != nil {
+			return q.back(page, err)
+		}
+		msg := "Connector turned on."
+		if off {
+			msg = "Connector turned off: agents no longer see its tools."
+		}
+		return q.done(page, msg, "connector."+q.form("action"), slug, nil)
+	case "remove":
+		if q.form("confirm") != slug {
+			return q.back(page, errors.New("type the connector's name to remove it"))
+		}
+		if c.Auth == connect.AuthOrg && !q.owner() {
+			return q.back(page, errors.New("only an owner removes a connector that holds the organization's credential"))
+		}
+		if err := pn.Connect.Remove(ctx, q.org, slug); err != nil {
+			return q.back(page, err)
+		}
+		return q.done("/panel/o/"+q.org+"/connectors", "Connector "+slug+" removed; the record of its calls stays.", "connector.remove", slug, nil)
+	}
+	return q.back(page, errBadForm)
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.Itoa(n) + " " + many
+}

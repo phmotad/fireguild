@@ -72,6 +72,7 @@ var scopeHelp = map[string]string{
 	identity.ScopeSkillsReview:  "Approve or reject proposals you are allowed to review. Publishing affects your whole team.",
 	identity.ScopeMemoryRead:    "Read the team memory you can see: decisions, gotchas, rules, facts and your working notes.",
 	identity.ScopeMemoryWrite:   "Record decisions, gotchas, rules and facts, write your working notes and flag items.",
+	identity.ScopeConnectors:    "Call the tools of the connectors (other systems, like trackers or monitoring) your organization grants you, with the credential it set up.",
 	identity.ScopeAdmin:         "Administer the organization. Only owners and admins can grant it.",
 }
 

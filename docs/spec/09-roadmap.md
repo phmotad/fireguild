@@ -46,10 +46,17 @@ As ferramentas MCP têm nomes em inglês (`skills_list`, `skills_search`, `skill
 
 ## v0.4: Gateway e Code Mode
 
-- Cadastro de conectores com concessões por projeto, time e pessoa (11).
-- Conectores (MCP remoto, MCP local em container, OpenAPI), credenciais em nome do usuário, perfis de ferramentas e busca de ferramentas.
-- Code Mode com sandbox em processo separado e seus limites.
-- Hooks de Cursor e Codex.
+Sai em fatias, como a v0.3:
+
+| Fatia | Conteúdo | Estado |
+|---|---|---|
+| 1 | Cadastro de conectores MCP remotos com credencial da organização, ferramentas liberadas uma a uma, concessões por projeto, time e pessoa (11), ferramentas `conector__ferramenta` no endpoint MCP, chamadas na auditoria, tela Conectores e `fireguild connectors` | Feita |
+| 2 | Credencial de cada pessoa: OAuth com o servidor MCP remoto ("Conectar minha conta") ou chave pessoal, guardada selada e renovada pelo hub | |
+| 3 | Conectores OpenAPI: as operações escolhidas viram ferramentas | |
+| 4 | Política por ferramenta (permitida, com aprovação, bloqueada), perfis de ferramentas e `tools_search` | |
+| 5 | MCP local (stdio) pelo `fireguild bridge`, que roda ao lado do hub e o expõe por HTTP | |
+| 6 | Code Mode: protótipo para decidir o runtime (D7), `code_run` e definições TypeScript | |
+| 7 | Hooks de Cursor e Codex | |
 
 ## v0.5: Painel do time
 

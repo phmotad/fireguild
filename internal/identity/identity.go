@@ -65,13 +65,15 @@ const (
 	ScopeAdmin         = "admin"
 	ScopeMemoryRead    = "memory:read"
 	ScopeMemoryWrite   = "memory:write"
+	// ScopeConnectors calls the tools of the connectors granted to the person.
+	ScopeConnectors = "connectors:use"
 )
 
 // AllScopes lists every valid scope.
-var AllScopes = []string{ScopeSkillsRead, ScopeSkillsPropose, ScopeSkillsReview, ScopeMemoryRead, ScopeMemoryWrite, ScopeAdmin}
+var AllScopes = []string{ScopeSkillsRead, ScopeSkillsPropose, ScopeSkillsReview, ScopeMemoryRead, ScopeMemoryWrite, ScopeConnectors, ScopeAdmin}
 
 // DefaultScopes is what a personal token gets unless more is asked for.
-var DefaultScopes = []string{ScopeSkillsRead, ScopeSkillsPropose, ScopeMemoryRead, ScopeMemoryWrite}
+var DefaultScopes = []string{ScopeSkillsRead, ScopeSkillsPropose, ScopeMemoryRead, ScopeMemoryWrite, ScopeConnectors}
 
 // ValidOrgRole reports whether r is an organization role.
 func ValidOrgRole(r string) bool {

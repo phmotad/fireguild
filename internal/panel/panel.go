@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/phmotad/fireguild/internal/audit"
+	"github.com/phmotad/fireguild/internal/connect"
 	"github.com/phmotad/fireguild/internal/consolidate"
 	"github.com/phmotad/fireguild/internal/curate"
 	"github.com/phmotad/fireguild/internal/gitevents"
@@ -50,6 +51,8 @@ type Panel struct {
 	Consolidation *consolidate.Service
 	// Curation reviews the knowledge each week; nil hides its controls.
 	Curation *curate.Service
+	// Connect holds the gateway's connectors; nil hides the page.
+	Connect *connect.Service
 	// EvalPrincipal gives the eyes reference cases search with.
 	EvalPrincipal func(org string) func(user string) (identity.Principal, error)
 }
@@ -92,6 +95,10 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	org("POST /panel/o/{org}/memory-eval", pn.memoryEvalAction)
 	org("GET /panel/o/{org}/llm", pn.llmPage)
 	org("POST /panel/o/{org}/llm", pn.llmAction)
+	org("GET /panel/o/{org}/connectors", pn.connectorsPage)
+	org("POST /panel/o/{org}/connectors", pn.connectorsAction)
+	org("GET /panel/o/{org}/connectors/{slug}", pn.connectorPage)
+	org("POST /panel/o/{org}/connectors/{slug}", pn.connectorAction)
 	org("GET /panel/o/{org}/git", pn.gitPage)
 	org("POST /panel/o/{org}/git", pn.gitAction)
 	org("GET /panel/o/{org}/members", pn.members)
@@ -196,7 +203,7 @@ func (pn *Panel) member(h func(*req) error) func(*req) error {
 			return nil
 		}
 		// The person acts in the browser; review rights still follow their roles.
-		p.Scopes = []string{identity.ScopeSkillsRead, identity.ScopeSkillsPropose, identity.ScopeSkillsReview, identity.ScopeMemoryRead, identity.ScopeMemoryWrite}
+		p.Scopes = []string{identity.ScopeSkillsRead, identity.ScopeSkillsPropose, identity.ScopeSkillsReview, identity.ScopeMemoryRead, identity.ScopeMemoryWrite, identity.ScopeConnectors}
 		q.p = p
 		if q.rt, err = pn.Org(q.org); err != nil {
 			return err
@@ -284,6 +291,7 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 		v["MemoryOn"] = q.pn.Memory != nil
 		v["LLMOn"] = q.pn.LLM != nil
 		v["GitOn"] = q.pn.Git != nil
+		v["ConnectOn"] = q.pn.Connect != nil
 		v["MemoryPending"] = len(q.reviewQueue()) + len(q.suggestions())
 		v["CurationOn"] = q.pn.Curation != nil
 		if q.pn.Curation != nil {

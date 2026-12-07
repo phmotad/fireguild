@@ -98,7 +98,7 @@ func toString(v any) string {
 	}
 }
 
-var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates + curationTemplates + llmTemplates + gitTemplates))
+var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates + curationTemplates + llmTemplates + gitTemplates + connectTemplates))
 
 // writePage renders a page with headers that keep it out of frames and caches.
 func writePage(w http.ResponseWriter, status int, name string, data map[string]any) error {
@@ -188,6 +188,7 @@ tr.late td{background:color-mix(in srgb,var(--warn) 6%,transparent)}
 <a href="/panel/o/{{.Org}}/teams" {{if eq .Nav "teams"}}class="on" aria-current="page"{{end}}>Teams</a>
 <a href="/panel/o/{{.Org}}/members" {{if eq .Nav "members"}}class="on" aria-current="page"{{end}}>Members</a>
 <a href="/panel/o/{{.Org}}/tokens" {{if eq .Nav "tokens"}}class="on" aria-current="page"{{end}}>Tokens</a>
+{{if .ConnectOn}}<a href="/panel/o/{{.Org}}/connectors" {{if eq .Nav "connectors"}}class="on" aria-current="page"{{end}}>Connectors</a>{{end}}
 {{if and .Admin .LLMOn}}<a href="/panel/o/{{.Org}}/llm" {{if eq .Nav "llm"}}class="on" aria-current="page"{{end}}>Models</a>{{end}}
 {{if and .Admin .GitOn}}<a href="/panel/o/{{.Org}}/git" {{if eq .Nav "git"}}class="on" aria-current="page"{{end}}>Git webhooks</a>{{end}}
 {{if .Admin}}<a href="/panel/o/{{.Org}}/audit" {{if eq .Nav "audit"}}class="on" aria-current="page"{{end}}>Audit</a>{{end}}

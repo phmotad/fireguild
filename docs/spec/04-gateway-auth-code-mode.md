@@ -46,7 +46,7 @@ Um único endpoint MCP que agrega as ferramentas da organização.
 | Tipo de conector | Como funciona |
 |---|---|
 | MCP remoto | O hub faz proxy para outro servidor MCP (por exemplo, Azure DevOps, Linear ou Sentry) |
-| MCP local (stdio) | O hub roda o servidor num container isolado e fala por stdio |
+| MCP local (stdio) | O servidor roda ao lado do hub, pelo `fireguild bridge -- <comando>`, que o expõe por HTTP; o hub o trata como um MCP remoto. O hub não recebe o socket do Docker, que daria a ele o controle da máquina, e quem opera decide o isolamento do container (usuário sem privilégios, sem rede, gVisor) |
 | API HTTP | Descrita por OpenAPI. O hub gera as ferramentas a partir das operações escolhidas |
 
 ### Regras
@@ -56,9 +56,20 @@ Um único endpoint MCP que agrega as ferramentas da organização.
   - Por padrão, **em nome do usuário**: cada pessoa conecta a própria conta no sistema externo uma vez, e o hub guarda o token criptografado.
   - Credencial compartilhada só se o `org_owner` marcar explicitamente, e ela aparece na auditoria como "credencial da organização".
 - **Perfis de ferramentas:** conjuntos nomeados (`dev`, `produto`, `suporte`) para não expor centenas de ferramentas de uma vez. O cliente recebe só o perfil dele, e o resto fica acessível pela busca de ferramentas.
-- **Busca de ferramentas:** `ferramentas_buscar(consulta)` retorna as ferramentas relevantes com esquema, para carregar sob demanda.
-- **Política por ferramenta:** `permitida`, `requer_aprovacao` (o hub devolve um pedido de confirmação, via elicitation quando o cliente suportar) ou `bloqueada`. Ferramentas que escrevem em sistemas externos começam como `requer_aprovacao`.
+- **Busca de ferramentas:** `tools_search(query)` retorna as ferramentas relevantes com esquema, para carregar sob demanda.
+- **Política por ferramenta:** `permitida`, `requer_aprovacao` ou `bloqueada`. Na aprovação, o hub pergunta à pessoa por elicitation quando o cliente suporta; quando não, devolve um pedido que ela aprova no painel, e o agente chama de novo. Ferramentas que escrevem em sistemas externos começam como `requer_aprovacao`.
 - **Auditoria:** toda chamada registra quem fez, por qual cliente, qual ferramenta, o hash dos argumentos, o status, a duração e o custo estimado. A auditoria não pode ser desligada por quem é auditado.
+
+### Como a v0.4 implementa (fatia 1)
+
+| Peça | Detalhe |
+|---|---|
+| Cadastro | `owner` e `admin` cadastram um MCP remoto (Streamable HTTP) na tela Conectores ou com `fireguild connectors add`. O nome do conector prefixa as ferramentas: `tracker__create_issue` |
+| Credencial | Nenhuma, ou uma credencial da organização num header (`Authorization` por padrão; um token sem esquema vira `Bearer`). Só um `owner` define a credencial da organização, muda o endereço ou o header de um conector que tem uma, ou o remove: um admin poderia mandar a credencial do time para outro servidor. A credencial é selada com `FIREGUILD_SECRET_KEY` e nunca volta: o painel mostra só o final dela. Os redirecionamentos ficam na mesma origem, então ela não segue para outro host. A credencial de cada pessoa é a fatia 2 |
+| Ferramentas | O hub lê as ferramentas do servidor ao cadastrar e quando alguém pede. As novas chegam desligadas, e só as ligadas são oferecidas. Se o servidor muda a descrição, o esquema ou as anotações de uma ferramenta ligada, ela fica retida até alguém ligar de novo, porque uma descrição nova pode trazer instruções para o agente. As que somem do servidor ficam marcadas |
+| Concessões | Por projeto (nas sessões daquele projeto), time ou pessoa. Exigem o escopo `connectors:use` no token, que entra no padrão dos tokens novos e no consentimento do OAuth. As ferramentas entram na lista da sessão quando ela começa, e concessão, aprovação e estado do conector são conferidos de novo a cada chamada |
+| Chamada | O hub mantém uma sessão MCP por conector e abre outra só quando o servidor perdeu a anterior (a chamada não chegou a ele). Limite de 60 s por chamada e 1 MB por resposta. O erro de uma ferramenta volta para o agente como resultado |
+| Registro | Cada chamada vai para `connector_calls`: quem, token, cliente, projeto, conector, ferramenta, credencial usada, hash SHA-256 dos argumentos (os argumentos não são guardados), status (`ok`, `tool_error`, `failed`, `denied`), duração e hora. Remover um conector não apaga o registro. As mudanças de cadastro vão para a auditoria da org |
 
 ## Code Mode
 
@@ -68,8 +79,8 @@ O agente escreve **código** que chama as ferramentas, em vez de pedir uma ferra
 
 | Ferramenta | O que faz |
 |---|---|
-| `ferramentas_buscar` | Retorna as definições tipadas (TypeScript) das ferramentas relevantes |
-| `codigo_executar` | Recebe código TypeScript ou JavaScript, executa no sandbox e devolve o valor final, os logs e as chamadas feitas |
+| `tools_search` | Retorna as definições tipadas (TypeScript) das ferramentas relevantes |
+| `code_run` | Recebe código TypeScript ou JavaScript, executa no sandbox e devolve o valor final, os logs e as chamadas feitas |
 
 Code Mode é **opcional**: as ferramentas normais do gateway continuam disponíveis. Para uma chamada simples, a chamada direta é mais rápida e mais fácil de auditar.
 

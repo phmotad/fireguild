@@ -109,6 +109,16 @@ Para que cada PR mergeado vire memória do projeto:
 
 Os merges recebidos aparecem na mesma tela, com o status e um link para o resumo.
 
+## Conectores (opcional)
+
+Para que os agentes do time usem outros sistemas pelo hub (o MCP do seu tracker, do monitoramento, da documentação):
+
+1. Em **Conectores**, informe um nome curto (`tracker`), o endereço MCP do sistema e, se ele pedir, a credencial da organização: o header (`Authorization`, `X-API-Key`) e o token. Só um owner define essa credencial, e ela exige `FIREGUILD_SECRET_KEY` no `.env`.
+2. Na página do conector, ligue as ferramentas que os agentes podem chamar. Comece pelas que só leem.
+3. Conceda o conector a um projeto, a um time ou a uma pessoa.
+
+Os agentes veem as ferramentas como `tracker__nome` na próxima sessão. Cada chamada aparece na página do conector. Pela linha de comando: `fireguild connectors add -org acme -name tracker -url https://... -key-env TRACKER_TOKEN`, depois `connectors enable` e `connectors grant`.
+
 ## Configuração avançada
 
 Para memória (fuso, redação de CPF e e-mail, pesos da busca), modelos padrão compartilhados por todas as organizações e repositórios de skills no GitHub, GitLab ou Azure Repos, crie um `fireguild.yaml` ao lado do compose a partir de [examples/fireguild.yaml](../examples/fireguild.yaml) e descomente esta linha do `docker-compose.yml`:

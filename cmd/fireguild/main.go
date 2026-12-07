@@ -121,6 +121,25 @@ Language models (per organization; owners and admins also use the panel)
   fireguild llm settings -org o [-budget 50] [-local-only=true] [-embed provider:model|default] [-dimensions n]
   fireguild llm usage    -org o                 this month's calls, tokens and cost
 
+Connectors (other MCP servers whose tools the hub offers; owners and admins also use the panel)
+  fireguild connectors add     -org o -name n -url https://mcp.example.com/mcp [-title t]
+                               [-key-env VAR [-header Authorization]]
+      With -key-env, the organization's credential is read from $VAR (never a
+      flag), sealed with FIREGUILD_SECRET_KEY and sent in the header (a bare
+      token in Authorization becomes "Bearer <token>"). Adding reads the tools.
+  fireguild connectors list    -org o
+  fireguild connectors sync    -org o -name n    reads the tools again
+  fireguild connectors tools   -org o -name n
+  fireguild connectors enable  -org o -name n -tools a,b|all|none
+      Only enabled tools are offered. New tools come disabled, and a tool whose
+      description or schema changed is held until enabled again.
+  fireguild connectors grant   -org o -name n -subject project:p|team:t|user:u
+  fireguild connectors revoke  -org o -name n -subject project:p|team:t|user:u
+  fireguild connectors grants  -org o -name n
+  fireguild connectors off|on  -org o -name n
+  fireguild connectors remove  -org o -name n
+  fireguild connectors calls   -org o [-name n] [-limit 50]   who called what, when, with what result
+
 Daily consolidation (a model proposes knowledge from each day's notes, sessions and PRs)
   fireguild consolidate run  -org o [-day YYYY-MM-DD] [-force]   yesterday by default; -force runs a day again
   fireguild consolidate runs -org o
@@ -143,7 +162,7 @@ Backup
   fireguild restore -in file.tar.gz [-force]  into data_dir and an empty database_url (server stopped)
 
 Every command takes -config (default fireguild.yaml or $FIREGUILD_CONFIG).
-Scopes: skills:read, skills:propose, skills:review, memory:read, memory:write, admin.
+Scopes: skills:read, skills:propose, skills:review, memory:read, memory:write, connectors:use, admin.
 `
 
 func main() {
@@ -289,7 +308,8 @@ type handler func(*env) error
 var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "role", "team", "project",
 	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note", "out",
 	"query", "expect", "in", "weights",
-	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions", "provider", "day"}
+	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions", "provider", "day",
+	"url", "title", "header", "tools", "limit"}
 
 func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}
