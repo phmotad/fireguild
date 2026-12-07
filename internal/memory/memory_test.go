@@ -134,7 +134,7 @@ func TestRecordGateAndSearch(t *testing.T) {
 
 	// Exact duplicate (case and spacing do not count): provenance is folded in.
 	dup, err := e.svc.Record(e.ctx, e.who(t, "carl"), Input{Kind: "decision", Project: "app", Title: "retry payments with  exponential backoff",
-		Body: "Card PAY-481: the gateway rate limits bursts, so billing retries use exponential backoff capped at 5 minutes.",
+		Body:       "Card PAY-481: the gateway rate limits bursts, so billing retries use exponential backoff capped at 5 minutes.",
 		Provenance: Provenance{PRURL: "https://github.com/acme/app/pull/9"}})
 	must(t, err)
 	if dup.Outcome != Duplicate || dup.Item.ID != dec.Item.ID || len(dup.Item.Provenance.Sources) != 1 || dup.Item.Provenance.Sources[0].Actor != "carl" {
