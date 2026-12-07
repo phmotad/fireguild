@@ -39,9 +39,9 @@ memory_items
 memory_versions   (item_id, version, body_md, changed_by, changed_at, reason)
 
 chunks
-  id, item_id, org_id, ord, text
-  embedding vector(N)
-  -- índice GIN em tsvector(text) + campos de filtro; índice HNSW (pgvector) em embedding
+  id, item_id, org_id, ord, title, text, tsv (gerado), embedding vector, dims, model
+  -- índice GIN em tsv (título com peso A, texto com peso B); um índice HNSW parcial por
+  -- tamanho de vetor, então trocar de modelo não pede migração: o backfill reembeda
 
 edges
   org_id, src_type, src_id, rel, dst_type, dst_id, created_by, created_at
@@ -51,6 +51,24 @@ edges
 events  (bruto, append-only, com retenção configurável)
   id, org_id, user_id, client, session_id, type, payload jsonb, ts
 ```
+
+*Implementado na v0.2 (`internal/memory`): as tabelas se chamam `memory_items`, `memory_versions`, `memory_chunks` e `memory_edges`; `events` chega com os hooks. A busca textual usa uma configuração neutra de idioma (`simple` + `unaccent`), porque o time escreve em mais de uma língua e procura nomes exatos, ids de card e mensagens de erro.*
+
+### Status na gravação
+
+| Gravação | Status inicial |
+|---|---|
+| Nota de trabalho, episódio | `active` |
+| Item semântico com evidência (commit, PR, card, arquivo, URL, sessão ou uma justificativa) | `active` |
+| Item semântico sem evidência | `draft`, fora da busca padrão |
+| Regra gravada por quem não mantém o escopo (mantenedor do projeto ou do time, admin da org) | `draft` |
+| Quase-duplicata | `draft`, com aresta `near_duplicate_of` |
+
+Assim uma decisão com evidência aparece no contexto do time no mesmo dia, e a curadoria (06) corrige depois, em vez de cada gravação esperar revisão.
+
+### Visibilidade
+
+Um item é `private` (só o dono), `team` (membros do time) ou `org` (quem vê o projeto do item, ou toda a org se ele não tem projeto). Convidados (`guest`) só veem itens dos projetos concedidos a eles. Um token preso a um projeto vê esse projeto e os itens sem projeto. O filtro entra em toda consulta, inclusive na deduplicação: uma duplicata de um item que a pessoa não vê não é dobrada nele.
 
 ## Ingestão
 
@@ -86,7 +104,8 @@ consulta
 
 - **Filtros antes do ranking:** um item fora do escopo do usuário nunca entra numa lista.
 - **O grafo vem de relações que o sistema já conhece** (commit, arquivo, card, PR, autor, links tipados). Não há extração de entidades por LLM na v1. Ela só entra se o conjunto de referência mostrar falhas em perguntas de vários saltos que o híbrido não resolve.
-- **Pesos e k** ficam configuráveis por organização, e o conjunto de referência decide os valores (ver 06).
+- **Pesos e k** ficam configuráveis (`memory.weights`, por instância na v0.2), e o conjunto de referência decide os valores (ver 06).
+- **Sem embeddings** (nenhum modelo configurado, ou a API fora do ar), a busca usa texto e grafo. O que foi gravado sem vetor é embedado depois por um backfill, a cada minuto.
 
 ## Montagem de contexto
 

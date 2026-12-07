@@ -13,6 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/phmotad/fireguild/internal/forge"
+	"github.com/phmotad/fireguild/internal/memory"
 )
 
 // Config is the instance configuration.
@@ -40,6 +41,8 @@ type Config struct {
 	// Remotes maps an organization to the hosted repository its skills
 	// live in. With a remote, every proposal is a pull request there.
 	Remotes map[string]forge.Config `yaml:"remotes"`
+	// Memory configures embeddings, redaction and search.
+	Memory memory.Config `yaml:"memory"`
 }
 
 // DCR reports whether dynamic client registration is on.

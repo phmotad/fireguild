@@ -121,4 +121,86 @@ CREATE TABLE invites (
 	used_at    BIGINT
 );
 `,
+	// 2: memory (docs/spec/05-memoria.md). Text search uses a language-neutral
+	// configuration (simple + unaccent): teams write in several languages
+	// and search for exact names, card ids and error messages.
+	`
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS unaccent;
+CREATE TEXT SEARCH CONFIGURATION fireguild (COPY = simple);
+ALTER TEXT SEARCH CONFIGURATION fireguild
+	ALTER MAPPING FOR hword, hword_part, word WITH unaccent, simple;
+
+CREATE TABLE memory_items (
+	id               TEXT PRIMARY KEY,
+	org              TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	project          TEXT NOT NULL DEFAULT '',
+	team             TEXT NOT NULL DEFAULT '',
+	owner            TEXT NOT NULL DEFAULT '',
+	layer            TEXT NOT NULL,
+	kind             TEXT NOT NULL,
+	status           TEXT NOT NULL,
+	visibility       TEXT NOT NULL,
+	title            TEXT NOT NULL,
+	body             TEXT NOT NULL,
+	provenance       JSONB NOT NULL DEFAULT '{}',
+	confidence       REAL NOT NULL DEFAULT 0.5,
+	content_hash     TEXT NOT NULL,
+	day              TEXT NOT NULL DEFAULT '',
+	created_by       TEXT NOT NULL,
+	created_at       BIGINT NOT NULL,
+	updated_at       BIGINT NOT NULL,
+	last_verified_at BIGINT,
+	retrieved_count  INTEGER NOT NULL DEFAULT 0,
+	useful_count     INTEGER NOT NULL DEFAULT 0,
+	version          INTEGER NOT NULL DEFAULT 1,
+	superseded_by    TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX memory_items_scope ON memory_items(org, project, kind, status);
+CREATE INDEX memory_items_hash ON memory_items(org, content_hash);
+CREATE UNIQUE INDEX memory_items_working_day ON memory_items(org, owner, project, day) WHERE layer = 'working';
+
+CREATE TABLE memory_versions (
+	item_id    TEXT NOT NULL REFERENCES memory_items(id) ON DELETE CASCADE,
+	version    INTEGER NOT NULL,
+	title      TEXT NOT NULL,
+	body       TEXT NOT NULL,
+	status     TEXT NOT NULL,
+	changed_by TEXT NOT NULL,
+	changed_at BIGINT NOT NULL,
+	reason     TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (item_id, version)
+);
+
+CREATE TABLE memory_chunks (
+	id        BIGSERIAL PRIMARY KEY,
+	item_id   TEXT NOT NULL REFERENCES memory_items(id) ON DELETE CASCADE,
+	org       TEXT NOT NULL,
+	ord       INTEGER NOT NULL,
+	title     TEXT NOT NULL,
+	text      TEXT NOT NULL,
+	tsv       tsvector GENERATED ALWAYS AS (
+		setweight(to_tsvector('fireguild', title), 'A') || setweight(to_tsvector('fireguild', text), 'B')
+	) STORED,
+	embedding vector,
+	dims      INTEGER NOT NULL DEFAULT 0,
+	model     TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX memory_chunks_item ON memory_chunks(item_id);
+CREATE INDEX memory_chunks_tsv ON memory_chunks USING GIN (tsv);
+CREATE INDEX memory_chunks_pending ON memory_chunks(org) WHERE embedding IS NULL;
+
+CREATE TABLE memory_edges (
+	org        TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	src_type   TEXT NOT NULL,
+	src_id     TEXT NOT NULL,
+	rel        TEXT NOT NULL,
+	dst_type   TEXT NOT NULL,
+	dst_id     TEXT NOT NULL,
+	created_by TEXT NOT NULL,
+	created_at BIGINT NOT NULL,
+	PRIMARY KEY (org, src_type, src_id, rel, dst_type, dst_id)
+);
+CREATE INDEX memory_edges_dst ON memory_edges(org, dst_type, dst_id);
+`,
 }

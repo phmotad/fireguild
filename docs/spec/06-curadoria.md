@@ -14,6 +14,8 @@ Uma memória ruim é pior do que nenhuma: o agente erra *com confiança*, porque
 
 *O limite de 0,92 é um ponto de partida e será calibrado com o conjunto de referência.*
 
+*Na v0.2, a "proposta de mesclar" é o item novo como `draft` com a aresta `near_duplicate_of` para o existente, até a fila de curadoria do painel existir. O limite de tamanho é 32 KiB por item, e um texto com mais da metade mascarada é rejeitado.*
+
 ## 2. Ciclo de vida
 
 ```

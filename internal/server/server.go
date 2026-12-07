@@ -18,9 +18,11 @@ import (
 
 	"github.com/phmotad/fireguild/internal/audit"
 	"github.com/phmotad/fireguild/internal/config"
+	"github.com/phmotad/fireguild/internal/embed"
 	"github.com/phmotad/fireguild/internal/forge"
 	"github.com/phmotad/fireguild/internal/gitrepo"
 	"github.com/phmotad/fireguild/internal/identity"
+	"github.com/phmotad/fireguild/internal/memory"
 	"github.com/phmotad/fireguild/internal/oauth"
 	"github.com/phmotad/fireguild/internal/panel"
 	"github.com/phmotad/fireguild/internal/proposals"
@@ -51,6 +53,7 @@ type Hub struct {
 	Store  *store.Store
 	Audit  *audit.Log
 	Logger *slog.Logger
+	Memory *memory.Service
 
 	mu   sync.Mutex
 	orgs map[string]*Org
@@ -72,8 +75,49 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 		return nil, err
 	}
 	st.Resource = cfg.PublicURL + "/mcp"
+	emb, err := embed.New(cfg.Memory.Embeddings, nil)
+	if err != nil {
+		st.Close()
+		return nil, err
+	}
+	mem, err := memory.New(st.DB(), cfg.Memory, emb, logger)
+	if err != nil {
+		st.Close()
+		return nil, err
+	}
 	ctx, stop := context.WithCancel(context.Background())
-	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
+	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
+}
+
+// backfillEvery is how often chunks without vectors are embedded.
+const backfillEvery = time.Minute
+
+// StartBackground starts the work a running server does besides answering
+// requests: embedding memory written while the embeddings API was down, or
+// before the model changed. Remote sync starts with each organization.
+func (h *Hub) StartBackground() {
+	if !h.Memory.Embeddings() {
+		return
+	}
+	go func() {
+		t := time.NewTicker(backfillEvery)
+		defer t.Stop()
+		for {
+			ctx, cancel := context.WithTimeout(h.ctx, 5*time.Minute)
+			n, err := h.Memory.Backfill(ctx, 5000)
+			cancel()
+			if err != nil && h.ctx.Err() == nil {
+				h.Logger.Warn("memory embeddings backfill failed; retrying later", "embedded", n, "err", err)
+			} else if n > 0 {
+				h.Logger.Info("memory embeddings backfilled", "chunks", n)
+			}
+			select {
+			case <-h.ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
 }
 
 // Close stops background work and releases the database.

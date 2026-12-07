@@ -167,3 +167,7 @@ func IsEmpty(url string) (bool, error) {
 	}
 	return n == 0, nil
 }
+
+// DB is the connection pool, for packages that keep their own tables (the
+// memory). Their queries use $n placeholders.
+func (s *Store) DB() *sql.DB { return s.db.DB }

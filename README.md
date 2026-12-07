@@ -66,8 +66,9 @@ O que já funciona:
 - **Propostas como PR** no GitHub, GitLab ou Azure Repos, quando a org tem remoto: aprovar faz o merge lá, e o que é mergeado direto no forge chega ao hub sozinho.
 - **Backup e restauração** de tudo (banco, repositórios de skills, propostas e auditoria) com o servidor rodando.
 - Auditoria de tudo o que é administrativo.
+- **Memória do time** (v0.2, em andamento): notas de trabalho, decisões, gotchas, regras e fatos, com versões, redação de segredos e busca híbrida (texto, vetor e grafo, fundidos por RRF). Embeddings por qualquer API compatível com a da OpenAI (bloco `memory:` em [examples/fireguild.yaml](examples/fireguild.yaml)).
 
-Memória vem nas próximas fatias da v0.2 (ver [roadmap](docs/spec/09-roadmap.md)).
+As ferramentas MCP de memória e os hooks vêm nas próximas fatias da v0.2 (ver [roadmap](docs/spec/09-roadmap.md)).
 
 ### Primeiros passos
 

@@ -174,6 +174,10 @@ func serve(args []string) error {
 	if len(orgs) == 0 {
 		logger.Warn("no organizations yet: run fireguild init, then fireguild orgs add")
 	}
+	if !hub.Memory.Embeddings() {
+		logger.Info("memory embeddings are off: search uses text and links only (set memory.embeddings.model)")
+	}
+	hub.StartBackground()
 	srv := &http.Server{Addr: cfg.Listen, Handler: hub.Handler(), ReadHeaderTimeout: 10 * time.Second}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

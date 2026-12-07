@@ -26,10 +26,10 @@ As ferramentas MCP têm nomes em inglês (`skills_list`, `skills_search`, `skill
 ## v0.2: Memória de trabalho e semântica
 
 - Postgres para tudo (D5, D12): o cadastro sai do SQLite, o backup usa `pg_dump`, e o `docker compose` sobe hub e Postgres com `pgvector`. *Feito.*
-- Tabelas de memória, versões e arestas, com busca híbrida (texto, vetor e RRF) e filtros. Embeddings por API (D6).
+- Tabelas de memória, versões e arestas, com busca híbrida (texto, vetor, grafo e RRF) e filtros. Embeddings por API (D6). *Feito.*
 - Ferramentas de memória e `contexto_inicio_sessao`.
 - Hooks do Claude Code (primeiro cliente), com redação de segredos.
-- Portão na gravação (06, nível 1).
+- Portão na gravação (06, nível 1). *Feito.*
 - Primeiro conjunto de referência e o comando `hub eval`.
 
 **Critério de pronto:** o conjunto de referência com hit@5 medido; uma decisão registrada por uma pessoa aparece no contexto do agente de outra pessoa no dia seguinte.
