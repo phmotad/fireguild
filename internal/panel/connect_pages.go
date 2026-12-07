@@ -5,8 +5,9 @@ const connectTemplates = `
 <h1>Connectors</h1><p class="lead">Other systems your agents reach through FireGuild: trackers, monitoring, docs. The hub calls them with the credential the organization set up, never your agent's token, offers only the tools an admin enabled, to the projects, teams and people granted, and records every call.</p>
 
 <h2>Yours</h2>
-{{if $d.Offers}}<table><tr><th>Connector</th><th>Granted through</th><th>Tools your agents see</th></tr>
-{{range $d.Offers}}<tr><td><strong>{{.Connector.Name}}</strong></td><td>{{join .Via ", "}}</td><td>{{if .Tools}}{{range $i, $t := .Tools}}{{if $i}}, {{end}}<code>{{$t}}</code>{{end}}{{else}}<span class="muted">none enabled yet</span>{{end}}</td></tr>{{end}}</table>
+{{if $d.Offers}}<table><tr><th>Connector</th><th>Granted through</th><th>Tools your agents see</th><th>Your account</th></tr>
+{{range $d.Offers}}<tr><td><strong>{{.Connector.Name}}</strong></td><td>{{join .Via ", "}}</td><td>{{if .Tools}}{{range $i, $t := .Tools}}{{if $i}}, {{end}}<code>{{$t}}</code>{{end}}{{else}}<span class="muted">none enabled yet</span>{{end}}</td>
+<td>{{template "account" (dict "CSRF" $.CSRF "Org" $.Org "C" .Connector "A" .Account "Back" "")}}</td></tr>{{end}}</table>
 <p class="muted">A project grant counts in sessions of that project (the <code>Fireguild-Project</code> header that <code>fireguild setup</code> writes). Tokens need the <code>connectors:use</code> scope; new tools show up in the agent's next session.</p>
 {{else}}<div class="card muted">No connector is granted to you{{if .Admin}} yet{{end}}.</div>{{end}}
 
@@ -14,7 +15,7 @@ const connectTemplates = `
 {{if not $d.Secrets}}<div class="flash err" role="status">The server has no master key (<code>FIREGUILD_SECRET_KEY</code>), so it cannot store credentials. Connectors without one still work.</div>{{end}}
 <table><tr><th>Name</th><th>Address</th><th>Credential</th><th>Tools</th><th>Granted to</th><th>Last read</th></tr>
 {{range $d.Connectors}}<tr><td><a href="/panel/o/{{$.Org}}/connectors/{{.Slug}}"><strong>{{.Name}}</strong></a>{{if .Title}} <span class="muted">{{.Slug}}</span>{{end}}{{if .Disabled}} <span class="badge">off</span>{{end}}</td>
-<td class="muted"><code>{{.URL}}</code></td><td>{{if eq .Auth "org"}}<span class="badge medium">organization</span>{{else}}<span class="muted">none</span>{{end}}</td>
+<td class="muted"><code>{{.URL}}</code></td><td>{{if eq .Auth "org"}}<span class="badge medium">organization</span>{{else if eq .Auth "user"}}each person (OAuth){{else if eq .Auth "user_key"}}each person (key){{else}}<span class="muted">none</span>{{end}}</td>
 <td>{{.Live}} of {{.Tools}} on{{if .Held}} <span class="badge high">{{.Held}} changed</span>{{end}}</td>
 <td>{{range $i, $g := .Grants}}{{if $i}}, {{end}}{{$g.Kind}} {{$g.Subject}}{{else}}<span class="muted">nobody</span>{{end}}</td>
 <td>{{if .SyncError}}<span class="badge high" title="{{.SyncError}}">failed</span>{{else}}{{date .SyncedAt}}{{end}}</td></tr>
@@ -25,21 +26,40 @@ const connectTemplates = `
 <div class="inline"><div><label for="cs">Name</label><input id="cs" name="slug" type="text" required pattern="[a-z0-9][a-z0-9-]*[a-z0-9]" placeholder="linear"></div>
 <div><label for="ct">Title (optional)</label><input id="ct" name="title" type="text" placeholder="Linear"></div>
 <div style="flex:2"><label for="cu">Address</label><input id="cu" name="url" type="text" inputmode="url" required placeholder="https://mcp.example.com/mcp"></div></div>
-{{template "credential" (list "none" "Authorization" (printf "%t" .Owner) (printf "%t" $d.Secrets))}}
+{{template "credential" (list "none" "Authorization" (printf "%t" .Owner) (printf "%t" $d.Secrets) "")}}
 <div class="inline"><p class="muted" style="margin:0;flex:3">The name prefixes the tools agents see (<code>linear__create_issue</code>). Adding reads the server's tools; they come disabled until you enable them on the connector's page.</p><button class="primary" type="submit">Add connector</button></div></form>
 
 <h2>Recent calls</h2>{{template "calls" $d.Calls}}{{end}}
 {{template "foot"}}{{end}}
 
 {{define "credential"}}{{$auth := index . 0}}{{$owner := eq (index . 2) "true"}}{{$secrets := eq (index . 3) "true"}}
-<div class="inline"><div><label for="ca">Credential</label><select id="ca" name="auth"><option value="none"{{if eq $auth "none"}} selected{{end}}>None</option>{{if $owner}}<option value="org"{{if eq $auth "org"}} selected{{end}}>Organization account</option>{{end}}</select></div>
-{{if $owner}}<div><label for="ch">Header</label><input id="ch" name="header" type="text" value="{{index . 1}}"></div>
-<div style="flex:2"><label for="ck">Token or key (stored sealed; empty keeps the current one)</label><input id="ck" name="secret" type="password" autocomplete="off"{{if not $secrets}} disabled placeholder="needs FIREGUILD_SECRET_KEY on the server"{{end}}></div>{{end}}</div>
-<p class="muted" style="margin:4px 0 10px">{{if $owner}}With an organization credential, every call of everyone granted acts as that one account, and the record says so. A bare token in Authorization is sent as <code>Bearer</code>.{{else}}Only an owner sets an organization credential: everyone granted would act through it.{{end}}</p>{{end}}
+<div class="inline"><div><label for="ca">Credential</label><select id="ca" name="auth">
+<option value="none"{{if eq $auth "none"}} selected{{end}}>None</option>
+<option value="user"{{if eq $auth "user"}} selected{{end}}>Each person signs in (OAuth)</option>
+<option value="user_key"{{if eq $auth "user_key"}} selected{{end}}>Each person gives a key</option>
+{{if $owner}}<option value="org"{{if eq $auth "org"}} selected{{end}}>Organization account</option>{{end}}</select></div>
+<div><label for="ch">Header (keys)</label><input id="ch" name="header" type="text" value="{{index . 1}}"></div>
+{{if $owner}}<div style="flex:2"><label for="ck">Organization token or key (sealed; empty keeps it)</label><input id="ck" name="secret" type="password" autocomplete="off"{{if not $secrets}} disabled placeholder="needs FIREGUILD_SECRET_KEY on the server"{{end}}></div>{{end}}</div>
+<details style="margin:6px 0"><summary class="muted">OAuth app registered by hand (only if the server registers no clients on its own)</summary>
+<div class="inline" style="margin-top:6px"><div><label for="ci">Client ID</label><input id="ci" name="client_id" type="text" value="{{index . 4}}" autocomplete="off"></div>
+<div><label for="cx">Client secret (sealed; empty keeps it)</label><input id="cx" name="client_secret" type="password" autocomplete="off"></div></div></details>
+<p class="muted" style="margin:4px 0 10px"><strong>Each person</strong>: everyone granted connects their own account on this page, and the other system sees who did what; the hub keeps the tokens sealed and renews them. {{if $owner}}<strong>Organization account</strong>: every call of everyone granted acts as one account, and the record says so.{{else}}Only an owner sets an organization account.{{end}} A bare token in Authorization is sent as <code>Bearer</code>.</p>{{end}}
+
+{{define "account"}}{{$c := .C}}{{$to := printf "/panel/o/%s/connectors/%s/account" .Org $c.Slug}}
+{{if eq $c.Auth "user"}}{{if .A}}{{template "accountState" .A}}
+<form method="post" action="{{$to}}" style="display:inline">{{template "csrf" .CSRF}}<input type="hidden" name="back" value="{{.Back}}"><button class="small" type="submit" name="action" value="connect">Reconnect</button> <button class="small danger" type="submit" name="action" value="disconnect">Disconnect</button></form>
+{{else}}<form method="post" action="{{$to}}">{{template "csrf" .CSRF}}<input type="hidden" name="back" value="{{.Back}}"><button class="small primary" type="submit" name="action" value="connect">Connect my account</button></form>{{end}}
+{{else if eq $c.Auth "user_key"}}{{if .A}}{{template "accountState" .A}}{{end}}
+<form method="post" action="{{$to}}" class="inline" style="gap:6px">{{template "csrf" .CSRF}}<input type="hidden" name="back" value="{{.Back}}">
+<div><input name="key" type="password" autocomplete="off" placeholder="{{if .A}}a new key{{else}}your key or token{{end}}" aria-label="Your key for {{$c.Name}}"></div><button class="small" type="submit" name="action" value="key">Save</button>
+{{if .A}}<button class="small danger" type="submit" name="action" value="disconnect">Remove</button>{{end}}</form>
+{{else if eq $c.Auth "org"}}<span class="muted">the organization's</span>{{else}}<span class="muted">none needed</span>{{end}}{{end}}
+
+{{define "accountState"}}{{if .Error}}<span class="badge high" title="{{.Error}}">connect again</span>{{else}}<span class="badge ok">connected</span>{{end}}{{if .Hint}} <code>{{.Hint}}</code>{{end}} <span class="muted">{{date .UpdatedAt}}</span>{{end}}
 
 {{define "calls"}}{{if .}}<table><tr><th>When</th><th>Who</th><th>Tool</th><th>Result</th><th>Time</th><th>Client · project</th></tr>
-{{range .}}<tr><td>{{date .At}}</td><td>{{.User}}</td><td><code>{{.Connector}}__{{.Tool}}</code>{{if eq .Credential "org"}} <span class="muted">as the organization</span>{{end}}</td>
-<td>{{if eq .Status "ok"}}<span class="badge ok">ok</span>{{else if eq .Status "tool_error"}}<span class="badge medium">tool error</span>{{else if eq .Status "denied"}}<span class="badge">denied</span>{{else}}<span class="badge high" title="{{.Error}}">failed</span>{{end}}</td>
+{{range .}}<tr><td>{{date .At}}</td><td>{{.User}}</td><td><code>{{.Connector}}__{{.Tool}}</code>{{if eq .Credential "org"}} <span class="muted">as the organization</span>{{else if or (eq .Credential "user") (eq .Credential "user_key")}} <span class="muted">as {{.User}}</span>{{end}}</td>
+<td>{{if eq .Status "ok"}}<span class="badge ok">ok</span>{{else if eq .Status "tool_error"}}<span class="badge medium">tool error</span>{{else if eq .Status "denied"}}<span class="badge">denied</span>{{else if eq .Status "no_account"}}<span class="badge">no account</span>{{else}}<span class="badge high" title="{{.Error}}">failed</span>{{end}}</td>
 <td>{{.Duration}} ms</td><td class="muted">{{.Client}}{{if .Project}} · {{.Project}}{{end}}</td></tr>
 {{if .Error}}<tr><td></td><td colspan="5" class="muted">{{.Error}}</td></tr>{{end}}{{end}}</table>
 <p class="muted">The arguments are not kept, only their fingerprint (SHA-256), to tell repeated calls apart.</p>
@@ -48,8 +68,15 @@ const connectTemplates = `
 {{define "connector"}}{{template "head" .}}{{$d := .D}}{{$c := $d.C}}
 <p class="muted"><a href="/panel/o/{{.Org}}/connectors">Connectors</a> /</p>
 <h1>{{$c.Name}} {{if $c.Disabled}}<span class="badge">off</span>{{end}}</h1>
-<p class="lead"><code>{{$c.URL}}</code> · {{if eq $c.Auth "org"}}organization credential in <code>{{$c.Header}}</code> (<code>{{$c.SecretHint}}</code>){{else}}no credential{{end}} · tools read {{date $c.SyncedAt}}</p>
+<p class="lead"><code>{{$c.URL}}</code> · {{if eq $c.Auth "org"}}organization credential in <code>{{$c.Header}}</code> (<code>{{$c.SecretHint}}</code>){{else if eq $c.Auth "user"}}each person signs in (OAuth){{if $c.ClientID}}, client <code>{{$c.ClientID}}</code> ({{$c.ClientSource}}){{end}}{{else if eq $c.Auth "user_key"}}each person's key in <code>{{$c.Header}}</code>{{else}}no credential{{end}} · tools read {{date $c.SyncedAt}}</p>
 {{if $c.SyncError}}<div class="flash err" role="status">The last read failed: {{$c.SyncError}}</div>{{end}}
+
+{{if $d.PerPerson}}<h2>Your account</h2>
+<div class="card">{{template "account" (dict "CSRF" .CSRF "Org" .Org "C" $c "A" $d.Mine "Back" "connector")}}
+<p class="muted" style="margin:8px 0 0">Reading the tools uses your account.{{if eq $c.Auth "user"}} Redirect URL for an OAuth app registered by hand: <code>{{$d.Redirect}}</code>.{{end}}</p></div>
+<h2>Connected accounts</h2>
+{{if $d.Accounts}}<table><tr><th>Person</th><th>State</th><th>Since</th></tr>{{range $d.Accounts}}<tr><td>{{.User}}</td><td>{{if .Error}}<span class="badge high">connect again</span> <span class="muted">{{.Error}}</span>{{else}}<span class="badge ok">connected</span>{{end}}</td><td class="muted">{{date .UpdatedAt}}</td></tr>{{end}}</table>
+<p class="muted">The tokens and keys are sealed; nobody, admins included, sees them.</p>{{else}}<div class="card muted">Nobody connected yet.</div>{{end}}{{end}}
 
 <h2>Tools</h2>
 <form method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="tools">
@@ -77,7 +104,7 @@ const connectTemplates = `
 {{if $d.Editable}}<form class="card" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="save">
 <div class="inline"><div><label for="et">Title</label><input id="et" name="title" type="text" value="{{$c.Title}}"></div>
 <div style="flex:2"><label for="eu">Address</label><input id="eu" name="url" type="text" inputmode="url" required value="{{$c.URL}}"></div></div>
-{{template "credential" (list $c.Auth (or $c.Header "Authorization") (printf "%t" .Owner) (printf "%t" $d.Secrets))}}
+{{template "credential" (list $c.Auth (or $c.Header "Authorization") (printf "%t" .Owner) (printf "%t" $d.Secrets) (or (and (eq $c.ClientSource "manual") $c.ClientID) ""))}}
 <button class="primary" type="submit">Save</button></form>
 {{else}}<div class="card muted">This connector holds the organization's credential: only an owner changes its address or credential, or removes it.</div>{{end}}
 <div class="inline" style="margin-top:10px">

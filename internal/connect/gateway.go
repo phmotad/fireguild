@@ -24,18 +24,40 @@ const MaxResult = 1 << 20
 type remote struct {
 	sess *mcp.ClientSession
 	fp   string // what the session was opened with: address, header, credential
+	used time.Time
 }
 
-func key(org, slug string) string { return org + "/" + slug }
+// idle closes sessions nobody used for a while: with each person's own
+// credential there is one session per person.
+const idle = 15 * time.Minute
 
-// drop closes the session of a connector, so the next call opens one with
+// key names a session: the connector's, or one person's for connectors
+// where each person brings a credential.
+func key(org, slug, user string) string { return org + "/" + slug + "/" + user }
+
+// drop closes every session of a connector, so the next call opens one with
 // its current settings.
 func (s *Service) drop(org, slug string) {
+	s.closeWhere(func(k string) bool { return strings.HasPrefix(k, org+"/"+slug+"/") })
+}
+
+// dropUser closes a person's session with a connector.
+func (s *Service) dropUser(org, slug, user string) {
+	k := key(org, slug, user)
+	s.closeWhere(func(x string) bool { return x == k })
+}
+
+func (s *Service) closeWhere(match func(string) bool) {
 	s.mu.Lock()
-	r := s.remotes[key(org, slug)]
-	delete(s.remotes, key(org, slug))
+	var gone []*remote
+	for k, r := range s.remotes {
+		if match(k) {
+			gone = append(gone, r)
+			delete(s.remotes, k)
+		}
+	}
 	s.mu.Unlock()
-	if r != nil {
+	for _, r := range gone {
 		go r.sess.Close()
 	}
 }
@@ -51,9 +73,12 @@ func (s *Service) Close() {
 	}
 }
 
-// credential returns the header a connector calls with, opened from its
-// sealed form.
-func (s *Service) credential(ctx context.Context, c Connector) (header, value string, err error) {
+// credential returns the header a call carries: the organization's, the
+// person's, or none.
+func (s *Service) credential(ctx context.Context, c Connector, user string) (header, value string, err error) {
+	if PerPerson(c.Auth) {
+		return s.userCredential(ctx, c, user)
+	}
 	if c.Auth != AuthOrg {
 		return "", "", nil
 	}
@@ -87,22 +112,32 @@ func (t withHeader) RoundTrip(r *http.Request) (*http.Response, error) {
 
 // session returns an open session with the connector, opening one if
 // needed.
-func (s *Service) session(ctx context.Context, c Connector) (*mcp.ClientSession, error) {
-	name, value, err := s.credential(ctx, c)
+func (s *Service) session(ctx context.Context, c Connector, user string) (*mcp.ClientSession, error) {
+	if !PerPerson(c.Auth) {
+		user = ""
+	}
+	name, value, err := s.credential(ctx, c, user)
 	if err != nil {
 		return nil, err
 	}
 	fp := argsHash(json.RawMessage(fmt.Sprintf("%q", c.URL+"\n"+name+"\n"+value)))
-	k := key(c.Org, c.Slug)
+	k := key(c.Org, c.Slug, user)
+	now := s.now()
 	s.mu.Lock()
 	r := s.remotes[k]
-	s.mu.Unlock()
 	if r != nil && r.fp == fp {
+		r.used = now
+		s.mu.Unlock()
 		return r.sess, nil
 	}
-	if r != nil {
-		s.drop(c.Org, c.Slug)
-	}
+	s.mu.Unlock()
+	s.closeWhere(func(x string) bool {
+		if x == k {
+			return true
+		}
+		old := s.remotes[x]
+		return old != nil && now.Sub(old.used) > idle
+	})
 	base := s.hc.Transport
 	if base == nil {
 		base = http.DefaultTransport
@@ -115,13 +150,19 @@ func (s *Service) session(ctx context.Context, c Connector) (*mcp.ClientSession,
 	defer cancel()
 	sess, err := cl.Connect(cctx, &mcp.StreamableClientTransport{Endpoint: c.URL, HTTPClient: hc, DisableStandaloneSSE: true, MaxRetries: -1}, nil)
 	if err != nil {
+		if user != "" && (strings.Contains(err.Error(), "401") || strings.Contains(err.Error(), "Unauthorized")) {
+			reason := "the server no longer accepts your credential"
+			s.db.ExecContext(context.WithoutCancel(ctx), `UPDATE connector_accounts SET error = $1 WHERE org = $2 AND connector = $3 AND user_id = $4`,
+				reason, c.Org, c.Slug, user)
+			return nil, s.needAccount(c, reason)
+		}
 		return nil, fmt.Errorf("cannot reach %s: %w", c.URL, err)
 	}
 	s.mu.Lock()
 	if old := s.remotes[k]; old != nil {
 		go old.sess.Close()
 	}
-	s.remotes[k] = &remote{sess: sess, fp: fp}
+	s.remotes[k] = &remote{sess: sess, fp: fp, used: now}
 	s.mu.Unlock()
 	return sess, nil
 }
@@ -142,15 +183,15 @@ type SyncResult struct {
 	Skipped []string `json:"skipped,omitempty"` // names agents could not call
 }
 
-// Sync reads the connector's tools from its server. New tools come
-// disabled; an enabled tool whose definition changed is held until someone
-// approves it again.
-func (s *Service) Sync(ctx context.Context, org, slug string) (SyncResult, error) {
+// Sync reads the connector's tools from its server, as user where each
+// person brings a credential. New tools come disabled; an enabled tool
+// whose definition changed is held until someone approves it again.
+func (s *Service) Sync(ctx context.Context, org, slug, user string) (SyncResult, error) {
 	c, err := s.Get(ctx, org, slug)
 	if err != nil {
 		return SyncResult{}, err
 	}
-	res, err := s.sync(ctx, c)
+	res, err := s.sync(ctx, c, user)
 	msg := ""
 	if err != nil {
 		msg = err.Error()
@@ -162,10 +203,10 @@ func (s *Service) Sync(ctx context.Context, org, slug string) (SyncResult, error
 	return res, err
 }
 
-func (s *Service) sync(ctx context.Context, c Connector) (SyncResult, error) {
+func (s *Service) sync(ctx context.Context, c Connector, user string) (SyncResult, error) {
 	var listed []*mcp.Tool
 	for attempt := 0; ; attempt++ {
-		sess, err := s.session(ctx, c)
+		sess, err := s.session(ctx, c, user)
 		if err != nil {
 			return SyncResult{}, err
 		}
@@ -173,7 +214,7 @@ func (s *Service) sync(ctx context.Context, c Connector) (SyncResult, error) {
 		if err == nil {
 			break
 		}
-		s.drop(c.Org, c.Slug)
+		s.dropUser(c.Org, c.Slug, sessionUser(c, user))
 		if attempt > 0 || !stale(err) {
 			return SyncResult{}, fmt.Errorf("listing the tools of %s: %w", c.URL, err)
 		}
@@ -333,6 +374,7 @@ const (
 	StatusToolError = "tool_error" // the tool answered with an error
 	StatusFailed    = "failed"     // the call did not complete
 	StatusDenied    = "denied"
+	StatusNoAccount = "no_account" // the person has not connected their account
 )
 
 // CallInfo describes who calls, for the record.
@@ -362,7 +404,11 @@ func (s *Service) Call(ctx context.Context, p identity.Principal, fullName strin
 	}
 	var res *mcp.CallToolResult
 	for attempt := 0; ; attempt++ {
-		sess, err := s.session(ctx, c)
+		sess, err := s.session(ctx, c, p.UserID)
+		if errors.Is(err, ErrNoAccount) {
+			s.record(ctx, rec, StatusNoAccount, err, start)
+			return nil, err
+		}
 		if err != nil {
 			s.record(ctx, rec, StatusFailed, err, start)
 			return nil, err
@@ -374,7 +420,7 @@ func (s *Service) Call(ctx context.Context, p identity.Principal, fullName strin
 			break
 		}
 		if attempt == 0 && stale(err) {
-			s.drop(c.Org, c.Slug)
+			s.dropUser(c.Org, c.Slug, sessionUser(c, p.UserID))
 			continue
 		}
 		s.record(ctx, rec, StatusFailed, err, start)
@@ -460,4 +506,11 @@ func (s *Service) Calls(ctx context.Context, org, connector string, limit int) (
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+func sessionUser(c Connector, user string) string {
+	if PerPerson(c.Auth) {
+		return user
+	}
+	return ""
 }

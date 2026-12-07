@@ -27,21 +27,36 @@ func init() {
 		if err := e.need("org", "name", "url"); err != nil {
 			return err
 		}
-		in := connect.Input{Slug: e.s("name"), Title: e.s("title"), URL: e.s("url"), Auth: connect.AuthNone, Header: e.s("header")}
+		in := connect.Input{Slug: e.s("name"), Title: e.s("title"), URL: e.s("url"), Auth: e.s("auth"), Header: e.s("header"), ClientID: e.s("client-id")}
 		if v := e.s("key-env"); v != "" {
 			if in.Secret = strings.TrimSpace(os.Getenv(v)); in.Secret == "" {
 				return fmt.Errorf("$%s is empty", v)
 			}
-			in.Auth = connect.AuthOrg
-		} else if c, err := e.hub.Connect.Get(context.Background(), e.s("org"), in.Slug); err == nil && c.HasSecret {
-			in.Auth = connect.AuthOrg // keep the stored credential
+			if in.Auth == "" {
+				in.Auth = connect.AuthOrg
+			}
+		}
+		if v := e.s("client-secret-env"); v != "" {
+			if in.ClientSecret = strings.TrimSpace(os.Getenv(v)); in.ClientSecret == "" {
+				return fmt.Errorf("$%s is empty", v)
+			}
+		}
+		if in.Auth == "" {
+			in.Auth = connect.AuthNone
+			if c, err := e.hub.Connect.Get(context.Background(), e.s("org"), in.Slug); err == nil {
+				in.Auth = c.Auth // keep the kind of credential, and the stored one
+			}
 		}
 		c, err := e.hub.Connect.Save(context.Background(), e.s("org"), in, e.actor, true)
 		if err != nil {
 			return err
 		}
-		e.record(e.s("org"), "connector.save", c.Slug, map[string]any{"url": c.URL, "auth": c.Auth, "header": c.Header, "secret_changed": in.Secret != ""})
-		res, err := e.hub.Connect.Sync(context.Background(), e.s("org"), c.Slug)
+		e.record(e.s("org"), "connector.save", c.Slug, map[string]any{"url": c.URL, "auth": c.Auth, "header": c.Header, "secret_changed": in.Secret != "", "client_id": c.ClientID})
+		if connect.PerPerson(c.Auth) {
+			fmt.Fprintln(e.out, "Saved. Each person connects their own account in the panel (Connectors); then read the tools with connectors sync -user <someone who connected>.")
+			return e.print(c)
+		}
+		res, err := e.hub.Connect.Sync(context.Background(), e.s("org"), c.Slug, "")
 		if err != nil {
 			fmt.Fprintf(e.out, "Saved, but the tools could not be read: %v\n", err)
 			return e.print(c)
@@ -54,7 +69,7 @@ func init() {
 		if err := e.need("org", "name"); err != nil {
 			return err
 		}
-		res, err := e.hub.Connect.Sync(context.Background(), e.s("org"), e.s("name"))
+		res, err := e.hub.Connect.Sync(context.Background(), e.s("org"), e.s("name"), e.s("user"))
 		if err != nil {
 			return err
 		}
@@ -154,6 +169,16 @@ func init() {
 			e.record(e.s("org"), "connector."+c.name, e.s("name"), nil)
 			return nil
 		}
+	}
+	commands["connectors accounts"] = func(e *env) error {
+		if err := e.need("org", "name"); err != nil {
+			return err
+		}
+		list, err := e.hub.Connect.Accounts(context.Background(), e.s("org"), e.s("name"))
+		if err != nil {
+			return err
+		}
+		return e.print(list)
 	}
 	commands["connectors remove"] = func(e *env) error {
 		if err := e.need("org", "name"); err != nil {

@@ -38,7 +38,15 @@ const (
 const (
 	AuthNone = "none" // no credential: the server is open to the hub
 	AuthOrg  = "org"  // one credential of the organization, shared by everyone granted
+	// AuthUser: each person connects their own account with OAuth, and the
+	// hub calls as that person.
+	AuthUser = "user"
+	// AuthUserKey: each person gives their own key or token.
+	AuthUserKey = "user_key"
 )
+
+// PerPerson reports whether each person brings their own credential.
+func PerPerson(auth string) bool { return auth == AuthUser || auth == AuthUserKey }
 
 // Grant kinds: who may use a connector.
 const (
@@ -68,22 +76,28 @@ var headerRE = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 // Connector is a registered connector. Its credential never leaves the
 // service: HasSecret and SecretHint say whether there is one.
 type Connector struct {
-	Org        string    `json:"org"`
-	Slug       string    `json:"slug"`
-	Title      string    `json:"title,omitempty"`
-	Kind       string    `json:"kind"`
-	URL        string    `json:"url"`
-	Auth       string    `json:"auth"`
-	Header     string    `json:"header,omitempty"`
-	HasSecret  bool      `json:"has_secret"`
-	SecretHint string    `json:"secret_hint,omitempty"`
-	Disabled   bool      `json:"disabled,omitempty"`
-	SyncedAt   time.Time `json:"synced_at,omitzero"`
-	SyncError  string    `json:"sync_error,omitempty"`
-	CreatedBy  string    `json:"created_by"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedBy  string    `json:"updated_by"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	Org        string `json:"org"`
+	Slug       string `json:"slug"`
+	Title      string `json:"title,omitempty"`
+	Kind       string `json:"kind"`
+	URL        string `json:"url"`
+	Auth       string `json:"auth"`
+	Header     string `json:"header,omitempty"`
+	HasSecret  bool   `json:"has_secret"`
+	SecretHint string `json:"secret_hint,omitempty"`
+	// ClientID is the OAuth client the hub uses with the server's
+	// authorization server (AuthUser); ClientSource says where it came from:
+	// manual, registered (dynamic registration) or metadata (the hub's
+	// client metadata document).
+	ClientID     string    `json:"oauth_client_id,omitempty"`
+	ClientSource string    `json:"oauth_client_source,omitempty"`
+	Disabled     bool      `json:"disabled,omitempty"`
+	SyncedAt     time.Time `json:"synced_at,omitzero"`
+	SyncError    string    `json:"sync_error,omitempty"`
+	CreatedBy    string    `json:"created_by"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedBy    string    `json:"updated_by"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // Name is the connector's title, or its slug.
@@ -103,6 +117,11 @@ type Input struct {
 	Auth   string
 	Header string
 	Secret string
+	// ClientID and ClientSecret register the hub by hand with an
+	// authorization server that offers no automatic registration
+	// (AuthUser). An empty ClientSecret keeps the stored one.
+	ClientID     string
+	ClientSecret string
 }
 
 // Tool is a tool a connector offers.
@@ -148,6 +167,8 @@ type Service struct {
 	log     *slog.Logger
 	timeout time.Duration
 	now     func() time.Time
+	// publicURL is the hub's address, for OAuth redirects and links.
+	publicURL string
 
 	mu      sync.Mutex
 	remotes map[string]*remote
@@ -161,6 +182,8 @@ type Options struct {
 	Log  *slog.Logger
 	// Timeout bounds one call to a connector; zero means DefaultTimeout.
 	Timeout time.Duration
+	// PublicURL is the hub's address, for OAuth redirects and links.
+	PublicURL string
 }
 
 // DefaultTimeout bounds a call to a connector.
@@ -168,7 +191,7 @@ const DefaultTimeout = 60 * time.Second
 
 // New builds the service.
 func New(db *sql.DB, o Options) *Service {
-	s := &Service{db: db, box: o.Box, hc: o.HTTP, log: o.Log, timeout: o.Timeout, now: time.Now, remotes: map[string]*remote{}}
+	s := &Service{db: db, box: o.Box, hc: o.HTTP, log: o.Log, timeout: o.Timeout, now: time.Now, publicURL: strings.TrimRight(o.PublicURL, "/"), remotes: map[string]*remote{}}
 	if s.box == nil {
 		s.box, _ = secret.New("")
 	}
@@ -189,12 +212,12 @@ func (s *Service) SecretsEnabled() bool { return s.box.Enabled() }
 
 func where(org, slug string) string { return "connector:" + org + ":" + slug }
 
-const connectorColumns = `org, slug, title, kind, url, auth, header, secret <> '', secret_hint, disabled, synced_at, sync_error, created_by, created_at, updated_by, updated_at`
+const connectorColumns = `org, slug, title, kind, url, auth, header, secret <> '', secret_hint, oauth_client_id, oauth_client_source, disabled, synced_at, sync_error, created_by, created_at, updated_by, updated_at`
 
 func scanConnector(sc interface{ Scan(...any) error }) (Connector, error) {
 	var c Connector
 	var synced, created, updated int64
-	err := sc.Scan(&c.Org, &c.Slug, &c.Title, &c.Kind, &c.URL, &c.Auth, &c.Header, &c.HasSecret, &c.SecretHint, &c.Disabled,
+	err := sc.Scan(&c.Org, &c.Slug, &c.Title, &c.Kind, &c.URL, &c.Auth, &c.Header, &c.HasSecret, &c.SecretHint, &c.ClientID, &c.ClientSource, &c.Disabled,
 		&synced, &c.SyncError, &c.CreatedBy, &created, &c.UpdatedBy, &updated)
 	if synced > 0 {
 		c.SyncedAt = time.Unix(synced, 0).UTC()
@@ -237,6 +260,7 @@ func (s *Service) Get(ctx context.Context, org, slug string) (Connector, error) 
 func (s *Service) Save(ctx context.Context, org string, in Input, by string, owner bool) (Connector, error) {
 	in.Slug, in.Title = strings.TrimSpace(in.Slug), strings.TrimSpace(in.Title)
 	in.URL, in.Header, in.Secret = strings.TrimSpace(in.URL), strings.TrimSpace(in.Header), strings.TrimSpace(in.Secret)
+	in.ClientID, in.ClientSecret = strings.TrimSpace(in.ClientID), strings.TrimSpace(in.ClientSecret)
 	if in.Auth == "" {
 		in.Auth = AuthNone
 	}
@@ -255,9 +279,31 @@ func (s *Service) Save(ctx context.Context, org string, in Input, by string, own
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return Connector{}, err
 	}
+	if in.Auth != AuthUser {
+		in.ClientID, in.ClientSecret = "", ""
+	}
 	switch in.Auth {
 	case AuthNone:
 		in.Header, in.Secret = "", ""
+	case AuthUser:
+		in.Header, in.Secret = "Authorization", ""
+		if len(in.ClientID) > 200 {
+			return Connector{}, invalid("the client ID is at most 200 characters")
+		}
+		if in.ClientSecret != "" && !s.box.Enabled() {
+			return Connector{}, secret.ErrNoKey
+		}
+	case AuthUserKey:
+		in.Secret = ""
+		if in.Header == "" {
+			in.Header = "Authorization"
+		}
+		if !headerRE.MatchString(in.Header) || reservedHeader(in.Header) {
+			return Connector{}, invalid("the credential goes in an HTTP header, like Authorization or X-API-Key")
+		}
+		if !s.box.Enabled() {
+			return Connector{}, secret.ErrNoKey
+		}
 	case AuthOrg:
 		if !owner {
 			return Connector{}, fmt.Errorf("%w: only an owner sets an organization credential, which everyone granted acts through", ErrForbidden)
@@ -278,7 +324,7 @@ func (s *Service) Save(ctx context.Context, org string, in Input, by string, own
 			in.Secret = "Bearer " + in.Secret
 		}
 	default:
-		return Connector{}, invalid("the credential is none or org (one account of the organization)")
+		return Connector{}, invalid("the credential is none, org (one account of the organization), user (each person connects with OAuth) or user_key (each person gives a key)")
 	}
 	if exists && old.Auth == AuthOrg && !owner {
 		return Connector{}, fmt.Errorf("%w: this connector holds the organization's credential; only an owner changes it", ErrForbidden)
@@ -293,15 +339,50 @@ func (s *Service) Save(ctx context.Context, org string, in Input, by string, own
 		}
 		hint = secret.Hint(in.Secret)
 	}
+	sealedClient := ""
+	if in.ClientSecret != "" {
+		if sealedClient, err = s.box.Seal(in.ClientSecret, where(org, in.Slug)+":client"); err != nil {
+			return Connector{}, err
+		}
+	}
 	at := s.now().Unix()
-	_, err = s.db.ExecContext(ctx, `INSERT INTO connectors(org, slug, title, kind, url, auth, header, secret, secret_hint, created_by, created_at, updated_by, updated_at)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Connector{}, err
+	}
+	defer tx.Rollback()
+	// The people's accounts and the OAuth client belong to the server and
+	// credential the connector had: a new address, kind of credential or
+	// client drops them, and everyone connects again.
+	if exists && (old.URL != in.URL || old.Auth != in.Auth || !strings.EqualFold(old.Header, in.Header) || clientChanged(old, in)) {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM connector_accounts WHERE org = $1 AND connector = $2`, org, in.Slug); err != nil {
+			return Connector{}, err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE connectors SET oauth_client_id = '', oauth_client_secret = '', oauth_client_source = '', oauth_meta = '' WHERE org = $1 AND slug = $2`, org, in.Slug); err != nil {
+			return Connector{}, err
+		}
+	}
+	if in.ClientID != "" {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO connectors(org, slug, kind, url, created_by, created_at, updated_by, updated_at) VALUES($1,$2,'mcp',$3,$4,$5,$4,$5)
+			ON CONFLICT (org, slug) DO NOTHING`, org, in.Slug, in.URL, by, at); err != nil {
+			return Connector{}, err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE connectors SET oauth_client_id = $1, oauth_client_source = 'manual',
+			oauth_client_secret = CASE WHEN $2 = '' THEN oauth_client_secret ELSE $2 END WHERE org = $3 AND slug = $4`, in.ClientID, sealedClient, org, in.Slug); err != nil {
+			return Connector{}, err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO connectors(org, slug, title, kind, url, auth, header, secret, secret_hint, created_by, created_at, updated_by, updated_at)
 		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$10,$11)
 		ON CONFLICT (org, slug) DO UPDATE SET title = EXCLUDED.title, url = EXCLUDED.url, auth = EXCLUDED.auth, header = EXCLUDED.header,
-			secret = CASE WHEN EXCLUDED.auth = 'none' THEN '' WHEN EXCLUDED.secret = '' THEN connectors.secret ELSE EXCLUDED.secret END,
-			secret_hint = CASE WHEN EXCLUDED.auth = 'none' THEN '' WHEN EXCLUDED.secret = '' THEN connectors.secret_hint ELSE EXCLUDED.secret_hint END,
+			secret = CASE WHEN EXCLUDED.auth <> 'org' THEN '' WHEN EXCLUDED.secret = '' THEN connectors.secret ELSE EXCLUDED.secret END,
+			secret_hint = CASE WHEN EXCLUDED.auth <> 'org' THEN '' WHEN EXCLUDED.secret = '' THEN connectors.secret_hint ELSE EXCLUDED.secret_hint END,
 			updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
 		org, in.Slug, in.Title, KindMCP, in.URL, in.Auth, in.Header, sealed, hint, by, at)
 	if err != nil {
+		return Connector{}, err
+	}
+	if err := tx.Commit(); err != nil {
 		return Connector{}, err
 	}
 	s.drop(org, in.Slug)
@@ -521,6 +602,9 @@ type Offer struct {
 	// project's sessions).
 	Via   []string `json:"via"`
 	Tools []string `json:"tools"`
+	// Account is the person's own credential, for connectors where each
+	// person brings one; nil when they have not connected.
+	Account *Account `json:"account,omitempty"`
 }
 
 // Offers lists the connectors granted to a person, with their live tools,
@@ -562,6 +646,15 @@ func (s *Service) Offers(ctx context.Context, p identity.Principal) ([]Offer, er
 				o.Tools = append(o.Tools, t.FullName())
 			}
 		}
+		if PerPerson(c.Auth) {
+			a, ok, err := s.AccountOf(ctx, p.Org, c.Slug, p.UserID)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				o.Account = &a
+			}
+		}
 		out = append(out, o)
 	}
 	return out, nil
@@ -573,4 +666,16 @@ func (t Tool) ReadOnly() bool {
 		ReadOnly bool `json:"readOnlyHint"`
 	}
 	return len(t.Annotations) > 0 && json.Unmarshal(t.Annotations, &a) == nil && a.ReadOnly
+}
+
+// clientChanged reports whether a save changes the OAuth client registered
+// by hand.
+func clientChanged(old Connector, in Input) bool {
+	if in.ClientSecret != "" {
+		return true
+	}
+	if old.ClientSource == "manual" {
+		return old.ClientID != in.ClientID
+	}
+	return in.ClientID != ""
 }

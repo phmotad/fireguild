@@ -113,11 +113,16 @@ Os merges recebidos aparecem na mesma tela, com o status e um link para o resumo
 
 Para que os agentes do time usem outros sistemas pelo hub (o MCP do seu tracker, do monitoramento, da documentação):
 
-1. Em **Conectores**, informe um nome curto (`tracker`), o endereço MCP do sistema e, se ele pedir, a credencial da organização: o header (`Authorization`, `X-API-Key`) e o token. Só um owner define essa credencial, e ela exige `FIREGUILD_SECRET_KEY` no `.env`.
+1. Em **Conectores**, informe um nome curto (`tracker`), o endereço MCP do sistema e a credencial:
+   - **Cada pessoa entra (OAuth):** o hub descobre o login do sistema e cada pessoa clica em "Conectar minha conta". Se o sistema não aceitar registro automático, cadastre lá um app OAuth com o endereço de retorno `https://<seu hub>/panel/connectors/callback` e informe o client ID em "Cliente OAuth".
+   - **Cada pessoa dá uma chave:** cada um cola a própria chave na tela Conectores.
+   - **Conta da organização:** o header (`Authorization`, `X-API-Key`) e o token. Só um owner define essa credencial.
+
+   Credenciais exigem `FIREGUILD_SECRET_KEY` no `.env`, e o OAuth exige `FIREGUILD_PUBLIC_URL` (ou `public_url`) com o endereço do hub.
 2. Na página do conector, ligue as ferramentas que os agentes podem chamar. Comece pelas que só leem.
 3. Conceda o conector a um projeto, a um time ou a uma pessoa.
 
-Os agentes veem as ferramentas como `tracker__nome` na próxima sessão. Cada chamada aparece na página do conector. Pela linha de comando: `fireguild connectors add -org acme -name tracker -url https://... -key-env TRACKER_TOKEN`, depois `connectors enable` e `connectors grant`.
+Os agentes veem as ferramentas como `tracker__nome` na próxima sessão. Cada chamada aparece na página do conector. Pela linha de comando: `fireguild connectors add -org acme -name tracker -url https://... -key-env TRACKER_TOKEN`, depois `connectors enable` e `connectors grant`. Com `-auth user` (OAuth) ou `-auth user_key`, cada pessoa conecta a conta no painel; `connectors accounts` lista quem conectou.
 
 ## Configuração avançada
 

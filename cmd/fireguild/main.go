@@ -123,12 +123,19 @@ Language models (per organization; owners and admins also use the panel)
 
 Connectors (other MCP servers whose tools the hub offers; owners and admins also use the panel)
   fireguild connectors add     -org o -name n -url https://mcp.example.com/mcp [-title t]
-                               [-key-env VAR [-header Authorization]]
-      With -key-env, the organization's credential is read from $VAR (never a
-      flag), sealed with FIREGUILD_SECRET_KEY and sent in the header (a bare
-      token in Authorization becomes "Bearer <token>"). Adding reads the tools.
+                               [-auth none|org|user|user_key] [-key-env VAR] [-header Authorization]
+                               [-client-id id [-client-secret-env VAR]]
+      org: one credential of the organization, read from $VAR (never a flag),
+        sealed with FIREGUILD_SECRET_KEY and sent in the header (a bare token
+        in Authorization becomes "Bearer <token>"). The default with -key-env.
+      user: each person signs in to the server with OAuth in the panel
+        (Connectors). -client-id registers FireGuild by hand where the server
+        registers no clients on its own (redirect URL: <public_url>/panel/connectors/callback).
+      user_key: each person gives their own key in the panel, sent in -header.
+      Adding reads the tools, except where each person brings a credential.
   fireguild connectors list    -org o
-  fireguild connectors sync    -org o -name n    reads the tools again
+  fireguild connectors sync    -org o -name n [-user u]   reads the tools again (as u, who connected, for user and user_key)
+  fireguild connectors accounts -org o -name n            who connected their own account
   fireguild connectors tools   -org o -name n
   fireguild connectors enable  -org o -name n -tools a,b|all|none
       Only enabled tools are offered. New tools come disabled, and a tool whose
@@ -309,7 +316,7 @@ var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "r
 	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note", "out",
 	"query", "expect", "in", "weights",
 	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions", "provider", "day",
-	"url", "title", "header", "tools", "limit"}
+	"url", "title", "header", "tools", "limit", "auth", "client-id", "client-secret-env"}
 
 func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}

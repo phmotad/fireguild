@@ -17,8 +17,15 @@ var funcs = template.FuncMap{
 		}
 		return t.Local().Format("2006-01-02 15:04")
 	},
-	"join":      strings.Join,
-	"list":      func(xs ...string) []string { return xs },
+	"join": strings.Join,
+	"list": func(xs ...string) []string { return xs },
+	"dict": func(kv ...any) map[string]any {
+		m := map[string]any{}
+		for i := 0; i+1 < len(kv); i += 2 {
+			m[fmt.Sprint(kv[i])] = kv[i+1]
+		}
+		return m
+	},
 	"hasPrefix": strings.HasPrefix,
 	"pct":       func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
 	"num":       func(f float64) string { return fmt.Sprintf("%.2f", f) },

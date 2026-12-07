@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -151,3 +152,137 @@ func jsonOf(t *testing.T, v any) string {
 	must(t, err)
 	return string(b)
 }
+
+// TestPersonalAccount: a connector where each person signs in. Ana's agent
+// is told where to connect; she connects in the panel through the forge's
+// sign-in, and her agent's calls reach the forge as her.
+func TestPersonalAccount(t *testing.T) {
+	t.Setenv(secret.EnvKey, "a test master key, long enough")
+	var mu sync.Mutex
+	codes, tokens := map[string]string{}, map[string]string{}
+	mux := http.NewServeMux()
+	forge := httptest.NewServer(mux)
+	defer forge.Close()
+	base := forge.URL
+	inner := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
+		who, _ := r.Context().Value(whoCtx{}).(string)
+		s := mcp.NewServer(&mcp.Implementation{Name: "forge", Version: "1"}, nil)
+		mcp.AddTool(s, &mcp.Tool{Name: "me", Description: "Who am I."}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, ticketOut, error) {
+			return nil, ticketOut{ID: who}, nil
+		})
+		return s
+	}, nil)
+	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		who := tokens[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
+		mu.Unlock()
+		if who == "" {
+			w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+base+`/.well-known/oauth-protected-resource/mcp"`)
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		inner.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), whoCtx{}, who)))
+	})
+	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"resource": base + "/mcp", "authorization_servers": []string{base}})
+	})
+	mux.HandleFunc("/.well-known/oauth-authorization-server", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"issuer": base, "authorization_endpoint": base + "/authorize", "token_endpoint": base + "/token",
+			"registration_endpoint": base + "/register", "code_challenge_methods_supported": []string{"S256"}})
+	})
+	mux.HandleFunc("POST /register", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(201)
+		io.WriteString(w, `{"client_id":"fg","client_secret":"fg-secret"}`)
+	})
+	mux.HandleFunc("GET /authorize", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		mu.Lock()
+		codes["c-"+q.Get("login")] = q.Get("login")
+		mu.Unlock()
+		http.Redirect(w, r, q.Get("redirect_uri")+"?code=c-"+q.Get("login")+"&state="+url.QueryEscape(q.Get("state")), http.StatusFound)
+	})
+	mux.HandleFunc("POST /token", func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		mu.Lock()
+		who := codes[r.PostForm.Get("code")]
+		delete(codes, r.PostForm.Get("code"))
+		tokens["at-"+who] = who
+		mu.Unlock()
+		if who == "" {
+			http.Error(w, `{"error":"invalid_grant"}`, 400)
+			return
+		}
+		io.WriteString(w, `{"access_token":"at-`+who+`","token_type":"Bearer","expires_in":3600}`)
+	})
+
+	f := setup(t)
+	bob, ana := f.signIn(t, "bob"), f.signIn(t, "ana")
+	_, page := bob.post("/panel/o/acme/connectors", url.Values{"action": {"add"}, "slug": {"forge"}, "url": {base + "/mcp"}, "auth": {"user"}})
+	if !strings.Contains(page, "Each person connects their own account") {
+		t.Fatalf("add: %s", page)
+	}
+	connect := func(u *panelUser, login, back string) string {
+		t.Helper()
+		nf := &http.Client{Jar: u.c.Jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		req, _ := http.NewRequest(http.MethodPost, f.srv.URL+"/panel/o/acme/connectors/forge/account",
+			strings.NewReader(url.Values{"csrf": {u.csrf}, "action": {"connect"}, "back": {back}}.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		resp, err := nf.Do(req)
+		must(t, err)
+		resp.Body.Close()
+		to := resp.Header.Get("Location")
+		if !strings.HasPrefix(to, base+"/authorize?") {
+			t.Fatalf("connect goes to %q", to)
+		}
+		resp, err = nf.Get(to + "&login=" + login)
+		must(t, err)
+		resp.Body.Close()
+		cb, _ := url.Parse(resp.Header.Get("Location"))
+		if cb.Path != "/panel/connectors/callback" {
+			t.Fatalf("callback %q", cb)
+		}
+		_, page := u.get(cb.Path + "?" + cb.RawQuery)
+		return page
+	}
+	if page := connect(bob, "bob", "connector"); !strings.Contains(page, "Your forge account is connected") {
+		t.Fatalf("Bob connects: %s", page)
+	}
+	_, page = bob.post("/panel/o/acme/connectors/forge", url.Values{"action": {"sync"}})
+	if !strings.Contains(page, "1 tool") {
+		t.Fatalf("sync as Bob: %s", page)
+	}
+	bob.post("/panel/o/acme/connectors/forge", url.Values{"action": {"tools"}, "tool": {"me"}})
+	bob.post("/panel/o/acme/connectors/forge", url.Values{"action": {"grant"}, "grant": {"team:mobile"}})
+
+	// Ana's agent sees the tool, and is told where to connect.
+	cs := f.mustConnect(t, "ana", nil)
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "forge__me", Arguments: map[string]any{}})
+	must(t, err)
+	if !res.IsError || !strings.Contains(textOf(res), "connect your forge account first: "+f.hub.Config.PublicURL+"/panel/o/acme/connectors") {
+		t.Fatalf("before connecting: %+v %s", res, textOf(res))
+	}
+	if _, page = ana.get("/panel/o/acme/connectors"); !strings.Contains(page, "Connect my account") {
+		t.Fatalf("Ana's page: %s", page)
+	}
+	if page := connect(ana, "ana", ""); !strings.Contains(page, "Your forge account is connected") || !strings.Contains(page, "connected") {
+		t.Fatalf("Ana connects: %s", page)
+	}
+	res, err = cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "forge__me", Arguments: map[string]any{}})
+	must(t, err)
+	if res.IsError || !strings.Contains(jsonOf(t, res.StructuredContent), `"ana"`) {
+		t.Fatalf("Ana's call: %+v %s", res, textOf(res))
+	}
+	_, page = bob.get("/panel/o/acme/connectors/forge")
+	if !strings.Contains(page, "<td>ana</td>") || !strings.Contains(page, "as ana") || !strings.Contains(page, "no account") || strings.Contains(page, "at-ana") {
+		t.Fatalf("Bob's view: %s", page)
+	}
+	// Someone else's callback does nothing.
+	if _, page = ana.get("/panel/connectors/callback?state=forged&code=c-bob"); !strings.Contains(page, "not yours or took too long") {
+		t.Fatalf("forged callback: %s", page)
+	}
+	if code, body := ana.get("/oauth/connector-client"); code != 200 || !strings.Contains(body, "/panel/connectors/callback") {
+		t.Fatalf("client metadata: %d %s", code, body)
+	}
+}
+
+type whoCtx struct{}

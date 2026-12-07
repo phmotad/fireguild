@@ -51,7 +51,7 @@ Sai em fatias, como a v0.3:
 | Fatia | Conteúdo | Estado |
 |---|---|---|
 | 1 | Cadastro de conectores MCP remotos com credencial da organização, ferramentas liberadas uma a uma, concessões por projeto, time e pessoa (11), ferramentas `conector__ferramenta` no endpoint MCP, chamadas na auditoria, tela Conectores e `fireguild connectors` | Feita |
-| 2 | Credencial de cada pessoa: OAuth com o servidor MCP remoto ("Conectar minha conta") ou chave pessoal, guardada selada e renovada pelo hub | |
+| 2 | Credencial de cada pessoa: OAuth com o servidor MCP remoto ("Conectar minha conta") ou chave pessoal, guardada selada e renovada pelo hub | Feita |
 | 3 | Conectores OpenAPI: as operações escolhidas viram ferramentas | |
 | 4 | Política por ferramenta (permitida, com aprovação, bloqueada), perfis de ferramentas e `tools_search` | |
 | 5 | MCP local (stdio) pelo `fireguild bridge`, que roda ao lado do hub e o expõe por HTTP | |

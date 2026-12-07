@@ -499,4 +499,37 @@ CREATE TABLE connector_calls (
 );
 CREATE INDEX connector_calls_recent ON connector_calls(org, at DESC);
 `,
+	// 11: each person's credential for a connector (docs/spec/04).
+	`
+ALTER TABLE connectors ADD COLUMN oauth_client_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE connectors ADD COLUMN oauth_client_secret TEXT NOT NULL DEFAULT '';
+ALTER TABLE connectors ADD COLUMN oauth_client_source TEXT NOT NULL DEFAULT '';
+ALTER TABLE connectors ADD COLUMN oauth_meta TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE connector_accounts (
+	org        TEXT NOT NULL,
+	connector  TEXT NOT NULL,
+	user_id    TEXT NOT NULL,
+	kind       TEXT NOT NULL,
+	secret     TEXT NOT NULL,
+	hint       TEXT NOT NULL DEFAULT '',
+	expires_at BIGINT NOT NULL DEFAULT 0,
+	error      TEXT NOT NULL DEFAULT '',
+	created_at BIGINT NOT NULL,
+	updated_at BIGINT NOT NULL,
+	PRIMARY KEY (org, connector, user_id),
+	FOREIGN KEY (org, connector) REFERENCES connectors(org, slug) ON DELETE CASCADE,
+	FOREIGN KEY (org, user_id) REFERENCES members(org, user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE connector_oauth_states (
+	state      TEXT PRIMARY KEY,
+	org        TEXT NOT NULL,
+	connector  TEXT NOT NULL,
+	user_id    TEXT NOT NULL,
+	verifier   TEXT NOT NULL,
+	created_at BIGINT NOT NULL,
+	FOREIGN KEY (org, connector) REFERENCES connectors(org, slug) ON DELETE CASCADE
+);
+`,
 }

@@ -135,7 +135,7 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 	cur := curate.New(st.DB(), curate.Options{Memory: mem, LLM: models, Weekday: weekday, Hour: max(hour, 0), Off: !on, Log: logger})
 	ctx, stop := context.WithCancel(context.Background())
 	connect.Version = Version
-	conn := connect.New(st.DB(), connect.Options{Box: box, Log: logger})
+	conn := connect.New(st.DB(), connect.Options{Box: box, Log: logger, PublicURL: cfg.PublicURL})
 	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, Git: git, Consolidation: cons, Curation: cur,
 		Connect: conn, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
 }

@@ -65,11 +65,22 @@ Um único endpoint MCP que agrega as ferramentas da organização.
 | Peça | Detalhe |
 |---|---|
 | Cadastro | `owner` e `admin` cadastram um MCP remoto (Streamable HTTP) na tela Conectores ou com `fireguild connectors add`. O nome do conector prefixa as ferramentas: `tracker__create_issue` |
-| Credencial | Nenhuma, ou uma credencial da organização num header (`Authorization` por padrão; um token sem esquema vira `Bearer`). Só um `owner` define a credencial da organização, muda o endereço ou o header de um conector que tem uma, ou o remove: um admin poderia mandar a credencial do time para outro servidor. A credencial é selada com `FIREGUILD_SECRET_KEY` e nunca volta: o painel mostra só o final dela. Os redirecionamentos ficam na mesma origem, então ela não segue para outro host. A credencial de cada pessoa é a fatia 2 |
+| Credencial | Nenhuma, ou uma credencial da organização num header (`Authorization` por padrão; um token sem esquema vira `Bearer`). Só um `owner` define a credencial da organização, muda o endereço ou o header de um conector que tem uma, ou o remove: um admin poderia mandar a credencial do time para outro servidor. A credencial é selada com `FIREGUILD_SECRET_KEY` e nunca volta: o painel mostra só o final dela. Os redirecionamentos ficam na mesma origem, então ela não segue para outro host |
 | Ferramentas | O hub lê as ferramentas do servidor ao cadastrar e quando alguém pede. As novas chegam desligadas, e só as ligadas são oferecidas. Se o servidor muda a descrição, o esquema ou as anotações de uma ferramenta ligada, ela fica retida até alguém ligar de novo, porque uma descrição nova pode trazer instruções para o agente. As que somem do servidor ficam marcadas |
 | Concessões | Por projeto (nas sessões daquele projeto), time ou pessoa. Exigem o escopo `connectors:use` no token, que entra no padrão dos tokens novos e no consentimento do OAuth. As ferramentas entram na lista da sessão quando ela começa, e concessão, aprovação e estado do conector são conferidos de novo a cada chamada |
 | Chamada | O hub mantém uma sessão MCP por conector e abre outra só quando o servidor perdeu a anterior (a chamada não chegou a ele). Limite de 60 s por chamada e 1 MB por resposta. O erro de uma ferramenta volta para o agente como resultado |
 | Registro | Cada chamada vai para `connector_calls`: quem, token, cliente, projeto, conector, ferramenta, credencial usada, hash SHA-256 dos argumentos (os argumentos não são guardados), status (`ok`, `tool_error`, `failed`, `denied`), duração e hora. Remover um conector não apaga o registro. As mudanças de cadastro vão para a auditoria da org |
+
+### Como a v0.4 implementa (fatia 2)
+
+| Peça | Detalhe |
+|---|---|
+| Modos | Além de nenhuma credencial e da credencial da organização, um conector pode pedir a conta de cada pessoa: **OAuth** ("cada pessoa entra") ou **chave pessoal** num header. Nesses modos o agente nunca usa a conta de outra pessoa: sem conta ligada, a chamada volta como erro com o link da tela Conectores, e o registro marca `no_account` |
+| Descoberta | O hub chama o servidor sem credencial, lê `resource_metadata` e `scope` do `WWW-Authenticate` (ou tenta `/.well-known/oauth-protected-resource`), busca os metadados do servidor de autorização e confere o `issuer`. Exige PKCE S256. Os endereços precisam ser https, ou http no próprio host do conector ou em loopback |
+| Cliente | Em ordem: o `client_id` informado à mão (com segredo opcional, selado), o documento de metadados do cliente em `/oauth/connector-client` (só com `public_url` https e se o servidor aceitar) ou registro dinâmico, feito uma vez por conector. O endereço de retorno é `public_url` + `/panel/connectors/callback` |
+| Fluxo | "Conectar minha conta" gera `state` e verificador PKCE, guardados por 10 minutos, presos à pessoa e de uso único, e manda o parâmetro `resource`. No retorno o hub confere o dono do `state` e o `iss`, troca o código e sela o token por pessoa e conector |
+| Renovação | O hub renova o token um minuto antes de vencer, com a linha travada para que chamadas simultâneas renovem uma vez só. Se o servidor recusar a conta, ela fica marcada com o erro e a pessoa reconecta. Desconectar revoga o token quando o servidor oferece revogação. Mudar o endereço ou o cliente apaga as contas |
+| Sessões | Uma sessão MCP por pessoa e conector, fechada após 15 minutos parada. O admin sincroniza as ferramentas com a própria conta. A página do conector lista quem conectou e quando, sem mostrar tokens |
 
 ## Code Mode
 

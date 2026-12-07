@@ -68,6 +68,16 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /panel", redirectTo("/panel/"))
 	mux.HandleFunc("GET /panel/{$}", pn.signedIn(pn.home))
 
+	mux.HandleFunc("GET "+connect.CallbackPath, pn.signedIn(pn.connectorCallback))
+	mux.HandleFunc("GET "+connect.ClientMetadataPath, func(w http.ResponseWriter, _ *http.Request) {
+		if pn.Connect == nil {
+			http.NotFound(w, nil)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Write(pn.Connect.ClientMetadata())
+	})
 	mux.HandleFunc("GET /panel/instance", pn.signedIn(pn.superadmin(pn.instance)))
 	mux.HandleFunc("POST /panel/instance/orgs", pn.signedIn(pn.superadmin(pn.instanceCreateOrg)))
 	mux.HandleFunc("POST /panel/instance/users", pn.signedIn(pn.superadmin(pn.instanceCreateUser)))
@@ -99,6 +109,7 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	org("POST /panel/o/{org}/connectors", pn.connectorsAction)
 	org("GET /panel/o/{org}/connectors/{slug}", pn.connectorPage)
 	org("POST /panel/o/{org}/connectors/{slug}", pn.connectorAction)
+	org("POST /panel/o/{org}/connectors/{slug}/account", pn.connectorAccount)
 	org("GET /panel/o/{org}/git", pn.gitPage)
 	org("POST /panel/o/{org}/git", pn.gitAction)
 	org("GET /panel/o/{org}/members", pn.members)
