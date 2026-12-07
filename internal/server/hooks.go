@@ -58,6 +58,9 @@ func (h *Hub) hooks(w http.ResponseWriter, r *http.Request) {
 	}
 	branch, _ := raw["git_branch"].(string)
 	raw = memory.NormalizeEvent(client, raw)
+	if branch != "" {
+		raw["git_branch"] = branch // the session screen shows it
+	}
 	typ, _ := raw["hook_event_name"].(string)
 	if !memory.KnownEvent(typ) {
 		w.WriteHeader(http.StatusNoContent) // hooks the hub does not keep

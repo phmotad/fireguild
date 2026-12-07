@@ -44,7 +44,7 @@ const cardsTemplates = `
 {{if $c.Body}}<div class="card" style="white-space:pre-wrap">{{$c.Body}}</div>{{end}}
 {{if $c.Links}}<h2>Linked</h2>
 <table><tr><th>What</th><th></th><th>Who</th><th>Last</th></tr>{{range $c.Links}}<tr><td>{{if eq .Kind "pr"}}pull request{{else}}{{.Kind}}{{end}}{{if .State}} <span class="badge{{if eq .State "merged"}} ok{{end}}">{{.State}}</span>{{end}}</td>
-<td>{{if eq .Kind "pr"}}{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{else if eq .Kind "session"}}{{.Title}} <span class="muted">{{.Key}}</span>{{else}}<code>{{.Key}}</code>{{end}}{{if .Repo}} <span class="muted">{{.Repo}}</span>{{end}}</td>
+<td>{{if eq .Kind "pr"}}{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{else if eq .Kind "session"}}<a href="/panel/o/{{$.Org}}/sessions/{{pathesc .Actor}}/{{pathesc .Key}}">{{.Title}}</a>{{else}}<code>{{.Key}}</code>{{end}}{{if .Repo}} <span class="muted">{{.Repo}}</span>{{end}}</td>
 <td>{{.Actor}}</td><td class="muted">{{date .UpdatedAt}}</td></tr>{{end}}</table>{{else}}<p class="muted">Nothing linked yet: a branch, pull request or agent session that names {{$c.Ref}} links here.</p>{{end}}
 {{if $d.CanWrite}}<form method="post" class="inline" style="margin-bottom:16px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="move">
 {{range $d.Columns}}{{if ne .ID $c.ColumnID}}<button class="small" type="submit" name="column" value="{{.ID}}">→ {{.Name}}</button> {{end}}{{end}}</form>

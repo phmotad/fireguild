@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -17,7 +18,14 @@ var funcs = template.FuncMap{
 		}
 		return t.Local().Format("2006-01-02 15:04")
 	},
-	"join": strings.Join,
+	"join":    strings.Join,
+	"pathesc": url.PathEscape,
+	"dur": func(d time.Duration) string {
+		if d < time.Minute {
+			return d.Round(time.Second).String()
+		}
+		return strings.TrimSuffix(d.Round(time.Minute).String(), "0s")
+	},
 	"list": func(xs ...string) []string { return xs },
 	"dict": func(kv ...any) map[string]any {
 		m := map[string]any{}
@@ -105,7 +113,7 @@ func toString(v any) string {
 	}
 }
 
-var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates + curationTemplates + llmTemplates + gitTemplates + connectTemplates + cardsTemplates))
+var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates + curationTemplates + llmTemplates + gitTemplates + connectTemplates + cardsTemplates + sessionsTemplates))
 
 // writePage renders a page with headers that keep it out of frames and caches.
 func writePage(w http.ResponseWriter, status int, name string, data map[string]any) error {
@@ -166,6 +174,7 @@ details summary{cursor:pointer}
 .diff{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 0;font:13px/1.45 ui-monospace,monospace;overflow:auto;margin:8px 0}.diff div{padding:0 12px;white-space:pre-wrap;word-break:break-word}.diff .add{background:color-mix(in srgb,var(--ok) 16%,transparent)}.diff .del{background:color-mix(in srgb,var(--warn) 14%,transparent)}
 tr.late td{background:color-mix(in srgb,var(--warn) 6%,transparent)}
 .board{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}.column{flex:0 0 250px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px}.column h2{font-size:14px;margin:0 0 8px}
+.timeline td{vertical-align:top}.timeline .prompt{white-space:pre-wrap}.timeline code{word-break:break-word}
 .kcard{display:block;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;color:var(--text);text-decoration:none}.kcard:hover{border-color:var(--accent)}.kmeta{display:block;margin-top:4px}
 .tabs{display:flex;gap:4px;margin-bottom:14px}.tabs a{padding:5px 12px;border-radius:7px;color:var(--text)}.tabs a.on{background:var(--soft);font-weight:600}
 @media (max-width:760px){.shell{grid-template-columns:1fr}nav{border-right:0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:2px}nav .group{display:none}main{padding:18px}}
@@ -184,8 +193,9 @@ tr.late td{background:color-mix(in srgb,var(--warn) 6%,transparent)}
 </header>
 <div class="shell">{{if .Org}}<nav aria-label="Organization">
 <a href="/panel/o/{{.Org}}/" {{if eq .Nav "overview"}}class="on" aria-current="page"{{end}}>Overview</a>
-{{if .CardsOn}}<div class="group">Work</div>
-<a href="/panel/o/{{.Org}}/cards" {{if eq .Nav "cards"}}class="on" aria-current="page"{{end}}>Cards</a>{{end}}
+{{if or .CardsOn .SessionsOn}}<div class="group">Work</div>{{end}}
+{{if .CardsOn}}<a href="/panel/o/{{.Org}}/cards" {{if eq .Nav "cards"}}class="on" aria-current="page"{{end}}>Cards</a>{{end}}
+{{if .SessionsOn}}<a href="/panel/o/{{.Org}}/sessions" {{if eq .Nav "sessions"}}class="on" aria-current="page"{{end}}>Sessions</a>{{end}}
 <div class="group">Skills</div>
 <a href="/panel/o/{{.Org}}/skills" {{if eq .Nav "skills"}}class="on" aria-current="page"{{end}}>Catalog</a>
 <a href="/panel/o/{{.Org}}/proposals" {{if eq .Nav "proposals"}}class="on" aria-current="page"{{end}}>Proposals {{if .Pending}}<span class="count">{{.Pending}}</span>{{end}}</a>

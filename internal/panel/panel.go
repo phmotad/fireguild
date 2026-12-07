@@ -24,6 +24,7 @@ import (
 	"github.com/phmotad/fireguild/internal/llm"
 	"github.com/phmotad/fireguild/internal/memory"
 	"github.com/phmotad/fireguild/internal/proposals"
+	"github.com/phmotad/fireguild/internal/sessions"
 	"github.com/phmotad/fireguild/internal/skills"
 	"github.com/phmotad/fireguild/internal/store"
 )
@@ -56,6 +57,8 @@ type Panel struct {
 	Connect *connect.Service
 	// Cards are the projects' own cards; nil hides the page.
 	Cards *cards.Service
+	// Sessions shows agent sessions; nil hides the page.
+	Sessions *sessions.Service
 	// CodeMode shows the record of Code Mode runs.
 	CodeMode bool
 	// EvalPrincipal gives the eyes reference cases search with.
@@ -113,6 +116,9 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	org("GET /panel/o/{org}/cards", pn.cardsPage)
 	org("POST /panel/o/{org}/cards", pn.cardsAction)
 	org("GET /panel/o/{org}/cards/{ref}", pn.cardPage)
+	org("GET /panel/o/{org}/sessions", pn.sessionsPage)
+	org("POST /panel/o/{org}/sessions", pn.sessionsAction)
+	org("GET /panel/o/{org}/sessions/{user}/{id}", pn.sessionPage)
 	org("POST /panel/o/{org}/cards/{ref}", pn.cardAction)
 	org("GET /panel/o/{org}/connectors", pn.connectorsPage)
 	org("POST /panel/o/{org}/connectors", pn.connectorsAction)
@@ -291,7 +297,7 @@ func (q *req) fail(err error) {
 	switch {
 	case errors.Is(err, errForbidden), errors.Is(err, identity.ErrForbidden):
 		fail(q.w, http.StatusForbidden, "Not allowed", humanError(err))
-	case errors.Is(err, store.ErrNotFound), errors.Is(err, cards.ErrNotFound):
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, cards.ErrNotFound), errors.Is(err, sessions.ErrNotFound):
 		fail(q.w, http.StatusNotFound, "Not found", humanError(err))
 	default:
 		fail(q.w, http.StatusInternalServerError, "Something went wrong", humanError(err))
@@ -313,6 +319,7 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 		v["GitOn"] = q.pn.Git != nil
 		v["ConnectOn"] = q.pn.Connect != nil
 		v["CardsOn"] = q.pn.Cards != nil
+		v["SessionsOn"] = q.pn.Sessions != nil
 		v["MemoryPending"] = len(q.reviewQueue()) + len(q.suggestions())
 		v["CurationOn"] = q.pn.Curation != nil
 		if q.pn.Curation != nil {

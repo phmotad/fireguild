@@ -115,6 +115,10 @@ Cada projeto tem os próprios cards, sem precisar de outro sistema. Abra **Cards
 
 Para os cards se ligarem sozinhos, nomeie branches e PRs com o id do card (`feat/APP-12-retry`, ou `Closes APP-12` na descrição do PR). Com o webhook de git ligado (veja acima), o card mostra o PR aberto e, no merge, vai para a coluna "feito" (mude em **Board settings**). No GitHub e no GitLab o webhook já manda tudo; no Azure DevOps, assine também "Pull request created" e deixe o "Pull request updated" para qualquer mudança. Os hooks de sessão (`fireguild setup -hooks`) mandam a branch: o agente sabe em qual card está e é avisado quando a branch não tem card.
 
+## Sessões
+
+A tela **Sessions** mostra o que os agentes fizeram, a partir dos hooks: prompts, ferramentas e arquivos, com segredos já mascarados. Por padrão quem vê o projeto vê a linha do tempo inteira (D14). Na mesma tela, os admins mudam o padrão da organização para `summary` (sem prompts nem comandos) ou `private` (só a pessoa e os admins), e os maintainers de cada projeto podem escolher outro. Cada pessoa confere em "Mine, as others see them" o que o time vê das suas sessões.
+
 ## Conectores (opcional)
 
 Para que os agentes do time usem outros sistemas pelo hub (o MCP do seu tracker, do monitoramento, da documentação):

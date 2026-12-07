@@ -669,4 +669,18 @@ CREATE TABLE card_links (
 CREATE INDEX card_links_key ON card_links(org, kind, key);
 ALTER TABLE card_projects ADD COLUMN merge_column TEXT NOT NULL DEFAULT '*';
 `,
+	// 17: who sees agent sessions (docs/spec/07, D14): the organization's
+	// default (project '') and each project's choice: full, summary or
+	// private.
+	`
+CREATE TABLE session_visibility (
+	org        TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	project    TEXT NOT NULL DEFAULT '',
+	mode       TEXT NOT NULL,
+	updated_by TEXT NOT NULL,
+	updated_at BIGINT NOT NULL,
+	PRIMARY KEY (org, project)
+);
+CREATE INDEX memory_events_user ON memory_events(org, user_id, ts);
+`,
 }

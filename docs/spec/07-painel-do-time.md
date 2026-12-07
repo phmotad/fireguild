@@ -67,3 +67,18 @@ Visibilidade de sessões é uma **configuração explícita** por organização 
 - Segredos e dados pessoais já chegam mascarados (05 e 08).
 - A pessoa vê exatamente o que o time vê sobre ela, numa tela "como os outros me veem".
 - O painel é para colaboração. Métricas individuais de produtividade (ranking de pessoas) **não** fazem parte do produto, de propósito.
+
+### Como a v0.5 implementa (fatia 3)
+
+*Implementado em `internal/sessions` e na tela **Sessions** do painel.*
+
+| Peça | Detalhe |
+|---|---|
+| Fonte | Os eventos dos hooks que o hub guarda (05), já limpos e mascarados, agrupados por pessoa e sessão. A sessão fica visível enquanto os eventos existem (`memory.events_retention`, padrão 90 dias). Respostas do modelo não chegam pelos hooks, então a linha do tempo mostra prompts e ferramentas, não respostas |
+| Lista | Início, pessoa e cliente, projeto, duração (aberta quando não chegou fim), prompts, chamadas de ferramenta, cards ligados e o primeiro prompt. Filtros por projeto e pessoa |
+| Sessão | Branch, cards e PRs desses cards, arquivos alterados, ferramentas usadas e falhas. Na visão completa, a linha do tempo (início, prompts, cada ferramenta numa linha: comando, arquivo, padrão de busca, endereço, compactação, fim) com os erros, até as últimas 1000 linhas |
+| Visibilidade | `full` (completo), `summary` (resumo: cards, PRs, arquivos, duração e contagens, sem prompts nem comandos) e `private` (privado). A organização escolhe o padrão (admins), e cada projeto pode escolher outro ou seguir a organização (maintainers e admins). A mudança vai para a auditoria |
+| Quem vê | A pessoa vê todas as suas sessões inteiras, e os admins da organização também, para auditoria. Os outros veem as sessões dos projetos que enxergam, conforme a visibilidade do projeto. Sessão sem projeto só a pessoa e os admins veem |
+| Como os outros me veem | A aba "Mine, as others see them" e o link "See it as others do" mostram as próprias sessões como um membro do projeto (não admin) as vê, com o mesmo filtro da visibilidade |
+| Ligações | Na página do card, cada sessão ligada abre a tela da sessão |
+
