@@ -74,7 +74,17 @@ Fica para depois: status de CI no card e espelhar um tracker externo (Jira, Line
 
 ## v1.0: Estabilidade
 
-- API e ferramentas MCP com contrato estável (SemVer).
-- Migrações automáticas com backup verificado.
-- Documentação de self-host, de operação e de segurança.
-- Chart Helm, releases assinadas e SBOM.
+O que já funciona fica confiável de operar e de atualizar, e o que a spec de segurança (08) exigia e ainda faltava entra. Decisões: uma instância por banco (D15), RLS (D16), releases assinadas (D17) e métricas (D18). Sai em fatias:
+
+| Fatia | Conteúdo | Estado |
+|---|---|---|
+| 1 | Segurança que faltava: `SECURITY.md` (canal privado, prazos), limite de tentativas no login (por conta e por endereço, com espera crescente e auditoria), `govulncheck` no CI, o login que volta ao endereço com os parâmetros (`?project=`) e a spec 08 coerente com D14 | |
+| 2 | RLS no Postgres (D16): política por organização em toda tabela que tem `org`, papel da aplicação sem `BYPASSRLS`, a organização dita em cada transação, caminhos explícitos para o que cruza organizações; os testes de isolamento rodam com RLS ligado. A maior fatia: pode sair em duas (store e serviços) | |
+| 3 | Dados da organização: `fireguild export` (skills em git, memória em markdown e JSON, cards, sessões e auditoria em JSON) e exclusão física de uma pessoa sob pedido (LGPD e GDPR: eventos, notas, sessões e contas, com o que fica anonimizado e o registro na auditoria) | |
+| 4 | Atualizar com segurança: antes de migrar, o `serve` faz um backup e confere que ele restaura (`-skip-backup` para quem já faz por fora); `fireguild migrate -check` diz o que vai rodar; uma instância por banco garantida por trava (D15) | |
+| 5 | Contrato estável: política de versões (o que é API: ferramentas MCP e seus esquemas, hooks, webhooks, CLI e configuração), teste que congela os esquemas das ferramentas e falha numa mudança incompatível, `CHANGELOG.md` e regra de depreciação | |
+| 6 | Observabilidade (D18): `/metrics` opcional e protegido (requisições, chamadas do gateway, filas de webhooks e embeddings, Code Mode, erros) e `/readyz` | |
+| 7 | Entrega: chart Helm, releases e imagem assinadas com cosign keyless e SBOM (D17), e os guias de operação (atualizar, backup e restauração, trocar a `FIREGUILD_SECRET_KEY`, monitorar) e de segurança (endurecimento, o que cada papel vê) | |
+| 8 | 1.0.0: revisão final das specs (e a tradução prometida em D3), checklist de release e a tag. Publicar o repositório e a tag fica com o autor | |
+
+Fica para depois da v1.0: várias instâncias (D15), status de CI no card e espelhar trackers externos.

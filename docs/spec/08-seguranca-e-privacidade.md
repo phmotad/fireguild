@@ -24,14 +24,16 @@ O hub concentra skills, que dirigem o comportamento dos agentes, memória, que c
 | Retorno de OAuth forjado ou roubado | Alguém faz a vítima concluir um login com o código do atacante, ou troca o servidor de autorização | `state` de uso único, preso a quem começou e válido por 10 minutos; PKCE S256 obrigatório; `iss` conferido; parâmetro `resource`; endereços só https (ou o host do conector); mudar o endereço apaga contas e cliente |
 | Servidor MCP local como porta de entrada | Um servidor stdio com acesso a arquivos ou à rede é exposto sem controle, ou herda os segredos do hub | O hub nunca inicia processos; a ponte roda em container próprio, exige token (sem token só em loopback), não repassa variáveis `FIREGUILD_*`; o exemplo roda só leitura, sem capabilities e com a pasta montada só para leitura; as ferramentas passam pelas mesmas regras de aprovação e concessão |
 | Agente que escreve sem a pessoa saber | Uma instrução injetada leva o agente a criar, apagar ou publicar algo num sistema externo | Ferramentas que podem escrever começam pedindo aprovação; a pessoa vê a ferramenta e os argumentos e aprova aquela chamada, uma vez, no cliente ou no painel; só ela decide os pedidos dela; o registro guarda quem aprovou e onde |
-| Excesso de dados pessoais | Prompts com dados de clientes | Redação configurável, retenção de `events`, visibilidade `resumo` como padrão |
+| Excesso de dados pessoais | Prompts com dados de clientes | Redação configurável, retenção de `events`, visibilidade de sessões escolhida por organização e projeto (`completo` por padrão, D14; `resumo` e `privado` à mão) |
+| Adivinhar senhas no login | Um robô tenta senhas comuns para uma conta | Limite de tentativas por conta e por endereço, com espera crescente, registrado na auditoria (v1.0) |
 
 ## Requisitos
 
+0. **Estado em 07/12/2026:** o isolamento entre organizações é feito pela aplicação e coberto por testes; o RLS entra na v1.0 (D16). Exportação e exclusão física sob pedido também entram na v1.0.
 1. **Criptografia:** TLS em todo tráfego externo. Segredos de conectores criptografados em repouso, com chave fora do banco (variável de ambiente ou KMS).
 2. **Auditoria:** imutável para quem é auditado. Registra login, chamadas do gateway, Code Mode, publicação de skills, decisões de curadoria e mudanças de política.
 3. **Redação:** detectores de segredos (padrões de chaves conhecidas mais entropia) e de dados pessoais configuráveis (e-mail, CPF, telefone), aplicados **antes** de gravar.
 4. **Retenção:** `events` brutos com retenção configurável (padrão de 90 dias), resumos guardados por mais tempo, e exclusão física sob pedido (LGPD e GDPR), registrada na auditoria.
 5. **Exportação:** a organização exporta tudo (skills em git, memória em markdown e JSON). Sem lock-in.
-6. **Divulgação de vulnerabilidades:** `SECURITY.md` com canal privado e prazo de resposta, desde a v0.1.
+6. **Divulgação de vulnerabilidades:** `SECURITY.md` com canal privado e prazo de resposta. *Ainda não existe: entra na fatia 1 da v1.0.*
 7. **Dependências:** SBOM e varredura no CI, com releases assinadas.
