@@ -199,5 +199,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | O FireGuild reinicia em loop com erro da chave mestra | A `FIREGUILD_SECRET_KEY` tem menos de 16 caracteres |
 | Certificado não é emitido | O DNS ainda não aponta para o servidor, ou a porta 80 está fechada |
 | O agente não completa o login | O endereço público difere de `FIREGUILD_DOMAIN`; o OAuth usa esse endereço |
+| "Too many failed attempts" no login | A conta errou a senha 5 vezes seguidas (ou o endereço, 20): a espera começa em 1 minuto e dobra até 1 hora. Espere o tempo indicado; a auditoria mostra de onde vieram as tentativas |
+| Todo mundo bloqueado ao mesmo tempo | O hub está atrás de um proxy sem `FIREGUILD_TRUST_PROXY=true` e vê o endereço do proxy para todos. O compose já liga essa opção |
 | `pull access denied` na imagem | O pacote ainda não foi publicado ou está privado; use o build local acima |
 | Modelos: "no master key" no painel | O container subiu sem `FIREGUILD_SECRET_KEY` |

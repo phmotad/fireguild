@@ -25,7 +25,7 @@ O hub concentra skills, que dirigem o comportamento dos agentes, memória, que c
 | Servidor MCP local como porta de entrada | Um servidor stdio com acesso a arquivos ou à rede é exposto sem controle, ou herda os segredos do hub | O hub nunca inicia processos; a ponte roda em container próprio, exige token (sem token só em loopback), não repassa variáveis `FIREGUILD_*`; o exemplo roda só leitura, sem capabilities e com a pasta montada só para leitura; as ferramentas passam pelas mesmas regras de aprovação e concessão |
 | Agente que escreve sem a pessoa saber | Uma instrução injetada leva o agente a criar, apagar ou publicar algo num sistema externo | Ferramentas que podem escrever começam pedindo aprovação; a pessoa vê a ferramenta e os argumentos e aprova aquela chamada, uma vez, no cliente ou no painel; só ela decide os pedidos dela; o registro guarda quem aprovou e onde |
 | Excesso de dados pessoais | Prompts com dados de clientes | Redação configurável, retenção de `events`, visibilidade de sessões escolhida por organização e projeto (`completo` por padrão, D14; `resumo` e `privado` à mão) |
-| Adivinhar senhas no login | Um robô tenta senhas comuns para uma conta | Limite de tentativas por conta e por endereço, com espera crescente, registrado na auditoria (v1.0) |
+| Adivinhar senhas no login | Um robô tenta senhas comuns para uma conta | Depois de 5 falhas seguidas a conta espera 1 minuto, e a espera dobra a cada nova falha até 1 hora; o endereço, depois de 20. A senha nem é conferida durante a espera. Entrar zera a conta, não o endereço. Falhas e bloqueios (`auth.login.failed`, `auth.login.throttled`) vão para a auditoria, sem a senha. Atrás de proxy, o endereço é o último do `X-Forwarded-For`, o que o proxy acrescentou |
 
 ## Requisitos
 
@@ -35,5 +35,5 @@ O hub concentra skills, que dirigem o comportamento dos agentes, memória, que c
 3. **Redação:** detectores de segredos (padrões de chaves conhecidas mais entropia) e de dados pessoais configuráveis (e-mail, CPF, telefone), aplicados **antes** de gravar.
 4. **Retenção:** `events` brutos com retenção configurável (padrão de 90 dias), resumos guardados por mais tempo, e exclusão física sob pedido (LGPD e GDPR), registrada na auditoria.
 5. **Exportação:** a organização exporta tudo (skills em git, memória em markdown e JSON). Sem lock-in.
-6. **Divulgação de vulnerabilidades:** `SECURITY.md` com canal privado e prazo de resposta. *Ainda não existe: entra na fatia 1 da v1.0.*
+6. **Divulgação de vulnerabilidades:** `SECURITY.md` com canal privado (relato privado de vulnerabilidade do GitHub) e prazos: confirmação em 3 dias úteis, avaliação em 10, correção de crítica ou alta em 30 dias, aviso público com a correção. `govulncheck` roda no CI a cada mudança e toda semana.
 7. **Dependências:** SBOM e varredura no CI, com releases assinadas.

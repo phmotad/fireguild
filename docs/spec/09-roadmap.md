@@ -78,7 +78,7 @@ O que já funciona fica confiável de operar e de atualizar, e o que a spec de s
 
 | Fatia | Conteúdo | Estado |
 |---|---|---|
-| 1 | Segurança que faltava: `SECURITY.md` (canal privado, prazos), limite de tentativas no login (por conta e por endereço, com espera crescente e auditoria), `govulncheck` no CI, o login que volta ao endereço com os parâmetros (`?project=`) e a spec 08 coerente com D14 | |
+| 1 | Segurança que faltava: `SECURITY.md` (canal privado, prazos), limite de tentativas no login (por conta e por endereço, com espera crescente e auditoria), `govulncheck` no CI, o login que volta ao endereço com os parâmetros (`?project=`) e a spec 08 coerente com D14 | Feita |
 | 2 | RLS no Postgres (D16): política por organização em toda tabela que tem `org`, papel da aplicação sem `BYPASSRLS`, a organização dita em cada transação, caminhos explícitos para o que cruza organizações; os testes de isolamento rodam com RLS ligado. A maior fatia: pode sair em duas (store e serviços) | |
 | 3 | Dados da organização: `fireguild export` (skills em git, memória em markdown e JSON, cards, sessões e auditoria em JSON) e exclusão física de uma pessoa sob pedido (LGPD e GDPR: eventos, notas, sessões e contas, com o que fica anonimizado e o registro na auditoria) | |
 | 4 | Atualizar com segurança: antes de migrar, o `serve` faz um backup e confere que ele restaura (`-skip-backup` para quem já faz por fora); `fireguild migrate -check` diz o que vai rodar; uma instância por banco garantida por trava (D15) | |

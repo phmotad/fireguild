@@ -683,4 +683,14 @@ CREATE TABLE session_visibility (
 );
 CREATE INDEX memory_events_user ON memory_events(org, user_id, ts);
 `,
+	// 18: failed sign-ins, per account and per address, for throttling
+	// (docs/spec/08).
+	`
+CREATE TABLE login_failures (
+	key          TEXT PRIMARY KEY,
+	failures     INTEGER NOT NULL,
+	last_at      BIGINT NOT NULL,
+	locked_until BIGINT NOT NULL DEFAULT 0
+);
+`,
 }

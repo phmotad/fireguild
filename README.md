@@ -4,7 +4,7 @@
 
 Projeto open source pessoal. Ele não pertence a nenhuma empresa nem é derivado de produto de empresa.
 
-> Estado: v0.3 em desenvolvimento (skills, memória do time, painel e modelos de linguagem funcionando). Licença: [MIT](LICENSE). Servidor em Go, imagem pública em `ghcr.io/phmotad/fireguild`.
+> Estado: v0.5 pronta (skills, memória do time, painel, modelos de linguagem, conectores e cards); v1.0 em andamento. Licença: [MIT](LICENSE). Achou uma falha de segurança? Veja [SECURITY.md](SECURITY.md), nunca uma issue pública. Servidor em Go, imagem pública em `ghcr.io/phmotad/fireguild`.
 >
 > A documentação está em português, como documento de trabalho. O código é em inglês, e a documentação pública terá versão em inglês (ver D3).
 

@@ -181,7 +181,12 @@ func (pn *Panel) signedIn(h func(*req) error) http.HandlerFunc {
 			ws, err = pn.Store.WebSession(c.Value)
 		}
 		if err != nil {
-			cont := r.URL.Path
+			// Back to the same page, query included (?project=…), unless
+			// the sign-in page would refuse it.
+			cont := r.URL.RequestURI()
+			if strings.Contains(cont, "//") || strings.ContainsAny(cont, "\\\r\n") {
+				cont = r.URL.Path
+			}
 			if r.Method != http.MethodGet {
 				cont = "/panel/"
 			}

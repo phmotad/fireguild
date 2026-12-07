@@ -26,6 +26,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -387,16 +388,40 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if !s.limiter.allow("login:"+s.clientIP(r)) || !s.limiter.allow("login:"+strings.ToLower(login)) {
-		s.showLogin(w, r, name, login, "Too many attempts. Wait a few minutes and try again.", http.StatusTooManyRequests)
+	ip := s.clientIP(r)
+	account, address := "account:"+strings.ToLower(login), "ip:"+ip
+	now := time.Now()
+	until, err := s.Store.LoginLock(now, account, address)
+	if err != nil {
+		message(w, http.StatusInternalServerError, "Something went wrong", "Try again.")
+		return
+	}
+	if !until.IsZero() {
+		_ = s.Audit.Record(audit.Event{Actor: login, Action: "auth.login.throttled", Detail: map[string]any{"ip": ip, "until": until.UTC().Format(time.RFC3339)}})
+		w.Header().Set("Retry-After", strconv.Itoa(int(until.Sub(now).Seconds())+1))
+		s.showLogin(w, r, name, login, "Too many failed attempts. Wait "+waitText(until.Sub(now))+" and try again.", http.StatusTooManyRequests)
 		return
 	}
 	u, err := s.Store.CheckPassword(login, r.PostFormValue("password"))
 	if err != nil {
-		_ = s.Audit.Record(audit.Event{Actor: login, Action: "auth.login.failed", Detail: map[string]any{"ip": s.clientIP(r)}})
+		detail := map[string]any{"ip": ip}
+		for key, policy := range map[string]lockPolicy{account: accountLock, address: addressLock} {
+			n, locked, err := s.Store.LoginFailed(key, now, failuresForgotten, policy.wait)
+			if err != nil {
+				continue
+			}
+			if key == account {
+				detail["failures"] = n
+			}
+			if !locked.IsZero() {
+				detail["locked_"+strings.SplitN(key, ":", 2)[0]] = locked.UTC().Format(time.RFC3339)
+			}
+		}
+		_ = s.Audit.Record(audit.Event{Actor: login, Action: "auth.login.failed", Detail: detail})
 		s.showLogin(w, r, name, login, "Wrong user or password.", http.StatusUnauthorized)
 		return
 	}
+	_ = s.Store.LoginSucceeded(account)
 	cookie, err := s.Store.CreateWebSession(u.ID, webSessionTTL)
 	if err != nil {
 		message(w, http.StatusInternalServerError, "Something went wrong", "Try again.")
@@ -672,9 +697,13 @@ func randomString() string {
 
 func (s *Server) clientIP(r *http.Request) string {
 	if s.TrustProxyHeaders {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			first, _, _ := strings.Cut(xff, ",")
-			return strings.TrimSpace(first)
+		// The last address is the one the proxy in front added; earlier
+		// ones come from the client and can be made up.
+		if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
+			all := strings.Split(xff[len(xff)-1], ",")
+			if last := strings.TrimSpace(all[len(all)-1]); last != "" {
+				return last
+			}
 		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -684,7 +713,43 @@ func (s *Server) clientIP(r *http.Request) string {
 	return host
 }
 
-// limiter is a small sliding-window rate limiter for logins and registrations.
+// Failed sign-ins lock an account, and an address, for a while that
+// doubles with each further failure (docs/spec/08). The account's count
+// starts over when it signs in; the address's does not, so one known
+// password cannot reset a guessing run.
+type lockPolicy struct {
+	free  int           // failures in a row before the first wait
+	first time.Duration // the first wait
+	max   time.Duration // the longest wait
+}
+
+var (
+	accountLock = lockPolicy{free: 5, first: time.Minute, max: time.Hour}
+	addressLock = lockPolicy{free: 20, first: time.Minute, max: time.Hour}
+)
+
+// failuresForgotten: failures older than this no longer count.
+const failuresForgotten = 24 * time.Hour
+
+func (p lockPolicy) wait(failures int) time.Duration {
+	if failures < p.free {
+		return 0
+	}
+	d := p.first
+	for i := p.free; i < failures && d < p.max; i++ {
+		d *= 2
+	}
+	return min(d, p.max)
+}
+
+func waitText(d time.Duration) string {
+	if m := int(d.Round(time.Minute).Minutes()); m > 1 {
+		return strconv.Itoa(m) + " minutes"
+	}
+	return "a minute"
+}
+
+// limiter is a small sliding-window rate limiter for registrations.
 type limiter struct {
 	max    int
 	window time.Duration
