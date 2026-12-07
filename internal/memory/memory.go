@@ -98,14 +98,34 @@ type Provenance struct {
 	At        int64    `json:"at,omitempty"`
 	// Sources collects the provenance of exact duplicates that were folded
 	// into this item.
-	Sources []Provenance `json:"sources,omitempty"`
+	Sources []Source `json:"sources,omitempty"`
+}
+
+// Source is the provenance of a folded duplicate.
+type Source struct {
+	Actor     string   `json:"actor,omitempty"`
+	Client    string   `json:"client,omitempty"`
+	SessionID string   `json:"session_id,omitempty"`
+	CommitSHA string   `json:"commit_sha,omitempty"`
+	PRURL     string   `json:"pr_url,omitempty"`
+	CardID    string   `json:"card_id,omitempty"`
+	SourceURL string   `json:"source_url,omitempty"`
+	Files     []string `json:"files,omitempty"`
+	Evidence  string   `json:"evidence,omitempty"`
+	At        int64    `json:"at,omitempty"`
+}
+
+func (p Provenance) source() Source {
+	return Source{Actor: p.Actor, Client: p.Client, SessionID: p.SessionID, CommitSHA: p.CommitSHA, PRURL: p.PRURL,
+		CardID: p.CardID, SourceURL: p.SourceURL, Files: p.Files, Evidence: p.Evidence, At: p.At}
 }
 
 // HasEvidence reports whether the provenance backs the item with a
-// reference or a justification.
+// reference or a justification. The session and client say where an item
+// came from, not why it is true, so they do not count.
 func (p Provenance) HasEvidence() bool {
 	return p.CommitSHA != "" || p.PRURL != "" || p.CardID != "" || p.SourceURL != "" ||
-		p.SessionID != "" || len(p.Files) > 0 || strings.TrimSpace(p.Evidence) != ""
+		len(p.Files) > 0 || strings.TrimSpace(p.Evidence) != ""
 }
 
 // Item is a memory item.

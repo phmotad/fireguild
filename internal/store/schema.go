@@ -203,4 +203,19 @@ CREATE TABLE memory_edges (
 );
 CREATE INDEX memory_edges_dst ON memory_edges(org, dst_type, dst_id);
 `,
+	// 3: feedback on memory items, which feeds curation and the reference set.
+	`
+CREATE TABLE memory_feedback (
+	id         BIGSERIAL PRIMARY KEY,
+	org        TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	item_id    TEXT NOT NULL REFERENCES memory_items(id) ON DELETE CASCADE,
+	user_id    TEXT NOT NULL,
+	signal     TEXT NOT NULL,
+	comment    TEXT NOT NULL DEFAULT '',
+	query      TEXT NOT NULL DEFAULT '',
+	created_at BIGINT NOT NULL
+);
+CREATE INDEX memory_feedback_item ON memory_feedback(item_id);
+CREATE INDEX memory_feedback_org ON memory_feedback(org, created_at);
+`,
 }

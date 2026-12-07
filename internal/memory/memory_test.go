@@ -470,3 +470,62 @@ func TestChunk(t *testing.T) {
 		t.Fatal("chunks never split a UTF-8 sequence")
 	}
 }
+
+func TestContextBudgetAndFeedback(t *testing.T) {
+	e := setup(t)
+	// The generated facts are near duplicates of each other: without
+	// embeddings the gate only folds exact duplicates.
+	var err error
+	e.svc, err = New(e.st.DB(), Config{}, nil, nil)
+	must(t, err)
+	ana, bob := e.who(t, "ana"), e.who(t, "bob")
+	ana.Project = "app"
+	ev := Provenance{Evidence: "observed"}
+	_, err = e.svc.Record(e.ctx, bob, Input{Kind: "rule", Title: "Small PRs", Body: "Keep PRs under 400 lines.", Provenance: ev})
+	must(t, err)
+	var last string
+	for i := range 30 {
+		r, err := e.svc.Record(e.ctx, ana, Input{Kind: "fact", Project: "app", Title: "Fact " + strings.Repeat("x", i),
+			Body: strings.Repeat("A long fact about the app. ", 20), Provenance: ev})
+		must(t, err)
+		last = r.Item.ID
+	}
+	_, err = e.svc.Record(e.ctx, ana, Input{Kind: "fact", Project: "vault", Title: "x", Body: "y", Provenance: ev})
+	if !errors.Is(err, identity.ErrForbidden) {
+		t.Fatal(err)
+	}
+	pack, err := e.svc.Context(e.ctx, ana, "", 500)
+	must(t, err)
+	size := 0
+	for _, r := range append(append(pack.Rules, pack.Working...), pack.Knowledge...) {
+		size += len(r.Title) + len(r.Text)
+	}
+	if pack.Project != "app" || len(pack.Rules) != 1 || !pack.Truncated || size > 500*charsPerToken || len(pack.Knowledge) == 0 {
+		t.Fatalf("pack of %d chars: %+v", size, pack)
+	}
+	// Useful items rise to the top.
+	_, err = e.svc.Feedback(e.ctx, bob, last, SignalUseful, "", "q")
+	must(t, err)
+	pack, _ = e.svc.Context(e.ctx, ana, "app", 500)
+	if pack.Knowledge[0].ID != last {
+		t.Fatalf("most useful first: %+v", pack.Knowledge[0])
+	}
+	if _, err := e.svc.Context(e.ctx, ana, "vault", 0); !errors.Is(err, identity.ErrForbidden) {
+		t.Fatalf("project without access: %v", err)
+	}
+	if !strings.Contains(pack.Markdown(), "## Rules") || !strings.Contains(pack.Markdown(), last) {
+		t.Fatal("markdown")
+	}
+	// Flags need a reason, move active items to review, and need read access.
+	if _, err := e.svc.Feedback(e.ctx, bob, last, SignalOutdated, "", ""); !errors.Is(err, ErrInvalid) {
+		t.Fatal(err)
+	}
+	it, err := e.svc.Feedback(e.ctx, bob, last, SignalOutdated, "changed in v2", "")
+	must(t, err)
+	if it.Status != StatusNeedsReview || it.UsefulCount != 1 {
+		t.Fatalf("flag: %+v", it)
+	}
+	if _, err := e.svc.Feedback(e.ctx, e.who(t, "gus"), last, SignalUseful, "", ""); err != nil {
+		t.Fatalf("gus reads app: %v", err)
+	}
+}

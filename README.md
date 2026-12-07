@@ -68,7 +68,7 @@ O que já funciona:
 - Auditoria de tudo o que é administrativo.
 - **Memória do time** (v0.2, em andamento): notas de trabalho, decisões, gotchas, regras e fatos, com versões, redação de segredos e busca híbrida (texto, vetor e grafo, fundidos por RRF). Embeddings por qualquer API compatível com a da OpenAI (bloco `memory:` em [examples/fireguild.yaml](examples/fireguild.yaml)).
 
-As ferramentas MCP de memória e os hooks vêm nas próximas fatias da v0.2 (ver [roadmap](docs/spec/09-roadmap.md)).
+Os agentes usam a memória pelas ferramentas `session_context`, `memory_search`, `memory_record`, `working_note_append` e outras (lista em [05](docs/spec/05-memoria.md)). Os hooks e o conjunto de referência vêm nas próximas fatias da v0.2 (ver [roadmap](docs/spec/09-roadmap.md)).
 
 ### Primeiros passos
 

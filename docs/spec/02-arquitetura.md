@@ -74,10 +74,10 @@ flowchart TB
 4. Depois da aprovação, a skill é publicada e o digest muda. Os clientes veem a versão nova na próxima listagem (`ttlMs`).
 
 ### C. Memória de um dia de trabalho
-1. Durante o dia, o agente anota a memória de trabalho (`memoria_trabalho_anotar`), e os hooks enviam eventos da sessão.
+1. Durante o dia, o agente anota a memória de trabalho (`working_note_append`), e os hooks enviam eventos da sessão.
 2. Quando um PR é mergeado, o webhook dispara um resumo do diff, ligado ao commit, ao card e ao autor (episódico).
 3. À noite, a consolidação transforma episódios em conhecimento semântico (decisões, gotchas, regras) como propostas, que passam pela curadoria (ver 06).
-4. No dia seguinte, `contexto_inicio_sessao` entrega ao agente o que importa para aquele projeto.
+4. No dia seguinte, `session_context` entrega ao agente o que importa para aquele projeto.
 
 ## Stack proposta
 

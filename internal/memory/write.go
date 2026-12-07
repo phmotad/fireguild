@@ -115,7 +115,7 @@ func (s *Service) Record(ctx context.Context, p identity.Principal, in Input) (R
 		switch {
 		case !prov.HasEvidence():
 			status = StatusDraft
-			res.Notes = append(res.Notes, "no evidence given (commit, PR, card, file, URL, session or a justification): kept as a draft, out of search until a curator approves it")
+			res.Notes = append(res.Notes, "no evidence given (commit, PR, card, file, URL or a justification): kept as a draft, out of search until a curator approves it")
 		case in.Kind == "rule" && !maintains(p, sc):
 			status = StatusDraft
 			res.Notes = append(res.Notes, "rules need a maintainer of their scope: kept as a draft for review")
@@ -272,7 +272,7 @@ func (s *Service) addSource(ctx context.Context, id string, prov Provenance) (It
 		return Item{}, err
 	}
 	if len(it.Provenance.Sources) < maxSources {
-		it.Provenance.Sources = append(it.Provenance.Sources, prov)
+		it.Provenance.Sources = append(it.Provenance.Sources, prov.source())
 	}
 	pj, _ := json.Marshal(it.Provenance)
 	now := s.now().Unix()

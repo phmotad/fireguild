@@ -166,7 +166,7 @@ func (pn *Panel) member(h func(*req) error) func(*req) error {
 			return nil
 		}
 		// The person acts in the browser; review rights still follow their roles.
-		p.Scopes = []string{identity.ScopeSkillsRead, identity.ScopeSkillsPropose, identity.ScopeSkillsReview}
+		p.Scopes = []string{identity.ScopeSkillsRead, identity.ScopeSkillsPropose, identity.ScopeSkillsReview, identity.ScopeMemoryRead, identity.ScopeMemoryWrite}
 		q.p = p
 		if q.rt, err = pn.Org(q.org); err != nil {
 			return err

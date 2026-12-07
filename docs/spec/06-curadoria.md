@@ -36,7 +36,7 @@ draft ──aprovação──> active ──sinal de problema──> needs_revie
 | **Validade contra o código** | O item cita um arquivo ou símbolo que não existe mais no HEAD, ou que mudou muito desde o `commit_sha` de origem | Item para `needs_review` |
 | **Envelhecimento** | Sem recuperação em 90 dias e confiança abaixo de 0,5 | Arquivar |
 | **Promover** | O mesmo padrão em 3 ou mais sessões ou PRs | Propor uma regra (camada `team`) ou uma skill (vai para o hub de skills, 03) |
-| **Feedback negativo** | `memoria_feedback` marcando "errado" ou "desatualizado" | Item para `needs_review`, com o comentário |
+| **Feedback negativo** | `memory_feedback` marcando "errado" ou "desatualizado" | Item para `needs_review`, com o comentário |
 
 O curador **só propõe**. Quem aplica é a política de risco abaixo.
 

@@ -4,9 +4,9 @@
 
 | Camada | O que guarda | Vida útil | Quem escreve |
 |---|---|---|---|
-| **Trabalho** (curto prazo) | O que a pessoa está fazendo agora: notas da sessão, tarefa atual, próximos passos | Dia ou semana, depois é consolidada | O agente, durante a sessão (`memoria_trabalho_anotar`), e os hooks |
+| **Trabalho** (curto prazo) | O que a pessoa está fazendo agora: notas da sessão, tarefa atual, próximos passos | Dia ou semana, depois é consolidada | O agente, durante a sessão (`working_note_append`), e os hooks |
 | **Episódica** | O que aconteceu: sessões, commits, PRs, cards, conversas, ligados por hash e id | Longa, com resumo e arquivamento progressivos | Ingestão (hooks e webhooks) e o resumidor de PR |
-| **Semântica e procedural** | O que o time sabe: decisões, gotchas, regras, fatos do domínio, conhecimento sobre módulos | Longa, enquanto for válido | Consolidação (como proposta) e agentes (`memoria_registrar`), sempre passando pela curadoria (06) |
+| **Semântica e procedural** | O que o time sabe: decisões, gotchas, regras, fatos do domínio, conhecimento sobre módulos | Longa, enquanto for válido | Consolidação (como proposta) e agentes (`memory_record`), sempre passando pela curadoria (06) |
 
 A memória de trabalho é um **documento markdown por pessoa, por projeto e por dia**, guardado no hub. Ela é privada para a pessoa por padrão, e o time vê um resumo. Na consolidação, o que importa sobe para a memória episódica e para a semântica.
 
@@ -59,7 +59,7 @@ events  (bruto, append-only, com retenção configurável)
 | Gravação | Status inicial |
 |---|---|
 | Nota de trabalho, episódio | `active` |
-| Item semântico com evidência (commit, PR, card, arquivo, URL, sessão ou uma justificativa) | `active` |
+| Item semântico com evidência (commit, PR, card, arquivo, URL ou uma justificativa; a sessão e o cliente dizem de onde veio, não por que é verdade, e não contam) | `active` |
 | Item semântico sem evidência | `draft`, fora da busca padrão |
 | Regra gravada por quem não mantém o escopo (mantenedor do projeto ou do time, admin da org) | `draft` |
 | Quase-duplicata | `draft`, com aresta `near_duplicate_of` |
@@ -109,7 +109,7 @@ consulta
 
 ## Montagem de contexto
 
-`contexto_inicio_sessao(projeto)` devolve um pacote com orçamento de tokens configurável (padrão: 2.000):
+`session_context(project)` devolve um pacote com orçamento de tokens configurável (padrão: 2.000):
 
 1. as regras obrigatórias da organização e do time (camada `org` e `required`);
 2. a memória de trabalho da pessoa das últimas 48 h nesse projeto;
@@ -120,15 +120,19 @@ Cada item vem com o id, para o agente citar e para o hub contar `useful_count` q
 
 ## Ferramentas MCP de memória
 
+Os nomes seguem o código (D3). Exigem os escopos `memory:read` (leitura) e `memory:write` (escrita), que fazem parte do padrão de um token pessoal.
+
 | Ferramenta | Descrição |
 |---|---|
-| `contexto_inicio_sessao` | Pacote de contexto descrito acima |
-| `memoria_buscar` | Busca híbrida com filtros (`tipo`, `projeto`, `desde`) |
-| `memoria_ler` | Item completo, com origem, versões e arestas |
-| `memoria_registrar` | Grava decisão, gotcha, fato ou regra como `draft`, com evidência obrigatória |
-| `memoria_trabalho_anotar` | Anexa à nota de trabalho do dia |
-| `memoria_trabalho_ler` | Lê a nota de trabalho (da pessoa, ou o resumo do time) |
-| `memoria_feedback` | Marca um item como útil, errado ou desatualizado, o que alimenta a curadoria |
+| `session_context` | Pacote de contexto descrito acima, com as skills obrigatórias |
+| `memory_search` | Busca híbrida com filtros (`tipo`, `projeto`, `desde`) |
+| `memory_read` | Item completo, com origem, versões e arestas |
+| `memory_record` | Grava decisão, gotcha, regra, fato ou nota de módulo, com evidência. O status inicial segue a tabela de status acima; `supersedes` arquiva o item que este substitui |
+| `working_note_append` | Anexa à nota de trabalho do dia |
+| `working_note_read` | Lê as notas de trabalho da pessoa (o resumo do time vem com a consolidação) |
+| `memory_update` | Reescreve um item, guardando a versão anterior |
+| `memory_curate` | Para quem mantém o escopo: aprova um rascunho, manda para revisão ou arquiva |
+| `memory_feedback` | Marca um item como útil, errado ou desatualizado, o que alimenta a curadoria |
 
 ## Consolidação
 

@@ -18,7 +18,7 @@ import (
 	"github.com/phmotad/fireguild/internal/skills"
 )
 
-const instructions = `FireGuild serves your organization's shared skills.
+const instructions = `FireGuild serves your organization's shared skills and team memory.
 Before starting a task, call skills_search (or skills_list) to find a skill that covers it, then skills_read its SKILL.md and follow it.
 When you solve something your team will repeat, propose a skill with skills_propose. Proposals in your own layer (user:<you>) may be published right away; team, project and org proposals wait for review.
 Call whoami to see your role, teams and the session's project, and projects_list for the projects you can work on.`
@@ -127,7 +127,7 @@ type projectsOut struct {
 // according to the token's scopes, so a read-only token never sees propose
 // or review tools.
 func (h *Hub) newMCPServer(org *Org, p identity.Principal) *mcp.Server {
-	srv := mcp.NewServer(&mcp.Implementation{Name: "fireguild", Version: Version}, &mcp.ServerOptions{Instructions: instructions})
+	srv := mcp.NewServer(&mcp.Implementation{Name: "fireguild", Version: Version}, &mcp.ServerOptions{Instructions: instructions + memoryInstructions})
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "whoami",
@@ -165,6 +165,7 @@ func (h *Hub) newMCPServer(org *Org, p identity.Principal) *mcp.Server {
 	if p.HasScope(identity.ScopeSkillsPropose) {
 		addProposeTool(srv, org, p)
 	}
+	h.addMemoryTools(srv, org, p)
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "skills_proposals",

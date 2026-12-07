@@ -70,6 +70,8 @@ var scopeHelp = map[string]string{
 	identity.ScopeSkillsRead:    "Read the skills that apply to you.",
 	identity.ScopeSkillsPropose: "Propose new skills and new versions.",
 	identity.ScopeSkillsReview:  "Approve or reject proposals you are allowed to review. Publishing affects your whole team.",
+	identity.ScopeMemoryRead:    "Read the team memory you can see: decisions, gotchas, rules, facts and your working notes.",
+	identity.ScopeMemoryWrite:   "Record decisions, gotchas, rules and facts, write your working notes and flag items.",
 	identity.ScopeAdmin:         "Administer the organization. Only owners and admins can grant it.",
 }
 

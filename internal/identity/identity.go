@@ -63,13 +63,15 @@ const (
 	ScopeSkillsPropose = "skills:propose"
 	ScopeSkillsReview  = "skills:review"
 	ScopeAdmin         = "admin"
+	ScopeMemoryRead    = "memory:read"
+	ScopeMemoryWrite   = "memory:write"
 )
 
 // AllScopes lists every valid scope.
-var AllScopes = []string{ScopeSkillsRead, ScopeSkillsPropose, ScopeSkillsReview, ScopeAdmin}
+var AllScopes = []string{ScopeSkillsRead, ScopeSkillsPropose, ScopeSkillsReview, ScopeMemoryRead, ScopeMemoryWrite, ScopeAdmin}
 
 // DefaultScopes is what a personal token gets unless more is asked for.
-var DefaultScopes = []string{ScopeSkillsRead, ScopeSkillsPropose}
+var DefaultScopes = []string{ScopeSkillsRead, ScopeSkillsPropose, ScopeMemoryRead, ScopeMemoryWrite}
 
 // ValidOrgRole reports whether r is an organization role.
 func ValidOrgRole(r string) bool {
