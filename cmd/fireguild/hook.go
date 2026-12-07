@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -13,11 +14,14 @@ import (
 	"github.com/phmotad/fireguild/internal/setup"
 )
 
-// cmdHook is a command hook for events that cannot use HTTP hooks (Claude
-// Code's SessionStart): it posts the hook JSON from stdin to the server and
-// prints the answer, which the agent adds to its context. It always exits
-// 0, so a slow or unreachable server never blocks the agent; problems go to
-// stderr.
+// cmdHook is a command hook, for clients without HTTP hooks (Cursor,
+// Codex) and events that cannot use them (Claude Code's SessionStart): it
+// posts the hook JSON from stdin to the server and prints the answer, which
+// the agent adds to its context. Without -project or -repo, the project
+// comes from the git remote of the folder the event names (cwd, or
+// Cursor's first workspace root), so one global hook serves every
+// repository. It always exits 0, so a slow or unreachable server never
+// blocks the agent; problems go to stderr.
 func cmdHook(in io.Reader, out, errOut io.Writer, args []string) error {
 	fs := flag.NewFlagSet("hook", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -55,6 +59,9 @@ func cmdHook(in io.Reader, out, errOut io.Writer, args []string) error {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
+	if *project == "" && *repo == "" {
+		*repo = eventRepo(body)
+	}
 	if *project != "" {
 		req.Header.Set("Fireguild-Project", *project)
 	} else if *repo != "" {
@@ -71,4 +78,23 @@ func cmdHook(in io.Reader, out, errOut io.Writer, args []string) error {
 	}
 	out.Write(answer)
 	return nil
+}
+
+// eventRepo is the git remote of the folder a hook event names.
+func eventRepo(body []byte) string {
+	var ev struct {
+		Cwd   string   `json:"cwd"`
+		Roots []string `json:"workspace_roots"`
+	}
+	if json.Unmarshal(body, &ev) != nil {
+		return ""
+	}
+	dir := ev.Cwd
+	if dir == "" && len(ev.Roots) > 0 {
+		dir = ev.Roots[0]
+	}
+	if dir == "" {
+		return ""
+	}
+	return setup.GitRemote(dir)
 }

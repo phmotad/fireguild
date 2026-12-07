@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -47,5 +49,34 @@ func TestHook(t *testing.T) {
 	}
 	if out, errOut := run("-server", "http://127.0.0.1:1", "-token-env", "FG_TEST_TOKEN", "-timeout", "2s"); out != "" || errOut == "" {
 		t.Fatalf("unreachable: %q %q", out, errOut)
+	}
+}
+
+// Without -project or -repo, the project comes from the event's folder.
+func TestHookFolderRepo(t *testing.T) {
+	var repo string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		repo = r.Header.Get("Fireguild-Repo")
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "git@github.com:acme/app.git"}} {
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Skipf("git: %v %s", err, out)
+		}
+	}
+	t.Setenv("FG_TEST_TOKEN", "tok")
+	slash := filepath.ToSlash(dir)
+	for client, body := range map[string]string{
+		"codex":  `{"hook_event_name":"UserPromptSubmit","session_id":"s","cwd":"` + slash + `"}`,
+		"cursor": `{"hook_event_name":"beforeSubmitPrompt","conversation_id":"c","workspace_roots":["` + slash + `"]}`,
+	} {
+		repo = ""
+		var out, errOut bytes.Buffer
+		cmdHook(strings.NewReader(body), &out, &errOut, []string{"-server", srv.URL, "-client", client, "-token-env", "FG_TEST_TOKEN"})
+		if repo != "git@github.com:acme/app.git" || errOut.Len() > 0 || out.Len() > 0 {
+			t.Fatalf("%s: repo %q, %q %q", client, repo, out.String(), errOut.String())
+		}
 	}
 }

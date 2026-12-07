@@ -75,7 +75,7 @@ O que já funciona:
 - Skills em camadas org → time → projeto → pessoa num repositório git, com busca BM25.
 - Propostas feitas pelos próprios agentes (cada uma vira um branch; aprovar faz merge), com revisão por quem mantém a camada e a regra dos quatro olhos.
 - Login por **OAuth 2.1** embutido: o agente abre o navegador no primeiro uso, a pessoa entra e consente. Detalhes em [04](docs/spec/04-gateway-auth-code-mode.md).
-- `fireguild setup`, que configura Claude Code, Cursor, Codex e Hermes na máquina do dev, e opcionalmente os hooks do Claude Code.
+- `fireguild setup`, que configura Claude Code, Cursor, Codex e Hermes na máquina do dev, e opcionalmente os hooks de Claude Code, Cursor e Codex.
 - **Painel** em `/panel/`: catálogo, fila de propostas com aprovação, memória (busca, curadoria e avaliação), projetos, times, membros, convites, tokens e auditoria, cada um com as permissões do [11](docs/spec/11-projetos-e-permissoes.md).
 - **Propostas como PR** no GitHub, GitLab ou Azure Repos, quando a org tem remoto: aprovar faz o merge lá, e o que é mergeado direto no forge chega ao hub sozinho.
 - **Backup e restauração** de tudo (banco, repositórios de skills, propostas e auditoria) com o servidor rodando.
@@ -90,9 +90,9 @@ O que já funciona:
 
 **Webhooks de git** (v0.3): quando um PR é mergeado no GitHub, GitLab ou Azure DevOps, o hub escreve um resumo dele (`pr_summary`) na memória do projeto do repositório, ligado aos arquivos, ao commit e ao card. Ligue na tela **Git webhooks** do painel ou com `fireguild webhooks enable -org acme -provider github`. Detalhes em [05](docs/spec/05-memoria.md).
 
-**Conectores** (v0.4, em andamento): owners e admins cadastram outros servidores MCP (tracker, monitoramento, documentação) e APIs HTTP descritas por OpenAPI, cujas operações viram ferramentas, na tela **Conectores** ou com `fireguild connectors`, ligam as ferramentas que os agentes podem chamar e as concedem a projetos, times ou pessoas. O hub chama o servidor com a conta de cada pessoa ("Conectar minha conta" por OAuth, ou uma chave pessoal) ou com a credencial da organização, sempre guardadas seladas e nunca com o token do agente, retém uma ferramenta se o servidor mudar a descrição dela, pede a aprovação da pessoa antes de ferramentas que escrevem e registra cada chamada. Perfis e `tools_search` evitam despejar centenas de ferramentas no agente. Servidores MCP locais (stdio) entram pelo `fireguild bridge`, que roda num container ao lado do hub. Com **Code Mode** (`FIREGUILD_CODE_MODE=true`), o agente escreve TypeScript que encadeia as ferramentas num sandbox (`code_run`) e recebe só o resultado. Detalhes em [04](docs/spec/04-gateway-auth-code-mode.md).
+**Conectores** (v0.4): owners e admins cadastram outros servidores MCP (tracker, monitoramento, documentação) e APIs HTTP descritas por OpenAPI, cujas operações viram ferramentas, na tela **Conectores** ou com `fireguild connectors`, ligam as ferramentas que os agentes podem chamar e as concedem a projetos, times ou pessoas. O hub chama o servidor com a conta de cada pessoa ("Conectar minha conta" por OAuth, ou uma chave pessoal) ou com a credencial da organização, sempre guardadas seladas e nunca com o token do agente, retém uma ferramenta se o servidor mudar a descrição dela, pede a aprovação da pessoa antes de ferramentas que escrevem e registra cada chamada. Perfis e `tools_search` evitam despejar centenas de ferramentas no agente. Servidores MCP locais (stdio) entram pelo `fireguild bridge`, que roda num container ao lado do hub. Com **Code Mode** (`FIREGUILD_CODE_MODE=true`), o agente escreve TypeScript que encadeia as ferramentas num sandbox (`code_run`) e recebe só o resultado. Detalhes em [04](docs/spec/04-gateway-auth-code-mode.md).
 
-Os agentes usam a memória pelas ferramentas `session_context`, `memory_search`, `memory_record`, `working_note_append` e outras (lista em [05](docs/spec/05-memoria.md)). Com os **hooks do Claude Code** (`fireguild setup -hooks`), o hub grava os eventos da sessão, já sem segredos, e no fim dela um resumo privado (o que foi pedido, arquivos, comandos, falhas). No início de cada sessão o agente recebe o contexto do projeto.
+Os agentes usam a memória pelas ferramentas `session_context`, `memory_search`, `memory_record`, `working_note_append` e outras (lista em [05](docs/spec/05-memoria.md)). Com os **hooks** do Claude Code, do Cursor ou do Codex (`fireguild setup -hooks`), o hub grava os eventos da sessão, já sem segredos, e no fim dela um resumo privado (o que foi pedido, arquivos, comandos, falhas). No início de cada sessão o agente recebe o contexto do projeto.
 
 No painel, **Memória** mostra o que o time sabe, com busca, histórico, feedback e a fila de revisão de quem cura. A qualidade da busca é medida por um **conjunto de referência**: perguntas reais e os itens que deveriam responder, que entram sozinhas quando alguém marca um item como útil para uma pergunta. `fireguild eval run -org acme` mede hit@5 e MRR e compara com a rodada anterior (detalhes em [06](docs/spec/06-curadoria.md)).
 
@@ -130,11 +130,11 @@ Na máquina do dev, dentro do repositório:
 fireguild setup -server https://guild.exemplo.com              # Claude Code e Cursor
 fireguild setup -server https://guild.exemplo.com -clients codex -project site
 fireguild setup -server https://guild.exemplo.com -dry-run     # só mostra
-fireguild setup -server https://guild.exemplo.com -clients claude-code -hooks   # com hooks
+fireguild setup -server https://guild.exemplo.com -clients claude-code,cursor,codex -hooks   # com hooks
 fireguild setup -server https://guild.exemplo.com -clients hermes -project site # Hermes
 ```
 
-Hooks e Hermes não fazem login pelo navegador: leem o token de `$FIREGUILD_TOKEN`. Crie um no painel (Tokens) com `memory:write` e defina a variável no seu perfil de shell (ou em `~/.hermes/.env`). Os hooks ficam em `.claude/settings.local.json`, que não vai para o git.
+Hooks e Hermes não fazem login pelo navegador: leem o token de `$FIREGUILD_TOKEN`. Crie um no painel (Tokens) com `memory:write` e defina a variável no seu perfil de shell (ou em `~/.hermes/.env`). Os hooks ficam em arquivos pessoais, fora do git: `.claude/settings.local.json` no projeto, `~/.cursor/hooks.json` e `~/.codex/hooks.json`. Os dois últimos servem todas as pastas: o projeto sai do `git remote` de cada uma.
 
 O setup grava o endpoint e o header `Fireguild-Repo` (tirado do `git remote`); o hub acha o projeto pelo repositório. Nenhum token vai para arquivo: o agente faz login OAuth no primeiro uso. Para hooks, CI ou clientes sem OAuth, crie um token (`fireguild tokens new -org acme -user ana -name ci -ttl 90d`) e use `-token-env FIREGUILD_TOKEN`, que faz a config ler o token da variável.
 

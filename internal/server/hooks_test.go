@@ -110,3 +110,86 @@ func TestHooks(t *testing.T) {
 		t.Fatalf("no session: %d", resp.StatusCode)
 	}
 }
+
+// TestHooksCursorAndCodex: their payloads become the same session items.
+func TestHooksCursorAndCodex(t *testing.T) {
+	f := setup(t)
+	post := func(client string, body map[string]any) (int, string) {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		req, _ := http.NewRequest(http.MethodPost, f.srv.URL+"/hooks/"+client, bytes.NewReader(b))
+		req.Header.Set("Authorization", "Bearer "+f.tokens["ana"])
+		req.Header.Set(HeaderProject, "app")
+		resp, err := http.DefaultClient.Do(req)
+		must(t, err)
+		out, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		return resp.StatusCode, string(out)
+	}
+	ana, err := f.hub.Store.Principal("acme", "ana")
+	must(t, err)
+	_, err = f.hub.Memory.Record(t.Context(), ana, memory.Input{Kind: "gotcha", Project: "app", Title: "Checkout needs the sandbox flag",
+		Body: "Run checkout tests with SANDBOX=1.", Provenance: memory.Provenance{Evidence: "CI"}})
+	must(t, err)
+
+	cursor := func(name string, extra map[string]any) map[string]any {
+		m := map[string]any{"hook_event_name": name, "conversation_id": "cur-1", "workspace_roots": []any{"/home/ana/app"}, "user_email": "ana@example.com"}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+	code, body := post("cursor", cursor("sessionStart", map[string]any{"session_id": "cur-1"}))
+	var ctx struct {
+		AdditionalContext string `json:"additional_context"`
+	}
+	must(t, json.Unmarshal([]byte(body), &ctx))
+	if code != http.StatusOK || !strings.Contains(ctx.AdditionalContext, "sandbox flag") {
+		t.Fatalf("cursor sessionStart: %d %s", code, body)
+	}
+	for _, e := range []map[string]any{
+		cursor("beforeSubmitPrompt", map[string]any{"prompt": "speed up the cursor checkout"}),
+		cursor("afterFileEdit", map[string]any{"file_path": "/home/ana/app/cart.go", "edits": []any{map[string]any{"old_string": "a", "new_string": "b"}}}),
+		cursor("afterShellExecution", map[string]any{"command": "go test ./cart", "output": "PRIVATE-OUTPUT"}),
+		cursor("stop", map[string]any{"status": "completed"}),
+		cursor("sessionEnd", map[string]any{"session_id": "cur-1", "reason": "completed"}),
+	} {
+		if code, body := post("cursor", e); code != http.StatusNoContent {
+			t.Fatalf("cursor %v: %d %s", e["hook_event_name"], code, body)
+		}
+	}
+	hits, err := f.hub.Memory.Search(t.Context(), ana, memory.Query{Text: "cursor checkout", Kinds: []string{"session"}})
+	must(t, err)
+	if len(hits) != 1 {
+		t.Fatalf("cursor session: %+v", hits)
+	}
+	d, err := f.hub.Memory.Get(t.Context(), ana, hits[0].ID)
+	must(t, err)
+	if !strings.Contains(d.Item.Body, "cart.go") || !strings.Contains(d.Item.Body, "go test ./cart") || !strings.HasPrefix(d.Item.Body, "cursor,") {
+		t.Fatalf("cursor summary: %s", d.Item.Body)
+	}
+
+	// Codex: Claude Code's shape, no SessionEnd; its context answer is Claude Code's.
+	codex := func(name string, extra map[string]any) map[string]any {
+		m := map[string]any{"hook_event_name": name, "session_id": "cdx-1", "cwd": "/home/ana/app", "turn_id": "t1", "model": "gpt"}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+	if code, body := post("codex", codex("SessionStart", map[string]any{"source": "startup"})); code != http.StatusOK || !strings.Contains(body, `"additionalContext"`) {
+		t.Fatalf("codex SessionStart: %d %s", code, body)
+	}
+	post("codex", codex("UserPromptSubmit", map[string]any{"prompt": "rename the codex module"}))
+	post("codex", codex("PostToolUse", map[string]any{"tool_name": "apply_patch", "tool_input": map[string]any{"command": "*** Begin Patch\n*** Update File: mod.py\n@@\n-a\n+b\n*** End Patch"}, "tool_response": "Success"}))
+	res, err := f.hub.Memory.SummarizeSession(t.Context(), ana, "cdx-1")
+	must(t, err)
+	if res == nil || !strings.Contains(res.Item.Body, "mod.py") || strings.Contains(res.Item.Body, "Failures") {
+		t.Fatalf("codex summary: %+v", res)
+	}
+	var stored string
+	must(t, f.hub.Store.DB().QueryRow(`SELECT string_agg(payload::text, ' ') FROM memory_events`).Scan(&stored))
+	if strings.Contains(stored, "ana@example.com") || strings.Contains(stored, "PRIVATE-OUTPUT") || strings.Contains(stored, "Begin Patch") {
+		t.Fatalf("stored: %s", stored)
+	}
+}

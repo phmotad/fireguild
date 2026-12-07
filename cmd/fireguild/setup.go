@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -20,7 +21,7 @@ func cmdSetup(out io.Writer, args []string) error {
 	profile := fs.String("profile", "", "connector tool profile the sessions list up front (Fireguild-Profile)")
 	tokenEnv := fs.String("token-env", "", "environment variable holding a token; empty means sign in with OAuth")
 	dryRun := fs.Bool("dry-run", false, "show what would change without writing")
-	hooks := fs.Bool("hooks", false, "also install Claude Code hooks that record sessions (needs a token in -token-env, default "+setup.DefaultTokenEnv+")")
+	hooks := fs.Bool("hooks", false, "also install hooks that record sessions, for Claude Code, Cursor and Codex (needs a token in -token-env, default "+setup.DefaultTokenEnv+")")
 	if err := fs.Parse(args); err != nil {
 		return fmt.Errorf("setup: %w", err)
 	}
@@ -61,13 +62,28 @@ func cmdSetup(out io.Writer, args []string) error {
 			return err
 		}
 		changes = append(changes, ch)
-		if *hooks && strings.TrimSpace(c) == "claude-code" {
-			hk, err := setup.ClaudeCodeHooks(*dir, opts)
-			if err != nil {
-				return err
-			}
-			changes = append(changes, hk)
+		if !*hooks {
+			continue
 		}
+		var hk setup.Change
+		switch strings.TrimSpace(c) {
+		case "claude-code":
+			hk, err = setup.ClaudeCodeHooks(*dir, opts)
+		case "cursor":
+			hk, err = setup.CursorHooks(home, opts)
+		case "codex":
+			hk, err = setup.CodexHooks(setup.CodexHome(home), opts)
+		default:
+			continue
+		}
+		if errors.Is(err, setup.ErrNoCommand) {
+			fmt.Fprintf(out, "%s hooks: skipped: %v\n", strings.TrimSpace(c), err)
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("%s hooks: %w", strings.TrimSpace(c), err)
+		}
+		changes = append(changes, hk)
 	}
 
 	fmt.Fprintf(out, "FireGuild endpoint: %s\n", endpoint)

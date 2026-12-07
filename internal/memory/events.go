@@ -49,7 +49,7 @@ const (
 
 // dropped are payload fields never stored: local paths of the agent's own
 // files, and tool output, which can hold whole files and command output.
-var dropped = []string{"transcript_path", "tool_response", "agent_transcript_path"}
+var dropped = []string{"transcript_path", "tool_response", "agent_transcript_path", "user_email"}
 
 // bulky are tool_input fields that carry file content: only their size is kept.
 var bulky = []string{"content", "new_string", "old_string", "new_source", "edits"}
@@ -213,7 +213,7 @@ type summary struct {
 }
 
 // editTools change files; their file_path is what the session touched.
-var editTools = []string{"Write", "Edit", "MultiEdit", "NotebookEdit"}
+var editTools = []string{"Write", "Edit", "MultiEdit", "NotebookEdit", "apply_patch"}
 
 func summarize(evs []storedEvent) *summary {
 	var prompts, commands, files, failed []string
@@ -250,6 +250,12 @@ func summarize(evs []storedEvent) *summary {
 			if slices.Contains(editTools, name) {
 				for _, k := range []string{"file_path", "notebook_path"} {
 					if f, _ := in[k].(string); f != "" {
+						files = append(files, relPath(cwd, f))
+					}
+				}
+				list, _ := in["files"].([]any) // Codex's apply_patch
+				for _, x := range list {
+					if f, _ := x.(string); f != "" {
 						files = append(files, relPath(cwd, f))
 					}
 				}

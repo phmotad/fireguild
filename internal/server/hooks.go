@@ -20,7 +20,8 @@ const maxHookBody = 1 << 20
 var clientName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 
 // hooks receives agent hook calls (POST /hooks/{client}): Claude Code sends
-// the same JSON its command hooks get on stdin. Events are trimmed and
+// the same JSON its command hooks get on stdin; Cursor's and Codex's are
+// turned into that shape first. Events are trimmed and
 // redacted before they are stored. SessionStart answers with the session
 // context, which Claude Code adds to the conversation; every other event
 // gets an empty 204. A failure never blocks the agent: Claude Code treats
@@ -51,6 +52,7 @@ func (h *Hub) hooks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the body must be the hook's JSON", http.StatusBadRequest)
 		return
 	}
+	raw = memory.NormalizeEvent(client, raw)
 	typ, _ := raw["hook_event_name"].(string)
 	if !memory.KnownEvent(typ) {
 		w.WriteHeader(http.StatusNoContent) // hooks the hub does not keep
@@ -81,11 +83,15 @@ func (h *Hub) hooks(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		text := "# FireGuild team memory\n\n" + pack.Markdown()
+		answer := map[string]any{"hookSpecificOutput": map[string]any{
+			"hookEventName": memory.EventSessionStart, "additionalContext": text,
+		}}
+		if client == memory.ClientCursor {
+			answer = map[string]any{"additional_context": text}
+		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"hookSpecificOutput": map[string]any{
-			"hookEventName":     memory.EventSessionStart,
-			"additionalContext": "# FireGuild team memory\n\n" + pack.Markdown(),
-		}})
+		json.NewEncoder(w).Encode(answer)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

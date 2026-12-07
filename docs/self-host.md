@@ -66,7 +66,7 @@ Cada pessoa instala o binário `fireguild` na própria máquina (baixe da [pági
 fireguild setup -server https://guild.suaempresa.com
 ```
 
-Isso configura Claude Code e Cursor (use `-clients codex` ou `-clients hermes` para os outros, e `-hooks` para os hooks do Claude Code). Nenhum token vai para arquivo: o agente faz login pelo navegador no primeiro uso.
+Isso configura Claude Code e Cursor (use `-clients codex` ou `-clients hermes` para os outros, e `-hooks` para os hooks de Claude Code, Cursor e Codex, que gravam as sessões na memória). Nenhum token vai para arquivo: o agente faz login pelo navegador no primeiro uso.
 
 Sem o binário, configure o cliente MCP à mão: endpoint `https://guild.suaempresa.com/mcp`, com OAuth.
 

@@ -123,7 +123,12 @@ func TestCodeMode(t *testing.T) {
 	}
 	runs, err := f.hub.Connect.Runs(context.Background(), "acme", 10)
 	must(t, err)
-	if len(runs) != 2 || runs[1].ID != out.RunID || runs[1].Status != "ok" || runs[1].Calls != 2 || runs[0].Status != "error" || runs[1].User != "ana" {
+	// Both runs may fall in the same second: find each by its id.
+	byStatus := map[string]connect.Run{}
+	for _, r := range runs {
+		byStatus[r.Status] = r
+	}
+	if ok := byStatus["ok"]; len(runs) != 2 || ok.ID != out.RunID || ok.Calls != 2 || ok.User != "ana" || byStatus["error"].ID == "" {
 		t.Fatalf("runs: %+v", runs)
 	}
 	if _, page := bob.get("/panel/o/acme/connectors"); !strings.Contains(page, "Code runs") || !strings.Contains(page, "from code") || !strings.Contains(page, "ops__getStatus({ service: s })") {

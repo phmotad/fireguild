@@ -96,6 +96,16 @@ Regras de ingestão:
 - **Resumo da sessão:** no `SessionEnd` o hub monta um item `session` (episódico, `private`, no projeto da sessão) com o que foi pedido, os arquivos alterados, os comandos, as falhas e as ferramentas usadas. O resumo é determinístico, sem modelo. Uma sessão retomada é resumida de novo só com os eventos novos. Sessões sem `SessionEnd` (terminal fechado) são resumidas pela varredura depois de 2 horas paradas.
 - **Retenção:** os eventos brutos são apagados depois de `memory.events_retention` (padrão 90 dias). Os resumos ficam.
 
+### Hooks de Cursor e Codex (v0.4)
+
+*Implementado em `internal/memory/clients.go`, `internal/setup/hooks_more.go` e `fireguild hook`.*
+
+- **Só hooks de comando:** os dois clientes rodam um comando por evento, então todos passam por `fireguild hook -client cursor|codex`, que posta em `/hooks/cursor` ou `/hooks/codex` e sai antes do tempo limite do cliente. Hub fora do ar ou token ausente nunca travam o agente.
+- **Onde ficam:** no arquivo pessoal de cada cliente, nunca no repositório: `~/.cursor/hooks.json` e `hooks.json` na pasta do Codex (`$CODEX_HOME`, senão `~/.codex`). Um arquivo serve todas as pastas, então o comando não leva o repositório: ele lê a pasta do evento (`cwd` no Codex, a primeira de `workspace_roots` no Cursor) e manda o `git remote` dela como `Fireguild-Repo`. Com `setup -project`, toda sessão vai para esse projeto. Rodar o setup de novo troca os hooks do FireGuild e mantém os outros.
+- **Cursor:** `sessionStart`, `beforeSubmitPrompt`, `afterFileEdit`, `afterShellExecution`, `preCompact` e `sessionEnd` viram os eventos de sempre (`afterFileEdit` como `Edit`, `afterShellExecution` como `Bash`), com a conversa como sessão. O e-mail do usuário, a saída do terminal e os anexos são descartados antes de gravar. No `sessionStart` o hub responde `additional_context` com o contexto do projeto.
+- **Codex:** `SessionStart`, `UserPromptSubmit`, `PostToolUse` (só `Bash` e `apply_patch`) e `PreCompact`, já no formato do Claude Code. A saída das ferramentas não é gravada (o Codex manda texto mesmo quando deu certo), e do `apply_patch` ficam só os arquivos do patch. O Codex não tem fim de sessão: a sessão é resumida pela varredura depois de 2 horas parada. O `SessionStart` também dispara depois de uma compactação, e o contexto volta.
+- **Token:** o mesmo `$FIREGUILD_TOKEN` (ou `-token-env`). O cliente precisa enxergar a variável: num app aberto pelo menu, ela vem do ambiente do sistema, não do perfil do shell.
+
 ### Consolidação diária (v0.3)
 
 *Implementado em `internal/consolidate`, `internal/memory/consolidation.go`, no painel em Memória → Revisão e em `fireguild consolidate`.*

@@ -2,6 +2,7 @@ package setup
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -174,5 +175,86 @@ func TestHermes(t *testing.T) {
 	ch, err := Hermes(t.TempDir(), Options{Endpoint: "http://localhost:8080/mcp", TokenEnv: "FG"})
 	if err != nil || !strings.Contains(string(ch.After), "Bearer ${FG}") || !strings.Contains(ch.Note, "no project") {
 		t.Fatalf("%s %v", ch.After, err)
+	}
+}
+
+func TestCursorAndCodexHooks(t *testing.T) {
+	home := t.TempDir()
+	cursor := filepath.Join(home, ".cursor", "hooks.json")
+	codex := filepath.Join(home, ".codex", "hooks.json")
+	os.MkdirAll(filepath.Dir(cursor), 0o755)
+	os.MkdirAll(filepath.Dir(codex), 0o755)
+	os.WriteFile(cursor, []byte(`{"version":1,"hooks":{"afterFileEdit":[{"command":"./hooks/format.sh"}]}}`), 0o644)
+	os.WriteFile(codex, []byte(`{"hooks":{"PostToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"audit.sh"}]}]}}`), 0o644)
+	o := Options{Endpoint: "https://guild.example.com/mcp", Repo: "git@github.com:acme/app.git", Command: `C:\tools\fireguild.exe`, TokenEnv: "MY_TOKEN"}
+	for range 2 { // twice: ours once
+		for _, f := range []func() (Change, error){
+			func() (Change, error) { return CursorHooks(home, o) },
+			func() (Change, error) { return CodexHooks(filepath.Join(home, ".codex"), o) },
+		} {
+			ch, err := f()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := Apply(ch); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	want := func(client, timeout string) string {
+		return "C:/tools/fireguild.exe hook -server https://guild.example.com -client " + client + " -timeout " + timeout + " -token-env MY_TOKEN"
+	}
+
+	var cur struct {
+		Version int                         `json:"version"`
+		Hooks   map[string][]map[string]any `json:"hooks"`
+	}
+	b, _ := os.ReadFile(cursor)
+	if err := json.Unmarshal(b, &cur); err != nil {
+		t.Fatal(err)
+	}
+	if cur.Version != 1 || len(cur.Hooks["afterFileEdit"]) != 2 || cur.Hooks["afterFileEdit"][0]["command"] != "./hooks/format.sh" {
+		t.Fatalf("cursor keeps its hooks: %s", b)
+	}
+	for _, ev := range []string{"sessionStart", "beforeSubmitPrompt", "afterShellExecution", "preCompact", "sessionEnd"} {
+		if len(cur.Hooks[ev]) != 1 {
+			t.Fatalf("cursor %s: %s", ev, b)
+		}
+	}
+	if got := cur.Hooks["sessionStart"][0]["command"]; got != want("cursor", "9s") {
+		t.Fatalf("cursor command: %v", got)
+	}
+	if strings.Contains(string(b), "acme/app") {
+		t.Fatal("a personal hooks file serves every folder: no repo in it")
+	}
+
+	var cdx struct {
+		Hooks map[string][]struct {
+			Matcher string           `json:"matcher"`
+			Hooks   []map[string]any `json:"hooks"`
+		} `json:"hooks"`
+	}
+	b, _ = os.ReadFile(codex)
+	if err := json.Unmarshal(b, &cdx); err != nil {
+		t.Fatal(err)
+	}
+	post := cdx.Hooks["PostToolUse"]
+	if len(post) != 2 || post[0].Hooks[0]["command"] != "audit.sh" || post[1].Matcher != "Bash|apply_patch" {
+		t.Fatalf("codex PostToolUse: %s", b)
+	}
+	if h := post[1].Hooks[0]; h["type"] != "command" || h["command"] != want("codex", "4s") {
+		t.Fatalf("codex hook: %v", h)
+	}
+	if len(cdx.Hooks["SessionStart"]) != 1 || len(cdx.Hooks["UserPromptSubmit"]) != 1 || cdx.Hooks["SessionEnd"] != nil {
+		t.Fatalf("codex events: %s", b)
+	}
+
+	// A chosen project goes into the command; a path with spaces is quoted.
+	ch, err := CursorHooks(t.TempDir(), Options{Endpoint: o.Endpoint, Project: "app", Command: "/opt/my tools/fireguild"})
+	if err != nil || !strings.Contains(string(ch.After), `\"/opt/my tools/fireguild\" hook -server https://guild.example.com -client cursor -timeout 9s -project app`) {
+		t.Fatalf("project: %v %s", err, ch.After)
+	}
+	if _, err := CodexHooks(t.TempDir(), Options{Endpoint: o.Endpoint}); !errors.Is(err, ErrNoCommand) {
+		t.Fatalf("no binary: %v", err)
 	}
 }

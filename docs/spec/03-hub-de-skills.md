@@ -85,7 +85,7 @@ No primeiro uso, `fireguild setup` (ou a skill `onboarding` pelo próprio agente
 
 1. Faz login por OAuth e escolhe a organização e o time.
 2. Configura a entrada MCP no cliente: Claude Code, Cursor, Codex ou Hermes.
-3. Instala os hooks de ciclo de vida, se a pessoa aceitar (`-hooks`, ver 05). Hoje: Claude Code.
+3. Instala os hooks de ciclo de vida, se a pessoa aceitar (`-hooks`, ver 05): Claude Code, Cursor e Codex.
 4. Faz uma entrevista curta para gerar o perfil pessoal na camada `user`: stack preferida, estilo de commit, idioma, nível de autonomia desejado e o que o agente deve sempre perguntar antes.
 5. Mostra as regras obrigatórias da organização, que não podem ser alteradas.
 
