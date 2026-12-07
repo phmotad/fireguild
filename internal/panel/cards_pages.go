@@ -10,11 +10,9 @@ const cardsTemplates = `
 <input name="label" type="text" placeholder="label" value="{{$d.Filter.Label}}" aria-label="Label"><input name="q" type="search" placeholder="Search titles and text" value="{{$d.Filter.Text}}" aria-label="Search">
 <label class="muted" style="align-self:center"><input type="checkbox" name="archived" value="1"{{if $d.Filter.Archived}} checked{{end}}> archived</label><button type="submit">Filter</button></form>
 
-<div class="board" role="list">{{range $d.Columns}}{{$col := .}}<section class="column" role="listitem" aria-label="{{.Name}}">
-<h2>{{.Name}} <span class="muted">{{len (index $d.ByColumn .ID)}}</span>{{if .Done}} <span class="badge ok">done</span>{{end}}</h2>
-{{range index $d.ByColumn .ID}}<a class="kcard" href="/panel/o/{{$.Org}}/cards/{{.Ref}}"><span class="muted">{{.Ref}}</span> {{.Title}}
-<span class="kmeta">{{if .Assignee}}<span class="badge">@{{.Assignee}}</span>{{end}}{{range .Labels}} <span class="badge">{{.}}</span>{{end}}</span></a>
-{{else}}<p class="muted" style="margin:4px 0">No cards.</p>{{end}}</section>{{end}}</div>
+<div class="board" role="list" data-board data-org="{{.Org}}" data-project="{{$d.Project}}" data-csrf="{{.CSRF}}" data-write="{{if $d.CanWrite}}1{{end}}">{{template "board" .}}</div>
+{{if $d.CanWrite}}<p class="muted" style="font-size:13px">Drag a card to move it; the board updates by itself when anyone (or an agent) changes it. Without a mouse, open the card and use its move buttons.</p>{{end}}
+<script src="/panel/static/board.js" defer></script>
 
 {{if $d.CanWrite}}<form class="card" method="post" style="margin-top:16px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="create"><input type="hidden" name="project" value="{{$d.Project}}">
 <h3 style="margin:0 0 8px;font-size:15px">New card in {{$d.Project}}</h3>
@@ -36,6 +34,13 @@ const cardsTemplates = `
 {{range $d.Columns}}<option value="{{.ID}}"{{if eq .ID $d.MergeColumn}} selected{{end}}>{{.Name}}</option>{{end}}<option value=""{{if eq $d.MergeColumn ""}} selected{{end}}>nowhere: leave it</option></select></div><button type="submit">Save</button></form></details>{{end}}
 {{end}}
 {{template "foot"}}{{end}}
+
+{{define "board"}}{{$d := .D}}{{range $d.Columns}}<section class="column" role="listitem" aria-label="{{.Name}}" data-column="{{.ID}}">
+<h2>{{.Name}} <span class="muted">{{len (index $d.ByColumn .ID)}}</span>{{if .Done}} <span class="badge ok">done</span>{{end}}</h2>
+<div class="cards">{{range index $d.ByColumn .ID}}{{$b := index $d.Board .Number}}<a class="kcard" href="/panel/o/{{$.Org}}/cards/{{.Ref}}" data-ref="{{.Ref}}"><span class="muted">{{.Ref}}</span> {{.Title}}
+<span class="kmeta">{{if .Assignee}}<span class="badge">@{{.Assignee}}</span>{{end}}{{range .Labels}} <span class="badge">{{.}}</span>{{end}}</span>
+{{if $b}}<span class="kmeta">{{if $b.Working}}<span class="badge ok" title="agent sessions working on it now">● {{join $b.Working ", "}}</span> {{end}}{{if $b.PR}}<span class="badge{{if eq $b.PR.State "merged"}} ok{{end}}" title="{{$b.PR.Title}}">PR {{$b.PR.State}}</span> {{end}}{{if $b.Branch}}<code>{{$b.Branch}}</code>{{end}}</span>{{end}}</a>
+{{end}}</div>{{if not (index $d.ByColumn .ID)}}<p class="muted empty" style="margin:4px 0">No cards.</p>{{end}}</section>{{end}}{{end}}
 
 {{define "card"}}{{template "head" .}}{{$d := .D}}{{$c := $d.C}}
 <p class="muted"><a href="/panel/o/{{.Org}}/cards?project={{$c.Project}}">Cards</a> / {{$c.Project}}</p>

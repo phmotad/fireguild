@@ -125,7 +125,7 @@ func writePage(w http.ResponseWriter, status int, name string, data map[string]a
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Frame-Options", "DENY")
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 	h.Set("Referrer-Policy", "no-referrer")
 	w.WriteHeader(status)
 	_, err := buf.WriteTo(w)
@@ -175,6 +175,7 @@ details summary{cursor:pointer}
 tr.late td{background:color-mix(in srgb,var(--warn) 6%,transparent)}
 .board{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}.column{flex:0 0 250px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px}.column h2{font-size:14px;margin:0 0 8px}
 .timeline td{vertical-align:top}.timeline .prompt{white-space:pre-wrap}.timeline code{word-break:break-word}
+.kcard[draggable=true]{cursor:grab}.kcard.dragging{opacity:.45}.column.over{outline:2px dashed var(--accent);outline-offset:2px}.kcard code{font-size:12px}
 .kcard{display:block;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;color:var(--text);text-decoration:none}.kcard:hover{border-color:var(--accent)}.kmeta{display:block;margin-top:4px}
 .tabs{display:flex;gap:4px;margin-bottom:14px}.tabs a{padding:5px 12px;border-radius:7px;color:var(--text)}.tabs a.on{background:var(--soft);font-weight:600}
 @media (max-width:760px){.shell{grid-template-columns:1fr}nav{border-right:0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:2px}nav .group{display:none}main{padding:18px}}

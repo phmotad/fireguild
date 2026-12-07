@@ -105,12 +105,13 @@ type Service struct {
 	db     *sql.DB
 	redact redact.Options
 	now    func() time.Time
+	live   broker
 }
 
 // New returns the service. Titles and bodies are masked with opts before
 // they are stored, as memory is.
 func New(db *sql.DB, opts redact.Options) *Service {
-	return &Service{db: db, redact: opts, now: time.Now}
+	return &Service{db: db, redact: opts, now: time.Now, live: broker{subs: map[string]map[chan struct{}]bool{}}}
 }
 
 func canRead(p identity.Principal, project string) bool {
@@ -383,7 +384,11 @@ func (s *Service) SetColumns(ctx context.Context, p identity.Principal, project 
 	if err := insertColumns(ctx, tx, p.Org, project, cols, ids); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.changed(p.Org, project)
+	return nil
 }
 
 // Input is a new card.
@@ -453,6 +458,7 @@ func (s *Service) Create(ctx context.Context, p identity.Principal, client strin
 	if err := tx.Commit(); err != nil {
 		return Card{}, err
 	}
+	s.changed(p.Org, in.Project)
 	return s.get(ctx, p.Org, in.Project, key, number)
 }
 
@@ -465,6 +471,10 @@ type Patch struct {
 	Labels     *[]string
 	ExternalID *string
 	Archived   *bool
+	// Before places the card above this card of its (new) column; "" puts
+	// it at the bottom. Without it a moved card goes to the bottom and one
+	// that stays keeps its place.
+	Before *string
 }
 
 // Update changes a card and records each change.
@@ -509,6 +519,7 @@ func (s *Service) Update(ctx context.Context, p identity.Principal, client, ref,
 			changes = append(changes, change{"edited", what})
 		}
 	}
+	target := c.ColumnID
 	if ch.Column != nil {
 		col, err := s.column(ctx, p.Org, c.Project, *ch.Column)
 		if err != nil {
@@ -516,10 +527,22 @@ func (s *Service) Update(ctx context.Context, p identity.Principal, client, ref,
 		}
 		if col.ID != c.ColumnID {
 			set("column_id", col.ID)
-			args = append(args, col.ID)
-			sets = append(sets, fmt.Sprintf("position = (SELECT COALESCE(max(position), 0) + 1 FROM cards WHERE org = $1 AND project = $2 AND column_id = $%d)", len(args)))
+			if ch.Before == nil {
+				args = append(args, col.ID)
+				sets = append(sets, fmt.Sprintf("position = (SELECT COALESCE(max(position), 0) + 1 FROM cards WHERE org = $1 AND project = $2 AND column_id = $%d)", len(args)))
+			}
 			changes = append(changes, change{"moved", c.Column + " → " + col.Name})
 		}
+		target = col.ID
+	}
+	reordered := false
+	if ch.Before != nil {
+		pos, err := s.positionBefore(ctx, p.Org, c.Project, target, c.Number, *ch.Before)
+		if err != nil {
+			return Card{}, err
+		}
+		set("position", pos)
+		reordered = true
 	}
 	if ch.Assignee != nil {
 		who, err := s.member(ctx, p, *ch.Assignee)
@@ -560,7 +583,7 @@ func (s *Service) Update(ctx context.Context, p identity.Principal, client, ref,
 			changes = append(changes, change{"restored", ""})
 		}
 	}
-	if len(changes) == 0 {
+	if len(changes) == 0 && !reordered {
 		return c, nil
 	}
 	now := s.now().Unix()
@@ -582,6 +605,7 @@ func (s *Service) Update(ctx context.Context, p identity.Principal, client, ref,
 	if err := tx.Commit(); err != nil {
 		return Card{}, err
 	}
+	s.changed(p.Org, c.Project)
 	key, _, _ := strings.Cut(c.Ref, "-")
 	return s.get(ctx, p.Org, c.Project, key, c.Number)
 }

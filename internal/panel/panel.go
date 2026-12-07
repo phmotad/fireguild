@@ -10,6 +10,7 @@ package panel
 import (
 	"crypto/subtle"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -86,6 +87,12 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		w.Write(pn.Connect.ClientMetadata())
 	})
+	mux.HandleFunc("GET /panel/static/board.js", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		io.WriteString(w, boardJS)
+	})
 	mux.HandleFunc("GET /panel/instance", pn.signedIn(pn.superadmin(pn.instance)))
 	mux.HandleFunc("POST /panel/instance/orgs", pn.signedIn(pn.superadmin(pn.instanceCreateOrg)))
 	mux.HandleFunc("POST /panel/instance/users", pn.signedIn(pn.superadmin(pn.instanceCreateUser)))
@@ -115,6 +122,7 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	org("POST /panel/o/{org}/llm", pn.llmAction)
 	org("GET /panel/o/{org}/cards", pn.cardsPage)
 	org("POST /panel/o/{org}/cards", pn.cardsAction)
+	org("GET /panel/o/{org}/cards/live", pn.cardsLive)
 	org("GET /panel/o/{org}/cards/{ref}", pn.cardPage)
 	org("GET /panel/o/{org}/sessions", pn.sessionsPage)
 	org("POST /panel/o/{org}/sessions", pn.sessionsAction)
@@ -327,6 +335,12 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 		}
 	}
 	return writePage(q.w, http.StatusOK, page, v)
+}
+
+// renderPart writes a piece of a page (the board, refreshed in place),
+// leaving the flash message for the next whole page.
+func (q *req) renderPart(name string, data map[string]any) error {
+	return writePage(q.w, http.StatusOK, name, map[string]any{"Org": q.org, "CSRF": q.csrf, "User": q.user, "D": data})
 }
 
 func (q *req) form(name string) string { return strings.TrimSpace(q.r.PostFormValue(name)) }

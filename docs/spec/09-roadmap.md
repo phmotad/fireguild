@@ -67,7 +67,7 @@ Cards próprios do FireGuild em vez de integrar um tracker (D8), com o visual in
 | 1 | Cards próprios: colunas por projeto, cards com id legível (`APP-12`), responsável e etiquetas, no painel, na CLI (`fireguild cards`) e nas ferramentas MCP (`cards_list`, `card_get`, `card_create`, `card_update`), com as permissões do projeto | Feita |
 | 2 | Ligações automáticas: branch `feat/APP-12-…` e PR (aberto e mergeado) ligam ao card; o `fireguild hook` envia a branch e a sessão herda o card; o merge pode mover o card; aviso de branch sem card | Feita |
 | 3 | Tela Sessão: linha do tempo, visibilidade por organização e projeto (D14) e a tela "como os outros me veem" | Feita |
-| 4 | Board ao vivo: cards com branch, PR e sessões ativas, arrastar entre colunas, atualização por SSE | |
+| 4 | Board ao vivo: cards com branch, PR e sessões ativas, arrastar entre colunas, atualização por SSE | Feita |
 | 5 | Tela Pessoa: sessões, PRs e cards da semana, sem ranking | |
 
 Fica para depois: status de CI no card e espelhar um tracker externo (Jira, Linear, Azure Boards, GitHub Issues) no mesmo modelo.

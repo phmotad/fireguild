@@ -36,6 +36,18 @@ O objetivo é que o time **veja e entenda** o trabalho dos agentes num lugar só
 | Aviso | No `SessionStart`, uma branch de trabalho que não nomeia card (fora `main`, `master`, `develop`, `dev`, `trunk`, `staging`, `production`, `release`) traz no contexto um aviso: achar ou criar o card e renomear a branch com a chave do projeto |
 | Onde aparece | Seção "Linked" na página do card (PRs com link, branches, sessões, com quem e quando) e `links` em `card_get` e `fireguild cards show` |
 
+### Board ao vivo (fatia 4)
+
+*Implementado em `internal/cards/board.go`, `internal/panel/cards.go` e no script `/panel/static/board.js`.*
+
+| Peça | Detalhe |
+|---|---|
+| No card | Além de responsável e etiquetas, a última branch ligada, o último PR (com o estado) e quem tem sessão de agente trabalhando nele agora: sessão ligada ao card com evento nos últimos 30 minutos e sem fim recebido |
+| Arrastar | Quem pode mover cards arrasta entre colunas e dentro de uma coluna. A posição fica entre os vizinhos (`before` no POST); trocar de coluna vira "moved" no histórico e na auditoria, reordenar não. Sem mouse, a página do card continua com os botões de mover |
+| Ao vivo | `GET /panel/o/{org}/cards/live?project=` é um fluxo SSE: um evento `change` a cada mudança no board (card criado, editado ou movido, colunas, PR ou sessão ligados, sessão que termina), com batida a cada 25 s. O script busca o board de novo (`?fragment=board`) e, de todo modo, a cada minuto, para as sessões que ficam quietas sem evento |
+| Limite | Os avisos vivem no processo: com mais de um processo do hub atrás de um balanceador, cada board ouve as mudanças feitas pelo seu processo e pega as outras no ciclo de um minuto |
+| Segurança | O painel continua sem script inline: a CSP libera só `script-src 'self'` e `connect-src 'self'`. O POST do arrasto usa o mesmo CSRF e a mesma checagem de origem dos formulários |
+
 ## Telas
 
 | Tela | O que mostra |

@@ -84,6 +84,12 @@ func (h *Hub) hooks(w http.ResponseWriter, r *http.Request) {
 	if res != nil {
 		h.Logger.Info("session summarized", "org", p.Org, "user", p.UserID, "item", res.Item.ID)
 	}
+	if typ == memory.EventSessionEnd && h.Cards != nil {
+		// Boards stop showing the session as working.
+		if err := h.Cards.SessionTouched(r.Context(), p.Org, p.UserID, session); err != nil {
+			h.Logger.Warn("boards not told the session ended", "err", err)
+		}
+	}
 	cardNote := h.sessionCards(r, p, client, session, branch)
 	if typ == memory.EventSessionStart && (p.HasScope(identity.ScopeMemoryRead) || cardNote != "") {
 		var text string

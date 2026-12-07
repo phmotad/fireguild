@@ -247,7 +247,11 @@ func (s *Service) linkPR(ctx context.Context, org string, t target, pr PullReque
 			}
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.changed(org, t.project)
+	return nil
 }
 
 // moveMerged moves a card whose pull request merged to its project's
@@ -336,7 +340,11 @@ func (s *Service) linkSession(ctx context.Context, p identity.Principal, client,
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.changed(p.Org, t.project)
+	return nil
 }
 
 // links returns a card's links: pull requests, then branches, then
