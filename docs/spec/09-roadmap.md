@@ -58,7 +58,7 @@ Sai em fatias, como a v0.3:
 | 6 | Code Mode: protótipo para decidir o runtime (D7), `code_run` e definições TypeScript | Feita |
 | 7 | Hooks de Cursor e Codex | Feita |
 
-## v0.5: Painel do time
+## v0.5: Painel do time (concluída)
 
 Cards próprios do FireGuild em vez de integrar um tracker (D8), com o visual inspirado no Vibe Kanban (D9). Sai em fatias:
 
@@ -68,7 +68,7 @@ Cards próprios do FireGuild em vez de integrar um tracker (D8), com o visual in
 | 2 | Ligações automáticas: branch `feat/APP-12-…` e PR (aberto e mergeado) ligam ao card; o `fireguild hook` envia a branch e a sessão herda o card; o merge pode mover o card; aviso de branch sem card | Feita |
 | 3 | Tela Sessão: linha do tempo, visibilidade por organização e projeto (D14) e a tela "como os outros me veem" | Feita |
 | 4 | Board ao vivo: cards com branch, PR e sessões ativas, arrastar entre colunas, atualização por SSE | Feita |
-| 5 | Tela Pessoa: sessões, PRs e cards da semana, sem ranking | |
+| 5 | Tela Pessoa: sessões, PRs e cards da semana, sem ranking | Feita |
 
 Fica para depois: status de CI no card e espelhar um tracker externo (Jira, Linear, Azure Boards, GitHub Issues) no mesmo modelo.
 

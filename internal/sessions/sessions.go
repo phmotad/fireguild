@@ -198,7 +198,10 @@ type Session struct {
 type Filter struct {
 	User    string
 	Project string
-	Limit   int
+	// Since and Until keep the sessions with an event in [Since, Until);
+	// zero is open.
+	Since, Until time.Time
+	Limit        int
 }
 
 const maxList = 200
@@ -231,6 +234,19 @@ func (s *Service) List(ctx context.Context, v Viewer, f Filter) ([]Session, erro
 	if f.Project != "" {
 		add("project = ?", f.Project)
 	}
+	having := ""
+	if !f.Since.IsZero() {
+		args = append(args, f.Since.Unix())
+		having = fmt.Sprintf(" HAVING max(ts) >= $%d", len(args))
+	}
+	if !f.Until.IsZero() {
+		args = append(args, f.Until.Unix())
+		if having == "" {
+			having = fmt.Sprintf(" HAVING min(ts) < $%d", len(args))
+		} else {
+			having += fmt.Sprintf(" AND min(ts) < $%d", len(args))
+		}
+	}
 	limit := f.Limit
 	if limit <= 0 || limit > maxList {
 		limit = 50
@@ -242,7 +258,7 @@ func (s *Service) List(ctx context.Context, v Viewer, f Filter) ([]Session, erro
 		bool_or(type = 'SessionEnd'),
 		(array_agg(payload->>'prompt' ORDER BY id) FILTER (WHERE type = 'UserPromptSubmit'))[1]
 		FROM memory_events WHERE `+strings.Join(where, " AND ")+` AND type <> 'fireguild.summarized'
-		GROUP BY user_id, session_id ORDER BY max(ts) DESC LIMIT `+strconv.Itoa(limit*3), args...)
+		GROUP BY user_id, session_id`+having+` ORDER BY max(ts) DESC LIMIT `+strconv.Itoa(limit*3), args...)
 	if err != nil {
 		return nil, err
 	}

@@ -121,6 +121,8 @@ O board de Cards se atualiza sozinho por SSE (`/panel/o/<org>/cards/live`). Atr�
 
 A tela **Sessions** mostra o que os agentes fizeram, a partir dos hooks: prompts, ferramentas e arquivos, com segredos já mascarados. Por padrão quem vê o projeto vê a linha do tempo inteira (D14). Na mesma tela, os admins mudam o padrão da organização para `summary` (sem prompts nem comandos) ou `private` (só a pessoa e os admins), e os maintainers de cada projeto podem escolher outro. Cada pessoa confere em "Mine, as others see them" o que o time vê das suas sessões.
 
+Em **People**, a página de cada pessoa mostra a semana dela: cards em que agiu (ela ou os agentes dela), PRs desses cards, sessões e memória escrita, sempre com o que quem olha pode ver. Não há ranking nem contagem comparando pessoas.
+
 ## Conectores (opcional)
 
 Para que os agentes do time usem outros sistemas pelo hub (o MCP do seu tracker, do monitoramento, da documentação):

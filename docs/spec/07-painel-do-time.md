@@ -46,7 +46,7 @@ O objetivo é que o time **veja e entenda** o trabalho dos agentes num lugar só
 | Arrastar | Quem pode mover cards arrasta entre colunas e dentro de uma coluna. A posição fica entre os vizinhos (`before` no POST); trocar de coluna vira "moved" no histórico e na auditoria, reordenar não. Sem mouse, a página do card continua com os botões de mover |
 | Ao vivo | `GET /panel/o/{org}/cards/live?project=` é um fluxo SSE: um evento `change` a cada mudança no board (card criado, editado ou movido, colunas, PR ou sessão ligados, sessão que termina), com batida a cada 25 s. O script busca o board de novo (`?fragment=board`) e, de todo modo, a cada minuto, para as sessões que ficam quietas sem evento |
 | Limite | Os avisos vivem no processo: com mais de um processo do hub atrás de um balanceador, cada board ouve as mudanças feitas pelo seu processo e pega as outras no ciclo de um minuto |
-| Segurança | O painel continua sem script inline: a CSP libera só `script-src 'self'` e `connect-src 'self'`. O POST do arrasto usa o mesmo CSRF e a mesma checagem de origem dos formulários |
+| Segurança | O painel continua sem script inline (nem `onchange`: um `select` com `data-autosubmit` se envia pelo script): a CSP libera só `script-src 'self'` e `connect-src 'self'`. O POST do arrasto usa o mesmo CSRF e a mesma checagem de origem dos formulários |
 
 ## Telas
 
@@ -61,6 +61,17 @@ O objetivo é que o time **veja e entenda** o trabalho dos agentes num lugar só
 | **Admin** | Usuários, times, conectores, políticas, tokens de serviço, retenção e auditoria |
 
 As atualizações chegam ao vivo por SSE.
+
+### Tela Pessoa (fatia 5)
+
+*Implementado em `internal/panel/people.go`, `cards.Service.Worked` e nos filtros de semana de `sessions` e `memory`.*
+
+| Peça | Detalhe |
+|---|---|
+| People | A lista das pessoas da organização (contas de serviço de fora), em ordem de nome, sem números: nada de ranking (07) |
+| Semana | Segunda a domingo, no fuso de `memory.timezone`, com semana anterior e seguinte (`?week=AAAA-MM-DD`) |
+| O que mostra | Cards abertos atribuídos à pessoa; cards em que ela agiu na semana (por ela ou por agentes dela: criou, moveu, editou, sessão) com o que aconteceu; PRs desses cards que mudaram na semana; sessões de agente da semana; memória que ela escreveu na semana |
+| Quem vê o quê | Cada parte usa as regras de sempre: sessões pela visibilidade do projeto (D14), cards dos projetos que quem olha enxerga, memória pela visibilidade do item. As notas de trabalho e as sessões privadas só a própria pessoa (e, nas sessões, os admins) vê. A pessoa tem o link para "como os outros me veem" |
 
 ## Sobre "ver o raciocínio"
 

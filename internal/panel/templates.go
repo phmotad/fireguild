@@ -19,6 +19,7 @@ var funcs = template.FuncMap{
 		return t.Local().Format("2006-01-02 15:04")
 	},
 	"join":    strings.Join,
+	"day":     func(t time.Time) string { return t.Format("Mon 2 Jan 2006") },
 	"pathesc": url.PathEscape,
 	"dur": func(d time.Duration) string {
 		if d < time.Minute {
@@ -113,7 +114,7 @@ func toString(v any) string {
 	}
 }
 
-var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates + curationTemplates + llmTemplates + gitTemplates + connectTemplates + cardsTemplates + sessionsTemplates))
+var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates + curationTemplates + llmTemplates + gitTemplates + connectTemplates + cardsTemplates + sessionsTemplates + peopleTemplates))
 
 // writePage renders a page with headers that keep it out of frames and caches.
 func writePage(w http.ResponseWriter, status int, name string, data map[string]any) error {
@@ -197,6 +198,7 @@ tr.late td{background:color-mix(in srgb,var(--warn) 6%,transparent)}
 {{if or .CardsOn .SessionsOn}}<div class="group">Work</div>{{end}}
 {{if .CardsOn}}<a href="/panel/o/{{.Org}}/cards" {{if eq .Nav "cards"}}class="on" aria-current="page"{{end}}>Cards</a>{{end}}
 {{if .SessionsOn}}<a href="/panel/o/{{.Org}}/sessions" {{if eq .Nav "sessions"}}class="on" aria-current="page"{{end}}>Sessions</a>{{end}}
+{{if or .CardsOn .SessionsOn}}<a href="/panel/o/{{.Org}}/people" {{if eq .Nav "people"}}class="on" aria-current="page"{{end}}>People</a>{{end}}
 <div class="group">Skills</div>
 <a href="/panel/o/{{.Org}}/skills" {{if eq .Nav "skills"}}class="on" aria-current="page"{{end}}>Catalog</a>
 <a href="/panel/o/{{.Org}}/proposals" {{if eq .Nav "proposals"}}class="on" aria-current="page"{{end}}>Proposals {{if .Pending}}<span class="count">{{.Pending}}</span>{{end}}</a>

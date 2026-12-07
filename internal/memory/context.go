@@ -294,6 +294,11 @@ type Filter struct {
 	Project  string
 	Statuses []string // empty: active and needs_review
 	Limit    int      // default 50, at most 200
+	// Author keeps the items this person wrote.
+	Author string
+	// Since and Until keep the items created in [Since, Until); zero is
+	// open.
+	Since, Until time.Time
 }
 
 // List returns the visible items matching f, most recently updated first:
@@ -318,6 +323,15 @@ func (s *Service) List(ctx context.Context, p identity.Principal, f Filter) ([]I
 		}
 		if f.Project != "" {
 			c += " AND i.project = " + arg(f.Project)
+		}
+		if f.Author != "" {
+			c += " AND i.created_by = " + arg(f.Author)
+		}
+		if !f.Since.IsZero() {
+			c += " AND i.created_at >= " + arg(f.Since.Unix())
+		}
+		if !f.Until.IsZero() {
+			c += " AND i.created_at < " + arg(f.Until.Unix())
 		}
 		return c
 	})

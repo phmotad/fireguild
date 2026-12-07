@@ -125,6 +125,8 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	org("GET /panel/o/{org}/cards/live", pn.cardsLive)
 	org("GET /panel/o/{org}/cards/{ref}", pn.cardPage)
 	org("GET /panel/o/{org}/sessions", pn.sessionsPage)
+	org("GET /panel/o/{org}/people", pn.peoplePage)
+	org("GET /panel/o/{org}/people/{user}", pn.personPage)
 	org("POST /panel/o/{org}/sessions", pn.sessionsAction)
 	org("GET /panel/o/{org}/sessions/{user}/{id}", pn.sessionPage)
 	org("POST /panel/o/{org}/cards/{ref}", pn.cardAction)
