@@ -3,11 +3,11 @@ package store
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/phmotad/fireguild/internal/identity"
+	"github.com/phmotad/fireguild/internal/store/pgtest"
 )
 
 func must(t *testing.T, err error) {
@@ -19,7 +19,7 @@ func must(t *testing.T, err error) {
 
 func seed(t *testing.T) *Store {
 	t.Helper()
-	s, err := Open(filepath.Join(t.TempDir(), "fg.db"))
+	s, err := Open(pgtest.URL(t))
 	must(t, err)
 	t.Cleanup(func() { s.Close() })
 	for _, u := range []User{{ID: "root", Superadmin: true}, {ID: "ana"}, {ID: "bia"}, {ID: "gus"}, {ID: "rev-bot", Kind: identity.KindService}} {

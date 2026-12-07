@@ -9,13 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
-
-	_ "modernc.org/sqlite"
 
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/skills"
@@ -26,109 +22,11 @@ var ErrNotFound = errors.New("not found")
 
 // Store is the registry database.
 type Store struct {
-	db  *sql.DB
+	db  db
 	now func() time.Time
 	// Resource is this server's canonical MCP URL. OAuth tokens bound to
 	// another resource are refused.
 	Resource string
-}
-
-const schema = `
-CREATE TABLE IF NOT EXISTS users (
-	id         TEXT PRIMARY KEY,
-	name       TEXT NOT NULL DEFAULT '',
-	email      TEXT NOT NULL DEFAULT '',
-	kind       TEXT NOT NULL DEFAULT 'person',
-	superadmin INTEGER NOT NULL DEFAULT 0,
-	disabled   INTEGER NOT NULL DEFAULT 0,
-	created_at INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS orgs (
-	slug              TEXT PRIMARY KEY,
-	name              TEXT NOT NULL DEFAULT '',
-	auto_publish_low  INTEGER NOT NULL DEFAULT 1,
-	created_at        INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS members (
-	org        TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
-	user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-	role       TEXT NOT NULL,
-	created_at INTEGER NOT NULL,
-	PRIMARY KEY (org, user_id)
-);
-CREATE TABLE IF NOT EXISTS teams (
-	org  TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
-	slug TEXT NOT NULL,
-	name TEXT NOT NULL DEFAULT '',
-	PRIMARY KEY (org, slug)
-);
-CREATE TABLE IF NOT EXISTS team_members (
-	org     TEXT NOT NULL,
-	team    TEXT NOT NULL,
-	user_id TEXT NOT NULL,
-	role    TEXT NOT NULL,
-	PRIMARY KEY (org, team, user_id),
-	FOREIGN KEY (org, team) REFERENCES teams(org, slug) ON DELETE CASCADE,
-	FOREIGN KEY (org, user_id) REFERENCES members(org, user_id) ON DELETE CASCADE
-);
-CREATE TABLE IF NOT EXISTS projects (
-	org          TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
-	slug         TEXT NOT NULL,
-	name         TEXT NOT NULL DEFAULT '',
-	description  TEXT NOT NULL DEFAULT '',
-	visibility   TEXT NOT NULL DEFAULT 'internal',
-	default_role TEXT NOT NULL DEFAULT 'contributor',
-	created_at   INTEGER NOT NULL,
-	PRIMARY KEY (org, slug)
-);
-CREATE TABLE IF NOT EXISTS project_repos (
-	org     TEXT NOT NULL,
-	project TEXT NOT NULL,
-	repo    TEXT NOT NULL,
-	PRIMARY KEY (org, repo),
-	FOREIGN KEY (org, project) REFERENCES projects(org, slug) ON DELETE CASCADE
-);
-CREATE TABLE IF NOT EXISTS project_grants (
-	org          TEXT NOT NULL,
-	project      TEXT NOT NULL,
-	subject_kind TEXT NOT NULL,
-	subject      TEXT NOT NULL,
-	role         TEXT NOT NULL,
-	PRIMARY KEY (org, project, subject_kind, subject),
-	FOREIGN KEY (org, project) REFERENCES projects(org, slug) ON DELETE CASCADE
-);
-CREATE TABLE IF NOT EXISTS tokens (
-	id           TEXT PRIMARY KEY,
-	hash         TEXT NOT NULL UNIQUE,
-	org          TEXT NOT NULL,
-	user_id      TEXT NOT NULL,
-	name         TEXT NOT NULL DEFAULT '',
-	scopes       TEXT NOT NULL,
-	project      TEXT NOT NULL DEFAULT '',
-	expires_at   INTEGER,
-	created_at   INTEGER NOT NULL,
-	last_used_at INTEGER,
-	revoked_at   INTEGER,
-	FOREIGN KEY (org, user_id) REFERENCES members(org, user_id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS tokens_member ON tokens(org, user_id);
-`
-
-// Open opens (and creates or migrates) the database at path.
-func Open(path string) (*Store, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, err
-	}
-	dsn := "file:" + filepath.ToSlash(path) + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		return nil, err
-	}
-	if err := migrate(db); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("migrate %s: %w", path, err)
-	}
-	return &Store{db: db, now: time.Now}, nil
 }
 
 // Close closes the database.
@@ -158,10 +56,10 @@ func exists(err error, what, id string) error {
 }
 
 func conflict(err error, what string) error {
-	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed") {
+	switch pgCode(err) {
+	case pgUniqueViolation:
 		return fmt.Errorf("%s already exists", what)
-	}
-	if err != nil && strings.Contains(err.Error(), "FOREIGN KEY constraint failed") {
+	case pgForeignKeyViolation:
 		return fmt.Errorf("%s refers to something that does not exist", what)
 	}
 	return err
@@ -1030,20 +928,3 @@ func (s *Store) Principal(org, user string) (identity.Principal, error) {
 		Teams: teams, Projects: acc.ProjectRoles(),
 	}, grows.Err()
 }
-
-// Snapshot writes a consistent copy of the database to path (which must
-// not exist), while the server keeps running.
-func (s *Store) Snapshot(path string) error {
-	_, err := s.db.Exec(`VACUUM INTO ?`, path)
-	return err
-}
-
-// SchemaVersion is the migration level of the database.
-func (s *Store) SchemaVersion() (int, error) {
-	var v int
-	err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v)
-	return v, err
-}
-
-// LatestSchema is the migration level this build creates.
-func LatestSchema() int { return len(migrations) }

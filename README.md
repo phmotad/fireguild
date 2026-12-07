@@ -52,12 +52,12 @@ O hub guarda as três camadas de memória no servidor: a de trabalho (curto praz
 
 O [FireMemory](https://github.com/phmotad/firememory), do mesmo autor, é um projeto separado e independente: uma memória local de uma pessoa, guardada em arquivo `.fbrain`.
 
-## Rodando a v0.1
+## Rodando
 
 O que já funciona:
 
 - Um endpoint MCP (`/mcp`, Streamable HTTP) que atende várias organizações.
-- Cadastro em banco (SQLite): contas, **superadmin**, organizações, membros com papel (`owner`, `admin`, `member`, `guest`), times, **projetos** com repositórios e concessões, contas de serviço e tokens com escopo, validade e projeto fixo. O modelo está em [11-projetos-e-permissoes.md](docs/spec/11-projetos-e-permissoes.md).
+- Cadastro em Postgres: contas, **superadmin**, organizações, membros com papel (`owner`, `admin`, `member`, `guest`), times, **projetos** com repositórios e concessões, contas de serviço e tokens com escopo, validade e projeto fixo. O modelo está em [11-projetos-e-permissoes.md](docs/spec/11-projetos-e-permissoes.md).
 - Skills em camadas org → time → projeto → pessoa num repositório git, com busca BM25.
 - Propostas feitas pelos próprios agentes (cada uma vira um branch; aprovar faz merge), com revisão por quem mantém a camada e a regra dos quatro olhos.
 - Login por **OAuth 2.1** embutido: o agente abre o navegador no primeiro uso, a pessoa entra e consente. Detalhes em [04](docs/spec/04-gateway-auth-code-mode.md).
@@ -67,9 +67,17 @@ O que já funciona:
 - **Backup e restauração** de tudo (banco, repositórios de skills, propostas e auditoria) com o servidor rodando.
 - Auditoria de tudo o que é administrativo.
 
-Memória vem nas próximas fatias (ver [roadmap](docs/spec/09-roadmap.md)).
+Memória vem nas próximas fatias da v0.2 (ver [roadmap](docs/spec/09-roadmap.md)).
 
 ### Primeiros passos
+
+O hub precisa de um Postgres 17 com `pgvector`. Para testar na sua máquina:
+
+```sh
+docker run -d --name fireguild-pg -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=fireguild -e POSTGRES_PASSWORD=fireguild pgvector/pgvector:pg17
+export FIREGUILD_DATABASE_URL='postgres://fireguild:fireguild@127.0.0.1:5432/fireguild?sslmode=disable'
+```
 
 ```sh
 go build -o fireguild ./cmd/fireguild
@@ -85,7 +93,7 @@ go build -o fireguild ./cmd/fireguild
 ./fireguild serve                                    # painel em http://localhost:8080/panel/
 ```
 
-Atrás de um proxy, defina `public_url` (ou `FIREGUILD_PUBLIC_URL=https://guild.exemplo.com`) para o issuer e o recurso do OAuth saírem com o endereço público. `fireguild help` lista todos os comandos. Numa VPS, use [deploy/](deploy) (Caddy com TLS automático + FireGuild) e administre com `docker compose exec fireguild fireguild <comando>`.
+Atrás de um proxy, defina `public_url` (ou `FIREGUILD_PUBLIC_URL=https://guild.exemplo.com`) para o issuer e o recurso do OAuth saírem com o endereço público. `fireguild help` lista todos os comandos. Numa VPS, use [deploy/](deploy) (Caddy com TLS automático, FireGuild e Postgres) e administre com `docker compose exec fireguild fireguild <comando>`.
 
 ### Conectando um agente
 
@@ -137,4 +145,18 @@ fireguild backup -out /backups/fireguild-$(date +%F).tar.gz     # com o servidor
 fireguild restore -in /backups/fireguild-2026-12-06.tar.gz        # com o servidor parado
 ```
 
+O backup leva um `pg_dump` do banco, então `pg_dump` e `pg_restore` precisam estar instalados (a imagem Docker já traz). A restauração só escreve num banco **vazio**: crie um banco novo, ou apague e recrie o antigo, e aponte `database_url` para ele.
+
 No Docker: `docker compose exec fireguild fireguild backup -out /srv/data/backups/fg.tar.gz` (a pasta `backups/` do `data_dir` nunca entra no próprio backup) e copie o arquivo para fora da VPS. O arquivo tem os hashes de senhas e tokens: guarde como segredo.
+
+### Testes
+
+Os testes usam um Postgres de verdade, com um banco novo por teste:
+
+```sh
+docker run -d --name fireguild-pg -p 127.0.0.1:55432:5432 \
+  -e POSTGRES_USER=fireguild -e POSTGRES_PASSWORD=fireguild pgvector/pgvector:pg17
+export FIREGUILD_TEST_DATABASE_URL='postgres://fireguild:fireguild@127.0.0.1:55432/fireguild?sslmode=disable'
+export FIREGUILD_TEST_PG_CONTAINER=fireguild-pg   # só se pg_dump não estiver instalado
+go test ./...
+```

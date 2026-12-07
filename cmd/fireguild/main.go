@@ -99,7 +99,7 @@ Skills remote (GitHub, GitLab, Azure Repos; set under remotes: in the config)
 
 Backup
   fireguild backup  [-out file.tar.gz]      database, skills repositories, proposals, audit
-  fireguild restore -in file.tar.gz [-force]  into the configured data_dir (stop the server first)
+  fireguild restore -in file.tar.gz [-force]  into data_dir and an empty database_url (server stopped)
 
 Every command takes -config (default fireguild.yaml or $FIREGUILD_CONFIG).
 Scopes: skills:read, skills:propose, skills:review, admin.
@@ -303,7 +303,7 @@ func cmdInit(e *env) error {
 		return err
 	}
 	e.record("", "instance.init", u.ID, nil)
-	fmt.Fprintf(e.out, "Superadmin %s created in %s.\nNext: fireguild orgs add -org <slug> -owner %s\n", u.ID, e.hub.Config.Database, u.ID)
+	fmt.Fprintf(e.out, "Superadmin %s created.\nNext: fireguild orgs add -org <slug> -owner %s\n", u.ID, u.ID)
 	return nil
 }
 
@@ -807,15 +807,12 @@ func cmdRestore(out io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	if filepath.Clean(cfg.Database) != filepath.Join(cfg.DataDir, "fireguild.db") {
-		return fmt.Errorf("restore expects the database at <data_dir>/fireguild.db; the config puts it at %s", cfg.Database)
-	}
 	f, err := os.Open(*in)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	m, moved, err := backup.Restore(f, cfg.DataDir, *force)
+	m, moved, err := backup.Restore(f, cfg.DataDir, cfg.DatabaseURL, *force)
 	if err != nil {
 		return err
 	}

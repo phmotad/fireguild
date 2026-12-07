@@ -16,6 +16,7 @@ import (
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/proposals"
 	"github.com/phmotad/fireguild/internal/store"
+	"github.com/phmotad/fireguild/internal/store/pgtest"
 )
 
 type fixture struct {
@@ -37,6 +38,7 @@ func must(t *testing.T, err error) {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	cfg := config.Default(t.TempDir())
+	cfg.DatabaseURL = pgtest.URL(t)
 	hub, err := New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	must(t, err)
 	t.Cleanup(func() { hub.Close() })

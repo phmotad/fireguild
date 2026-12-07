@@ -41,7 +41,7 @@ memory_versions   (item_id, version, body_md, changed_by, changed_at, reason)
 chunks
   id, item_id, org_id, ord, text
   embedding vector(N)
-  -- índice BM25 (pg_search) em text + campos de filtro; índice HNSW (pgvector) em embedding
+  -- índice GIN em tsvector(text) + campos de filtro; índice HNSW (pgvector) em embedding
 
 edges
   org_id, src_type, src_id, rel, dst_type, dst_id, created_by, created_at
@@ -70,7 +70,7 @@ Regras de ingestão:
 
 ```
 consulta
-  ├─ BM25 (pg_search)           top 50  ── nomes exatos, ids de card, mensagens de erro
+  ├─ texto (tsvector, ts_rank)   top 50  ── nomes exatos, ids de card, mensagens de erro
   ├─ vetor (pgvector, HNSW)     top 50  ── significado
   └─ grafo (edges, 1-2 saltos)  top 50  ── vizinhos dos melhores itens das duas listas acima
         │

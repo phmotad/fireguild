@@ -2,8 +2,10 @@
 # Organizations, members, teams, projects and tokens live in the database
 # and are managed with the CLI: run `fireguild help`.
 listen: ":8080"
-data_dir: data          # relative to this file: database, skills repos, proposals, audit log
-# database: data/fireguild.db
+data_dir: data          # relative to this file: skills repos, proposals, audit log
+# Postgres. Prefer FIREGUILD_DATABASE_URL, which keeps the password out of
+# this file.
+# database_url: postgres://fireguild:secret@localhost:5432/fireguild
 catalog_ttl: 5s
 # The address people and agents use. It is the OAuth issuer; the MCP
 # endpoint is public_url + /mcp. Also settable with FIREGUILD_PUBLIC_URL.

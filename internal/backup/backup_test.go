@@ -4,7 +4,9 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"errors"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,11 +16,42 @@ import (
 	"github.com/phmotad/fireguild/internal/config"
 	"github.com/phmotad/fireguild/internal/gitrepo"
 	"github.com/phmotad/fireguild/internal/store"
+	"github.com/phmotad/fireguild/internal/store/pgtest"
 )
 
+// usePgTools runs pg_dump and pg_restore from PATH or, when only Docker has
+// them, inside the container FIREGUILD_TEST_PG_CONTAINER names; there the
+// database is reached on the container's own port.
+func usePgTools(t *testing.T) {
+	if _, err := exec.LookPath("pg_dump"); err == nil {
+		return
+	}
+	container := os.Getenv("FIREGUILD_TEST_PG_CONTAINER")
+	if container == "" {
+		t.Skip("needs pg_dump on PATH or FIREGUILD_TEST_PG_CONTAINER")
+	}
+	prev := Command
+	t.Cleanup(func() { Command = prev })
+	Command = func(ctx context.Context, name string, args ...string) *exec.Cmd {
+		for i, a := range args {
+			if rest, ok := strings.CutPrefix(a, "--dbname="); ok {
+				u, err := url.Parse(rest)
+				if err != nil {
+					t.Fatal(err)
+				}
+				u.Host = "127.0.0.1:5432"
+				args[i] = "--dbname=" + u.String()
+			}
+		}
+		return exec.CommandContext(ctx, "docker", append([]string{"exec", "-i", container, name}, args...)...)
+	}
+}
+
 func TestBackupAndRestore(t *testing.T) {
+	usePgTools(t)
 	cfg := config.Default(t.TempDir())
-	st, err := store.Open(cfg.Database)
+	cfg.DatabaseURL = pgtest.URL(t)
+	st, err := store.Open(cfg.DatabaseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +90,7 @@ func TestBackupAndRestore(t *testing.T) {
 		t.Fatalf("manifest %+v", m)
 	}
 	names := tarNames(t, buf.Bytes())
-	for _, want := range []string{"manifest.json", "fireguild.db", "orgs/acme/skills.bundle", "orgs/acme/proposals/p1.json", "audit.log"} {
+	for _, want := range []string{"manifest.json", "database.dump", "orgs/acme/skills.bundle", "orgs/acme/proposals/p1.json", "audit.log"} {
 		if !names[want] {
 			t.Errorf("archive misses %s: %v", want, names)
 		}
@@ -70,10 +103,14 @@ func TestBackupAndRestore(t *testing.T) {
 
 	// Restore into a new instance and check everything is there.
 	target := filepath.Join(t.TempDir(), "data")
-	if _, _, err := Restore(bytes.NewReader(buf.Bytes()), target, false); err != nil {
+	targetDB := pgtest.URL(t)
+	if _, _, err := Restore(bytes.NewReader(buf.Bytes()), target, targetDB, false); err != nil {
 		t.Fatal(err)
 	}
-	rst, err := store.Open(filepath.Join(target, "fireguild.db"))
+	if _, err := os.Stat(filepath.Join(target, "database.dump")); err == nil {
+		t.Error("the dump is not left in the data directory")
+	}
+	rst, err := store.Open(targetDB)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,37 +129,47 @@ func TestBackupAndRestore(t *testing.T) {
 		t.Fatal("audit restored")
 	}
 
-	// Restoring over an instance needs -force and keeps the old data aside.
-	if _, _, err := Restore(bytes.NewReader(buf.Bytes()), target, false); !errors.Is(err, ErrNotEmpty) {
+	// Restore never writes into a database that has data, even with -force.
+	if _, _, err := Restore(bytes.NewReader(buf.Bytes()), t.TempDir(), targetDB, true); !errors.Is(err, ErrDatabaseNotEmpty) {
 		t.Fatalf("got %v", err)
 	}
-	_, moved, err := Restore(bytes.NewReader(buf.Bytes()), target, true)
+	// Restoring over a data directory needs -force and keeps the old files aside.
+	if _, _, err := Restore(bytes.NewReader(buf.Bytes()), target, pgtest.URL(t), false); !errors.Is(err, ErrNotEmpty) {
+		t.Fatalf("got %v", err)
+	}
+	os.MkdirAll(filepath.Join(target, "backups"), 0o700)
+	os.WriteFile(filepath.Join(target, "backups", "keep.tar.gz"), []byte("x"), 0o600)
+	_, moved, err := Restore(bytes.NewReader(buf.Bytes()), target, pgtest.URL(t), true)
 	if err != nil || moved == "" {
 		t.Fatalf("force restore: %q %v", moved, err)
 	}
-	if _, err := os.Stat(filepath.Join(moved, "fireguild.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(moved, "audit.log")); err != nil {
 		t.Fatal("the previous instance is kept")
+	}
+	if _, err := os.Stat(filepath.Join(target, "backups", "keep.tar.gz")); err != nil {
+		t.Error("local backups stay where they are")
 	}
 }
 
 func TestRestoreRefusesUnsafeArchives(t *testing.T) {
+	db := pgtest.URL(t)
 	for _, name := range []string{"../escape", "/abs", `a\b`, "C:/x"} {
 		var buf bytes.Buffer
 		gz := gzip.NewWriter(&buf)
 		tw := tar.NewWriter(gz)
-		writeBytes(tw, "manifest.json", []byte(`{"format":1,"schema":1}`))
+		writeBytes(tw, "manifest.json", []byte(`{"format":2,"schema":1}`))
 		writeBytes(tw, name, []byte("x"))
 		tw.Close()
 		gz.Close()
 		d := filepath.Join(t.TempDir(), "d")
-		if _, _, err := Restore(&buf, d, false); err == nil || !strings.Contains(err.Error(), "unsafe") {
+		if _, _, err := Restore(&buf, d, db, false); err == nil || !strings.Contains(err.Error(), "unsafe") {
 			t.Errorf("%q: got %v", name, err)
 		}
 		if left, _ := os.ReadDir(d); len(left) != 0 {
 			t.Errorf("a failed restore leaves nothing behind, found %v", left)
 		}
 	}
-	if _, _, err := Restore(strings.NewReader("not gzip"), t.TempDir(), false); err == nil {
+	if _, _, err := Restore(strings.NewReader("not gzip"), t.TempDir(), db, false); err == nil {
 		t.Error("garbage is refused")
 	}
 }

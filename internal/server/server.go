@@ -62,7 +62,7 @@ type Hub struct {
 
 // New opens the registry and the audit log.
 func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
-	st, err := store.Open(cfg.Database)
+	st, err := store.Open(cfg.DatabaseURL)
 	if err != nil {
 		return nil, err
 	}

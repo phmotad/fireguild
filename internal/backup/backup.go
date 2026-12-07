@@ -3,13 +3,16 @@
 // branches, the proposal records and the audit log.
 //
 // An archive is a gzipped tar with a manifest. The database goes in as a
-// SQLite snapshot (VACUUM INTO) and each skills repository as a git bundle,
-// so both are consistent even while the server keeps running.
+// pg_dump archive and each skills repository as a git bundle, so both are
+// consistent even while the server keeps running. pg_dump and pg_restore
+// must be installed (the container image ships them) and match or exceed
+// the server's major version.
 package backup
 
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,13 +30,14 @@ import (
 	"github.com/phmotad/fireguild/internal/store"
 )
 
-// Format is the archive layout version.
-const Format = 1
+// Format is the archive layout version. Format 1 held a SQLite database
+// (FireGuild v0.1) and cannot be restored by this build.
+const Format = 2
 
 // Names inside the archive.
 const (
 	manifestName = "manifest.json"
-	databaseName = "fireguild.db"
+	databaseName = "database.dump"
 	bundleSuffix = ".bundle"
 )
 
@@ -47,17 +51,19 @@ type Manifest struct {
 	Files     int       `json:"files"`
 }
 
-// skip lists data-dir entries that are never archived: the live database
-// (it goes in as a snapshot) and local backups.
+// Command builds the pg_dump and pg_restore commands; tests replace it.
+var Command = func(ctx context.Context, name string, args ...string) *exec.Cmd {
+	return exec.CommandContext(ctx, name, args...)
+}
+
+// dbTimeout bounds a database dump or restore.
+const dbTimeout = 30 * time.Minute
+
+// skip lists data-dir entries that are never archived: local backups and
+// restore leftovers.
 func skip(rel string) bool {
-	switch {
-	case rel == databaseName, rel == databaseName+"-wal", rel == databaseName+"-shm", rel == databaseName+"-journal":
-		return true
-	case rel == "backups" || strings.HasPrefix(rel, "backups/"):
-		return true
-	}
 	top, _, _ := strings.Cut(rel, "/")
-	return top == stagingDir || strings.HasPrefix(top, asidePrefix)
+	return top == "backups" || top == stagingDir || strings.HasPrefix(top, asidePrefix)
 }
 
 // Folders restore uses inside the data directory. They live there, not
@@ -82,8 +88,8 @@ func Create(cfg *config.Config, st *store.Store, version string, out io.Writer) 
 	defer os.RemoveAll(tmp)
 
 	snap := filepath.Join(tmp, databaseName)
-	if err := st.Snapshot(snap); err != nil {
-		return m, fmt.Errorf("database snapshot: %w", err)
+	if err := dump(cfg.DatabaseURL, snap); err != nil {
+		return m, fmt.Errorf("database dump: %w", err)
 	}
 	type entry struct{ name, src string }
 	entries := []entry{{databaseName, snap}}
@@ -176,6 +182,40 @@ func writeFile(tw *tar.Writer, name, src string) error {
 	return err
 }
 
+func dump(url, file string) error {
+	f, err := os.Create(file)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
+	defer cancel()
+	cmd := Command(ctx, "pg_dump", "--format=custom", "--no-owner", "--no-privileges", "--dbname="+url)
+	cmd.Stdout = f
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("pg_dump: %v: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	return f.Close()
+}
+
+func pgRestore(url, file string) error {
+	f, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
+	defer cancel()
+	cmd := Command(ctx, "pg_restore", "--no-owner", "--no-privileges", "--exit-on-error", "--single-transaction", "--dbname="+url)
+	cmd.Stdin = f
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("pg_restore: %v: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
 func git(dir string, args ...string) error {
 	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.autocrlf=false"}, args...)...)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -187,18 +227,30 @@ func git(dir string, args ...string) error {
 // ErrNotEmpty is returned when restoring over an existing instance.
 var ErrNotEmpty = errors.New("the data directory already holds an instance")
 
-// Restore unpacks an archive into dataDir and rebuilds the skills
-// repositories. It unpacks into a staging folder first, so a failed restore
-// leaves dataDir as it was. dataDir must not hold a database unless force
-// is set; then its previous content is moved into a .before-restore-<time>
-// folder inside it, whose path is returned.
-func Restore(in io.Reader, dataDir string, force bool) (Manifest, string, error) {
+// ErrDatabaseNotEmpty is returned when the target database has tables.
+var ErrDatabaseNotEmpty = errors.New("the database is not empty")
+
+// Restore unpacks an archive into dataDir, rebuilds the skills
+// repositories and loads the database into databaseURL, which must be an
+// empty database: restore never drops data. Files are unpacked into a
+// staging folder first and the database is loaded in one transaction, so a
+// failed restore leaves both as they were. dataDir must be empty unless
+// force is set; then its previous content is moved into a
+// .before-restore-<time> folder inside it, whose path is returned.
+func Restore(in io.Reader, dataDir, databaseURL string, force bool) (Manifest, string, error) {
 	dataDir, err := filepath.Abs(dataDir)
 	if err != nil {
 		return Manifest{}, "", err
 	}
-	if _, err := os.Stat(filepath.Join(dataDir, databaseName)); err == nil && !force {
+	if holdsInstance(dataDir) && !force {
 		return Manifest{}, "", fmt.Errorf("%w: %s (use -force to set it aside)", ErrNotEmpty, dataDir)
+	}
+	empty, err := store.IsEmpty(databaseURL)
+	if err != nil {
+		return Manifest{}, "", err
+	}
+	if !empty {
+		return Manifest{}, "", fmt.Errorf("%w: restore into a new, empty database (or drop and recreate it first)", ErrDatabaseNotEmpty)
 	}
 	stage := filepath.Join(dataDir, stagingDir)
 	os.RemoveAll(stage)
@@ -206,6 +258,9 @@ func Restore(in io.Reader, dataDir string, force bool) (Manifest, string, error)
 		return Manifest{}, "", err
 	}
 	m, err := unpack(in, stage)
+	if err == nil {
+		err = loadDatabase(stage, databaseURL)
+	}
 	if err != nil {
 		os.RemoveAll(stage)
 		return m, "", err
@@ -216,7 +271,7 @@ func Restore(in io.Reader, dataDir string, force bool) (Manifest, string, error)
 	}
 	aside := ""
 	for _, e := range entries {
-		if e.Name() == stagingDir || strings.HasPrefix(e.Name(), asidePrefix) {
+		if skip(e.Name()) { // staging, earlier set-asides and local backups stay
 			continue
 		}
 		if aside == "" {
@@ -308,11 +363,37 @@ func unpack(in io.Reader, dataDir string) (Manifest, error) {
 		}
 		os.Remove(b)
 	}
-	st, err := store.Open(filepath.Join(dataDir, databaseName))
-	if err != nil {
-		return m, fmt.Errorf("restored database does not open: %w", err)
+	if _, err := os.Stat(filepath.Join(dataDir, databaseName)); err != nil {
+		return m, errors.New("the backup holds no database")
 	}
-	return m, st.Close()
+	return m, nil
+}
+
+// loadDatabase restores the staged dump, removes it and checks that the
+// store opens (which also brings an older schema up to date).
+func loadDatabase(stage, url string) error {
+	file := filepath.Join(stage, databaseName)
+	if err := pgRestore(url, file); err != nil {
+		return err
+	}
+	os.Remove(file)
+	st, err := store.Open(url)
+	if err != nil {
+		return fmt.Errorf("restored database does not open: %w", err)
+	}
+	return st.Close()
+}
+
+// holdsInstance reports whether dataDir has anything but restore leftovers
+// and local backups.
+func holdsInstance(dataDir string) bool {
+	entries, _ := os.ReadDir(dataDir)
+	for _, e := range entries {
+		if !skip(e.Name()) {
+			return true
+		}
+	}
+	return false
 }
 
 // safeJoin refuses archive names that would land outside dir.

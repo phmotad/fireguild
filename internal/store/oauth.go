@@ -3,7 +3,6 @@ package store
 import (
 	"crypto/rand"
 	"crypto/subtle"
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -15,75 +14,6 @@ import (
 
 	"github.com/phmotad/fireguild/internal/identity"
 )
-
-// migrations upgrade the schema; index i brings the database to version i+1.
-var migrations = []string{
-	schema,
-	`
-ALTER TABLE users  ADD COLUMN password_hash TEXT NOT NULL DEFAULT '';
-ALTER TABLE tokens ADD COLUMN kind      TEXT NOT NULL DEFAULT 'pat';
-ALTER TABLE tokens ADD COLUMN client_id TEXT NOT NULL DEFAULT '';
-ALTER TABLE tokens ADD COLUMN family    TEXT NOT NULL DEFAULT '';
-ALTER TABLE tokens ADD COLUMN resource  TEXT NOT NULL DEFAULT '';
-CREATE INDEX tokens_family ON tokens(family);
-CREATE TABLE oauth_clients (
-	id            TEXT PRIMARY KEY,
-	name          TEXT NOT NULL DEFAULT '',
-	redirect_uris TEXT NOT NULL,
-	created_at    INTEGER NOT NULL
-);
-CREATE TABLE oauth_codes (
-	hash         TEXT PRIMARY KEY,
-	client_id    TEXT NOT NULL,
-	redirect_uri TEXT NOT NULL,
-	challenge    TEXT NOT NULL,
-	user_id      TEXT NOT NULL,
-	org          TEXT NOT NULL,
-	scopes       TEXT NOT NULL,
-	project      TEXT NOT NULL DEFAULT '',
-	resource     TEXT NOT NULL,
-	expires_at   INTEGER NOT NULL,
-	used         INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE web_sessions (
-	hash       TEXT PRIMARY KEY,
-	user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-	csrf       TEXT NOT NULL,
-	expires_at INTEGER NOT NULL
-);
-CREATE TABLE invites (
-	hash       TEXT PRIMARY KEY,
-	user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-	expires_at INTEGER NOT NULL,
-	used_at    INTEGER
-);
-`,
-}
-
-func migrate(db *sql.DB) error {
-	var version int
-	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
-		return err
-	}
-	for i := version; i < len(migrations); i++ {
-		tx, err := db.Begin()
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(migrations[i]); err != nil {
-			tx.Rollback()
-			return fmt.Errorf("migration %d: %w", i+1, err)
-		}
-		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
-			tx.Rollback()
-			return err
-		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
 
 func randomToken(prefix string) string {
 	b := make([]byte, 32)
@@ -317,7 +247,7 @@ func (s *Store) ConsumeCode(code string) (AuthGrant, error) {
 	if s.now().Unix() > exp {
 		return AuthGrant{}, ErrInvalidGrant
 	}
-	if _, err := tx.Exec(`UPDATE oauth_codes SET used=1 WHERE hash=?`, hash); err != nil {
+	if _, err := tx.Exec(`UPDATE oauth_codes SET used=true WHERE hash=?`, hash); err != nil {
 		return AuthGrant{}, err
 	}
 	g.Scopes = strings.Fields(scopes)

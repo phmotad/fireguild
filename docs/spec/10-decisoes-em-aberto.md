@@ -8,16 +8,16 @@
 | D2 | Licença | **MIT** | A mais simples e permissiva, para máxima adoção. Por ser permissiva, qualquer um pode oferecer o projeto como serviço, e um modelo comercial terá de vir de hospedagem, recursos de empresa ou implantação. A MIT não tem cláusula explícita de patentes, ao contrário da Apache 2.0 | 06/12/2026 |
 | D3 | Idioma | **Código e documentação em inglês, com README também em pt-BR** | Alcance open source global, sem perder o público brasileiro. Esta spec continua em pt-BR como documento de trabalho e será traduzida antes de o repositório ser aberto | 06/12/2026 |
 | D4 | Linguagem do servidor | **Go** | Binário único, SDK oficial de MCP em Go e experiência do autor. O sandbox do Code Mode é um processo separado, então a linguagem do servidor não o limita | 06/12/2026 |
+| D5 | Banco e fonte da verdade da memória | **Postgres** para tudo: cadastro, memória (com versões e exportação em markdown) e índices. As skills continuam em git | Escritas concorrentes de vários agentes, permissões por linha, `pgvector` e busca textual no mesmo banco, com transações | 06/12/2026 |
+| D6 | Modelo de embedding | **Por API**, compatível com a API de embeddings da OpenAI (`base_url`, `model` e a variável com a chave configuráveis), o que cobre OpenAI, Azure OpenAI, Ollama, vLLM e similares | Hub leve, sem modelo no processo nem dependência de ONNX. Quem não quer mandar texto para fora aponta para um servidor local (Ollama). Trocar de modelo exige reindexar, registrado por item | 06/12/2026 |
+| D12 | Banco do cadastro | **Postgres desde a v0.2**, o SQLite da v0.1 sai | Um banco só para operar e fazer backup (`pg_dump`). Os testes rodam num Postgres real (um banco novo por teste), sem dublês. Não há migração do SQLite: a v0.1 não teve instalações públicas | 06/12/2026 |
 
 ## Em aberto
 
 | # | Decisão | Opções | Recomendação atual | Decide até |
 |---|---|---|---|---|
-| D5 | Fonte da verdade da memória semântica | Postgres (com exportação em markdown) ou markdown em git (com Postgres como índice) | **Postgres** com versões e exportação: escritas concorrentes de vários agentes e permissões por linha ficam mais simples. As skills continuam em git | v0.2 |
-| D6 | Modelo de embedding padrão | Local (ONNX, multilíngue pequeno) ou API | **Local multilíngue** como padrão, para funcionar sem chave. API configurável | v0.2 |
 | D7 | Runtime do sandbox do Code Mode | workerd, Deno, isolates V8, container com gVisor | Avaliar com um protótipo: segurança, tempo de partida, memória por execução e facilidade de self-host | v0.4 |
 | D8 | Primeiro tracker | Azure Boards, Linear, Jira, GitHub Issues | Azure Boards e Linear | v0.5 |
 | D9 | Referência visual do painel | O autor citou uma ferramenta chamada "work", ainda não identificada. Referências conhecidas: Cline Kanban, Vibe Kanban, Agent Kanban | Identificar a ferramenta e estudar antes de desenhar as telas | v0.5 |
 | D10 | Suporte da extensão Skills nos clientes | Ver a matriz de clientes do MCP na época da implementação | Manter as ferramentas alternativas até a extensão ser suportada pelos clientes principais | contínuo |
 | D11 | Separação de propriedade intelectual | — | Projeto pessoal: desenvolver em horário, equipamento e contas próprios, sem código ou dados de empregadores ou clientes. Revisar o contrato de trabalho | antes do primeiro commit público |
-| D12 | Banco do cadastro na v0.1 | SQLite embutido ou Postgres desde já | **SQLite** na v0.1, atrás de uma interface de store: binário único, zero operação e testes sem Docker. Na v0.2 a memória exige Postgres (pgvector, BM25), e o cadastro passa para o mesmo banco; o SQLite fica para desenvolvimento e testes | v0.2 |

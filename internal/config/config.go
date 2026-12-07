@@ -19,10 +19,12 @@ import (
 type Config struct {
 	// Listen is the HTTP address, for example ":8080".
 	Listen string `yaml:"listen"`
-	// DataDir holds the database, skills repositories, proposals and the audit log.
+	// DataDir holds the skills repositories, proposals and the audit log.
 	DataDir string `yaml:"data_dir"`
-	// Database is the SQLite file (default <data_dir>/fireguild.db).
-	Database string `yaml:"database"`
+	// DatabaseURL is the Postgres connection URL, for example
+	// postgres://fireguild:secret@db:5432/fireguild. Also settable with
+	// FIREGUILD_DATABASE_URL, which keeps the password out of the file.
+	DatabaseURL string `yaml:"database_url"`
 	// CatalogTTL is how often skills are re-read from disk (default 5s).
 	CatalogTTL time.Duration `yaml:"catalog_ttl"`
 	// PublicURL is the address people and agents use, for example
@@ -82,10 +84,8 @@ func (c *Config) fill(base string) {
 	if !filepath.IsAbs(c.DataDir) {
 		c.DataDir = filepath.Join(base, c.DataDir)
 	}
-	if c.Database == "" {
-		c.Database = filepath.Join(c.DataDir, "fireguild.db")
-	} else if !filepath.IsAbs(c.Database) {
-		c.Database = filepath.Join(base, c.Database)
+	if c.DatabaseURL == "" {
+		c.DatabaseURL = os.Getenv("FIREGUILD_DATABASE_URL")
 	}
 	if c.CatalogTTL == 0 {
 		c.CatalogTTL = 5 * time.Second

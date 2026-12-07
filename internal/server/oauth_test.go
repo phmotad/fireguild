@@ -21,6 +21,7 @@ import (
 	"github.com/phmotad/fireguild/internal/config"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/store"
+	"github.com/phmotad/fireguild/internal/store/pgtest"
 )
 
 const redirectURL = "http://127.0.0.1:9/callback"
@@ -56,6 +57,7 @@ func body(t *testing.T, resp *http.Response) string {
 func oauthHub(t *testing.T) (*Hub, *httptest.Server) {
 	t.Helper()
 	cfg := config.Default(t.TempDir())
+	cfg.DatabaseURL = pgtest.URL(t)
 	hub, err := New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	must(t, err)
 	t.Cleanup(func() { hub.Close() })

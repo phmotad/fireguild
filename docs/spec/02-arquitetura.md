@@ -23,7 +23,7 @@ flowchart TB
   end
 
   subgraph Dados["Persistência"]
-    PG[(Postgres<br/>pg_search BM25 + pgvector)]
+    PG[(Postgres<br/>busca textual + pgvector)]
     GIT[(Repositório git de skills<br/>fonte da verdade)]
   end
 
@@ -84,12 +84,12 @@ flowchart TB
 | Camada | Escolha | Motivo |
 |---|---|---|
 | Servidor | Go | Binário único, SDK oficial de MCP em Go e experiência do autor com Go. *Decidido (D4)* |
-| Banco | Postgres 16+ com `pg_search` (ParadeDB) e `pgvector` | BM25, vetor, filtros e transações num só lugar. Self-host simples |
+| Banco | Postgres 17 com `pgvector` e a busca textual nativa (`tsvector`, `unaccent`) | Texto, vetor, filtros e transações num só lugar, com a imagem oficial `pgvector/pgvector`, sem extensões de terceiros. *Decidido (D5, D12)* |
 | Skills | Repositório git (um por organização), com Postgres como índice | Revisão por PR, histórico e exportação de graça |
 | Sandbox do Code Mode | Processo separado (workerd, Deno ou isolates V8) | O código do agente nunca roda no processo do hub. *Decisão em aberto* |
 | Painel | SPA (React) servida pelo próprio binário, com atualizações por SSE | Um artefato só para implantar |
 | Jobs | Fila em Postgres (`SKIP LOCKED`) | Nenhuma dependência extra |
-| Embeddings | Interface plugável: modelo local (ONNX) ou API | Funciona sem chave de API |
+| Embeddings | API compatível com a da OpenAI (OpenAI, Azure OpenAI, Ollama, vLLM) | Hub leve; para não mandar texto para fora, aponte para um servidor local. *Decidido (D6)* |
 | Implantação | `docker compose` (hub e Postgres); Helm depois | Self-host em minutos |
 
 ## Implantação típica: uma VPS para o time
@@ -105,5 +105,5 @@ Internet ──HTTPS──> Caddy/Traefik (TLS automático)
 - **Uma URL para o time:** `https://hub.suaempresa.com/mcp`. Cada pessoa adiciona essa URL ao seu cliente MCP e faz login por OAuth no primeiro uso.
 - **Máquina de cada pessoa:** só a configuração MCP e, opcionalmente, os hooks do agente de código, instalados por `fireguild setup` (ver 03, onboarding).
 - **Dimensionamento inicial:** uma VPS de 2 vCPU e 4 GB atende um time pequeno, desde que os embeddings sejam por API ou por um modelo local pequeno. *A validar com testes de carga na v0.2.*
-- **Backup:** `fireguild backup` gera um `.tar.gz` com uma cópia consistente do banco (`VACUUM INTO` no SQLite), um `git bundle` de cada repositório de skills (com as branches de proposta), os registros de proposta e a auditoria, com o servidor rodando. `fireguild restore` desempacota numa pasta temporária dentro do `data_dir` e só troca no fim, guardando a instância anterior em `.before-restore-<data>` quando há `-force`. Com o Postgres (v0.2), o backup passa a usar `pg_dump`. O repositório de skills com remoto git é uma segunda cópia.
+- **Backup:** `fireguild backup` gera um `.tar.gz` com um `pg_dump` do banco, um `git bundle` de cada repositório de skills (com as branches de proposta), os registros de proposta e a auditoria, com o servidor rodando. `fireguild restore` carrega o banco com `pg_restore` numa única transação, sempre num banco vazio (restaurar nunca apaga dados), e desempacota os arquivos numa pasta temporária dentro do `data_dir`, só trocando no fim e guardando os anteriores em `.before-restore-<data>` quando há `-force`. O repositório de skills com remoto git é uma segunda cópia.
 - **Uma ou várias organizações:** o mesmo servidor pode hospedar várias organizações (multi-tenant), por exemplo uma consultoria com um hub por cliente.
