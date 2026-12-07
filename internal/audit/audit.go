@@ -2,9 +2,12 @@
 package audit
 
 import (
+	"bufio"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 )
@@ -55,4 +58,33 @@ func (l *Log) Record(e Event) error {
 	defer f.Close()
 	_, err = f.Write(append(b, '\n'))
 	return err
+}
+
+// Read returns up to limit events that match, newest first.
+func (l *Log) Read(match func(Event) bool, limit int) ([]Event, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	f, err := os.Open(l.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var ring []Event
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
+	for sc.Scan() {
+		var e Event
+		if json.Unmarshal(sc.Bytes(), &e) != nil || (match != nil && !match(e)) {
+			continue
+		}
+		ring = append(ring, e)
+		if len(ring) > limit {
+			ring = ring[1:]
+		}
+	}
+	slices.Reverse(ring)
+	return ring, sc.Err()
 }

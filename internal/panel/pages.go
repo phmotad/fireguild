@@ -1,0 +1,206 @@
+package panel
+
+const pageTemplates = `
+{{define "home"}}{{template "head" .}}
+<h1>Organizations</h1><p class="lead">Where you are a member.</p>
+{{if .Orgs}}<table><tr><th>Organization</th><th>Your role</th></tr>
+{{range .Orgs}}<tr><td><a href="/panel/o/{{.Org}}/">{{.Org}}</a></td><td><span class="badge">{{.Role}}</span></td></tr>{{end}}</table>
+{{else}}<div class="card"><p>You are not in any organization yet.</p>{{if .User.Superadmin}}<p>As superadmin you can create one on the <a href="/panel/instance">instance page</a>. Being superadmin does not open an organization's content: make yourself its owner to work in it.</p>{{else}}<p class="muted">Ask an admin to add you.</p>{{end}}</div>{{end}}
+{{template "foot"}}{{end}}
+
+{{define "overview"}}{{template "head" .}}{{$d := .D}}
+<h1>{{if $d.OrgInfo.Name}}{{$d.OrgInfo.Name}}{{else}}{{.Org}}{{end}}</h1><p class="lead">You are <strong>{{.Role}}</strong>{{if $d.Teams}}, in the teams {{range $i, $t := keys $d.Teams}}{{if $i}}, {{end}}{{$t}}{{end}}{{end}}.</p>
+<div class="grid">
+<div class="card"><div class="muted">Skills you can see</div><div class="stat">{{$d.Skills}}</div><a href="/panel/o/{{.Org}}/skills">Open the catalog</a></div>
+<div class="card"><div class="muted">Proposals waiting for you</div><div class="stat">{{len $d.Review}}</div><a href="/panel/o/{{.Org}}/proposals">Open the queue</a></div>
+<div class="card"><div class="muted">Your projects</div><div class="stat">{{len $d.Projects}}</div><a href="/panel/o/{{.Org}}/projects">See projects</a></div>
+</div>
+{{if $d.Review}}<h2>Waiting for your review</h2><table><tr><th>Skill</th><th>Layer</th><th>Risk</th><th>Author</th><th>Proposed</th></tr>
+{{range $d.Review}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{.ID}}">{{.Skill}}</a></td><td>{{.Layer}}</td><td><span class="badge {{.Risk}}">{{.Risk}}</span></td><td>{{.Author}}</td><td>{{date .CreatedAt}}</td></tr>{{end}}</table>{{end}}
+<h2>Connect your agent</h2>
+<div class="card"><p>In the folder of a project, run:</p><pre>{{"fireguild setup -server "}}{{$d.Server}}</pre>
+<p class="muted" style="margin-top:10px">It configures Claude Code and Cursor; the agent opens the browser to sign in on first use. Endpoint: <code>{{$d.Endpoint}}</code></p></div>
+{{if .Owner}}<h2>Policy</h2><form class="card" method="post" action="/panel/o/{{.Org}}/settings">{{template "csrf" .CSRF}}
+<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--text);font-weight:400"><input type="checkbox" name="auto_publish_low"{{if $d.OrgInfo.AutoPublishLow}} checked{{end}}> Publish low-risk personal skills without review</label>
+<p class="muted" style="margin:6px 0 10px">Personal skills only affect their author. Turn this off to review every proposal.</p><button type="submit">Save policy</button></form>{{end}}
+{{if and .Admin $d.Problems}}<h2>Skills that did not load</h2><div class="card">{{range $d.Problems}}<p class="muted">{{.}}</p>{{end}}</div>{{end}}
+{{template "foot"}}{{end}}
+
+{{define "skills"}}{{template "head" .}}{{$d := .D}}
+<h1>Skills</h1><p class="lead">Every skill in layers you can see. Agents receive them resolved: personal beats project beats team beats org, except required org skills.</p>
+<form class="filters" method="get"><input type="text" name="q" value="{{$d.Q}}" placeholder="Filter by name, description or tag" aria-label="Filter">
+<select name="layer" aria-label="Layer"><option value="">All layers</option>{{range $d.Layers}}<option value="{{.}}"{{if eq . $d.Layer}} selected{{end}}>{{.}}</option>{{end}}</select><button type="submit">Filter</button></form>
+{{if $d.Rows}}<table><tr><th>Skill</th><th>Layer</th><th>Declared risk</th><th>Description</th></tr>
+{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/skill?layer={{.Layer}}&name={{.Name}}">{{.Name}}</a>{{if .Front.Required}} <span class="badge">required</span>{{end}}</td><td>{{.Layer}}</td><td>{{if .Risk}}<span class="badge {{.Risk}}">{{.Risk}}</span>{{else}}<span class="muted">—</span>{{end}}</td><td class="muted">{{.Front.Description}}</td></tr>{{end}}</table>
+{{else}}<div class="card"><p>No skills here yet.</p><p class="muted">Agents propose skills with the <code>skills_propose</code> tool; approved ones show up here.</p></div>{{end}}
+{{template "foot"}}{{end}}
+
+{{define "skill"}}{{template "head" .}}{{$d := .D}}{{$s := $d.S}}
+<p><a href="/panel/o/{{.Org}}/skills">← Skills</a></p>
+<h1>{{$s.Name}}</h1><p class="lead">{{$s.Front.Description}}</p>
+<div class="card"><p>Layer <strong>{{$d.Layer}}</strong>{{if $s.Front.Owner}} · owner {{$s.Front.Owner}}{{end}}{{if $s.Front.Risk}} · risk <span class="badge {{$s.Front.Risk}}">{{$s.Front.Risk}}</span>{{end}}{{if $s.Front.Required}} · <span class="badge">required</span>{{end}}{{if $s.Front.Tags}} · tags {{join $s.Front.Tags ", "}}{{end}}</p>
+<p class="muted" style="margin:0">URI <code>{{$d.URI}}</code></p></div>
+<div class="tabs">{{range $s.Files}}<a href="/panel/o/{{$.Org}}/skill?layer={{$d.Layer}}&name={{$s.Name}}{{if ne .Path "SKILL.md"}}&file={{.Path}}{{end}}" {{if or (eq .Path $d.File) (and (eq .Path "SKILL.md") (eq $d.File ""))}}class="on"{{end}}>{{.Path}}</a>{{end}}</div>
+{{if or (eq $d.File "") (eq $d.File "SKILL.md")}}<pre>{{$s.Body}}</pre>{{else if $d.Binary}}<div class="card muted">Binary file, not shown.</div>{{else}}<pre>{{$d.Content}}</pre>{{end}}
+{{template "foot"}}{{end}}
+
+{{define "proposals"}}{{template "head" .}}{{$d := .D}}
+<h1>Proposals</h1><p class="lead">Skill changes proposed by people and agents. Nobody approves their own.</p>
+<div class="tabs">{{range $s := (list "pending" "published" "rejected")}}<a href="?status={{$s}}" {{if eq $s $d.Status}}class="on"{{end}}>{{$s}}</a>{{end}}</div>
+{{if $d.Rows}}<table><tr><th>Skill</th><th>Layer</th><th>Risk</th><th>Author</th><th>Proposed</th><th></th></tr>
+{{range $d.Rows}}{{$p := .P}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{$p.ID}}">{{$p.Skill}}</a></td><td>{{$p.Layer}}</td><td><span class="badge {{$p.Risk}}">{{$p.Risk}}</span></td><td>{{$p.Author}}{{if .Mine}} (you){{end}}</td><td>{{date $p.CreatedAt}}</td><td>{{if .CanDecide}}<span class="badge ok">you can review</span>{{else if $p.DecidedBy}}<span class="muted">by {{$p.DecidedBy}}</span>{{end}}</td></tr>{{end}}</table>
+{{else}}<div class="card muted">Nothing {{$d.Status}}.</div>{{end}}
+{{template "foot"}}{{end}}
+
+{{define "proposal"}}{{template "head" .}}{{$d := .D}}{{$p := $d.P}}
+<p><a href="/panel/o/{{.Org}}/proposals">← Proposals</a></p>
+<h1>{{$p.Skill}} <span class="badge">{{$p.Status}}</span></h1>
+<p class="lead">{{if $d.Exists}}New version{{else}}New skill{{end}} in <strong>{{$p.Layer}}</strong> by {{$p.Author}}, {{date $p.CreatedAt}} · risk <span class="badge {{$p.Risk}}">{{$p.Risk}}</span></p>
+{{if $p.Reason}}<div class="card"><div class="muted">Why</div><p style="margin:0">{{$p.Reason}}</p></div>{{end}}
+{{if $p.DecidedBy}}<div class="card"><p style="margin:0">{{$p.Status}} by <strong>{{$p.DecidedBy}}</strong>, {{date $p.DecidedAt}}{{if $p.Note}}: {{$p.Note}}{{end}}</p></div>{{end}}
+<h2>Files</h2>
+{{range $d.Files}}<h3 style="font-size:14px;margin:18px 0 6px"><code>{{.Path}}</code> <span class="badge">{{.State}}</span></h3>
+{{if .Binary}}<div class="card muted">Binary file, not shown.</div>{{else if eq .State "unavailable"}}<div class="card muted">Could not read this file from the proposal branch.</div>{{else}}<pre>{{.Content}}</pre>{{end}}{{end}}
+{{if $d.Removed}}<h2>Removed by this version</h2><div class="card">{{range $d.Removed}}<p style="margin:0"><code>{{.}}</code></p>{{end}}</div>{{end}}
+{{if $d.CanDecide}}<h2>Decision</h2><form class="card" method="post">{{template "csrf" .CSRF}}
+<label for="note">Note (optional; the author sees it)</label><textarea id="note" name="note"></textarea>
+<div class="inline" style="margin-top:10px"><button type="submit" name="decision" value="reject" class="danger">Reject</button><button type="submit" name="decision" value="approve" class="primary">Approve and publish</button></div></form>
+{{else if $d.Why}}<div class="card muted">{{$d.Why}}</div>{{end}}
+{{template "foot"}}{{end}}
+
+{{define "members"}}{{template "head" .}}{{$d := .D}}
+<h1>Members</h1><p class="lead">People and service accounts of the organization.</p>
+<table><tr><th>Account</th><th>Kind</th><th>Role</th><th>Teams</th><th></th></tr>
+{{range $d.Rows}}{{$m := .M}}<tr><td>{{$m.UserID}}{{if $m.Name}} <span class="muted">{{$m.Name}}</span>{{end}}{{if .Me}} <span class="muted">(you)</span>{{end}}</td><td>{{$m.Kind}}</td>
+<td>{{if and .CanEdit (not .Me)}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="role"><input type="hidden" name="user" value="{{$m.UserID}}">
+<select name="role" aria-label="Role of {{$m.UserID}}">{{range $d.Roles}}<option{{if eq . $m.Role}} selected{{end}}>{{.}}</option>{{end}}</select> <button class="small" type="submit">Save</button></form>{{else}}<span class="badge">{{$m.Role}}</span>{{end}}</td>
+<td class="muted">{{range $i, $t := keys $m.Teams}}{{if $i}}, {{end}}{{$t}}{{end}}</td>
+<td>{{if and .CanEdit (not .Me)}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="remove"><input type="hidden" name="user" value="{{$m.UserID}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{end}}</table>
+{{if .Admin}}
+<h2>Invite a person</h2>
+<form class="card" method="post" action="/panel/o/{{.Org}}/invite">{{template "csrf" .CSRF}}
+<div class="inline"><div><label for="iu">User id</label><input id="iu" name="user" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="ana"></div>
+<div><label for="in">Name</label><input id="in" name="name" type="text"></div>
+<div><label for="ie">E-mail</label><input id="ie" name="email" type="email"></div>
+<div><label for="ir">Role</label><select id="ir" name="role">{{range $d.Roles}}<option{{if eq . "member"}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+<button class="primary" type="submit">Invite</button></div>
+<p class="muted" style="margin:10px 0 0">A new account gets a link to set its password. An existing account is just added.</p></form>
+<h2>Add a service account</h2>
+<form class="card" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="service">
+<div class="inline"><div><label for="su">Id</label><input id="su" name="user" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="pr-reviewer"></div>
+<div><label for="sn">Name</label><input id="sn" name="name" type="text"></div>
+<div><label for="sr">Role</label><select id="sr" name="role"><option>guest</option><option selected>member</option><option>admin</option></select></div>
+<button type="submit">Add</button></div>
+<p class="muted" style="margin:10px 0 0">For agents that run on their own (review, curation, CI). They never use a person's token.</p></form>
+{{end}}
+{{template "foot"}}{{end}}
+
+{{define "invited"}}{{template "head" .}}{{$d := .D}}
+<h1>Invite link for {{$d.User}}</h1>
+<div class="card"><p>Send this link through a private channel. It sets the password, works once and expires in {{$d.Days}} days. It is not shown again.</p>
+<pre class="secret">{{$d.Link}}</pre></div><p><a href="{{$d.Back}}">Done</a></p>
+{{template "foot"}}{{end}}
+
+{{define "teams"}}{{template "head" .}}{{$d := .D}}
+<h1>Teams</h1><p class="lead">Teams have their own skill layer; maintainers manage members and approve the team's skills.</p>
+{{range $d.Rows}}<div class="card"><h2 style="margin:0 0 8px">{{.T.Slug}}{{if .T.Name}} <span class="muted" style="font-weight:400">{{.T.Name}}</span>{{end}}</h2>
+{{if .Members}}<table><tr><th>Member</th><th>Team role</th><th></th></tr>{{$team := .T}}{{$edit := .CanEdit}}
+{{range .Members}}<tr><td>{{.}}</td><td><span class="badge">{{index $team.Members .}}</span></td><td>{{if $edit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="unmember"><input type="hidden" name="team" value="{{$team.Slug}}"><input type="hidden" name="user" value="{{.}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{end}}</table>{{else}}<p class="muted">No members yet.</p>{{end}}
+{{if .CanEdit}}<form method="post" class="inline" style="margin-top:10px">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="member"><input type="hidden" name="team" value="{{.T.Slug}}">
+<div><label>Add or change</label><select name="user" aria-label="Member">{{range $d.People}}<option value="{{.UserID}}">{{.UserID}}</option>{{end}}</select></div>
+<div><label>Team role</label><select name="role" aria-label="Team role"><option>member</option><option>maintainer</option></select></div><button type="submit">Save</button></form>{{end}}
+</div>{{else}}<div class="card muted">No teams yet.</div>{{end}}
+{{if .Admin}}<h2>New team</h2><form class="card inline" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="create">
+<div><label for="ts">Slug</label><input id="ts" name="team" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="backend"></div>
+<div><label for="tn">Name</label><input id="tn" name="name" type="text"></div><button class="primary" type="submit">Create team</button></form>{{end}}
+{{template "foot"}}{{end}}
+
+{{define "projects"}}{{template "head" .}}{{$d := .D}}
+<h1>Projects</h1><p class="lead">The projects you can work in. Agents find the project from the folder's git remote.</p>
+{{if $d.Rows}}<table><tr><th>Project</th><th>Visibility</th><th>Repositories</th><th>Your role</th></tr>
+{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/projects/{{.P.Slug}}">{{.P.Slug}}</a>{{if .P.Name}} <span class="muted">{{.P.Name}}</span>{{end}}</td><td>{{.P.Visibility}}</td><td class="muted">{{range $i, $r := .P.Repos}}{{if $i}}<br>{{end}}{{$r}}{{end}}</td><td><span class="badge">{{.MyRole}}</span></td></tr>{{end}}</table>
+{{else}}<div class="card muted">No projects you can see.</div>{{end}}
+{{if .Admin}}<h2>New project</h2><form class="card" method="post">{{template "csrf" .CSRF}}
+<div class="inline"><div><label for="ps">Slug</label><input id="ps" name="project" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="site"></div>
+<div><label for="pn">Name</label><input id="pn" name="name" type="text"></div>
+<div><label for="pv">Visibility</label><select id="pv" name="visibility"><option value="internal">internal: every member</option><option value="private">private: only grants</option></select></div>
+<div><label for="pd">Default role</label><select id="pd" name="default_role"><option>reader</option><option selected>contributor</option><option>maintainer</option></select></div></div>
+<label for="pr">Repository (git remote)</label><input id="pr" name="repo" type="text" placeholder="git@github.com:acme/site.git">
+<label for="pde">Description</label><input id="pde" name="description" type="text">
+<p style="margin-top:12px"><button class="primary" type="submit">Create project</button></p></form>{{end}}
+{{template "foot"}}{{end}}
+
+{{define "project"}}{{template "head" .}}{{$d := .D}}{{$p := $d.P}}
+<p><a href="/panel/o/{{.Org}}/projects">← Projects</a></p>
+<h1>{{$p.Slug}}{{if $p.Name}} <span class="muted" style="font-weight:400">{{$p.Name}}</span>{{end}}</h1>
+<p class="lead">{{if $p.Description}}{{$p.Description}} · {{end}}You are <strong>{{$d.MyRole}}</strong></p>
+<div class="grid">
+<div class="card"><h2 style="margin-top:0">Access</h2>{{if $d.CanEdit}}<form method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="settings">
+<label for="v">Visibility</label><select id="v" name="visibility"><option value="internal"{{if eq $p.Visibility "internal"}} selected{{end}}>internal: every member</option><option value="private"{{if eq $p.Visibility "private"}} selected{{end}}>private: only grants</option></select>
+<label for="dr">Default role of members</label><select id="dr" name="default_role">{{range (list "reader" "contributor" "maintainer")}}<option{{if eq . $p.DefaultRole}} selected{{end}}>{{.}}</option>{{end}}</select>
+<p style="margin-top:10px"><button type="submit">Save</button></p></form>{{else}}<p>{{$p.Visibility}}, default role {{$p.DefaultRole}}</p>{{end}}</div>
+<div class="card"><h2 style="margin-top:0">Connect</h2><p class="muted">In a clone of one of the repositories:</p><pre>{{$d.Setup}}</pre></div>
+</div>
+<h2>Repositories</h2>
+<table><tr><th>Git remote</th><th></th></tr>{{range $p.Repos}}<tr><td><code>{{.}}</code></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="repo-remove"><input type="hidden" name="repo" value="{{.}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="2">No repositories: agents must name the project themselves.</td></tr>{{end}}</table>
+{{if $d.CanEdit}}<form class="inline" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="repo-add"><div><input type="text" name="repo" required placeholder="git@github.com:acme/site.git" aria-label="Repository"></div><button type="submit">Add repository</button></form>{{end}}
+<h2>Grants</h2>
+<table><tr><th>Who</th><th>Role</th><th></th></tr>{{range $p.Grants}}<tr><td>{{.Subject}}</td><td><span class="badge">{{.Role}}</span></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="revoke"><input type="hidden" name="subject" value="{{.Subject}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="3">No direct grants.{{if eq $p.Visibility "internal"}} Members get {{$p.DefaultRole}}.{{end}}</td></tr>{{end}}</table>
+{{if $d.CanEdit}}<form class="inline" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="grant">
+<div><label for="gs">Who</label><select id="gs" name="subject">{{range $d.Teams}}<option value="team:{{.Slug}}">team {{.Slug}}</option>{{end}}{{range $d.People}}<option value="user:{{.UserID}}">{{.UserID}}</option>{{end}}</select></div>
+<div><label for="gr">Role</label><select id="gr" name="role"><option>reader</option><option selected>contributor</option><option>maintainer</option></select></div><button type="submit">Grant</button></form>{{end}}
+<p class="muted" style="margin-top:12px">Owners and admins of the organization are maintainers of every project.</p>
+{{template "foot"}}{{end}}
+
+{{define "tokens"}}{{template "head" .}}{{$d := .D}}
+<h1>Tokens</h1><p class="lead">Agents normally sign in through the browser. Tokens are for hooks, CI and clients without sign-in.</p>
+<table><tr><th>Name</th><th>Owner</th><th>Permissions</th><th>Project</th><th>Expires</th><th>Last used</th><th></th></tr>
+{{range $d.Rows}}<tr><td>{{.Label}}</td><td>{{.UserID}}</td><td class="muted">{{join .Scopes ", "}}</td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">any</span>{{end}}</td><td>{{date .ExpiresAt}}</td><td>{{date .LastUsedAt}}</td>
+<td><form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="revoke"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="owner" value="{{.UserID}}"><button class="small danger" type="submit">Revoke</button></form></td></tr>
+{{else}}<tr><td colspan="7" class="muted">No active tokens or sign-ins.</td></tr>{{end}}</table>
+<h2>New token</h2><form class="card" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="create">
+<div class="inline"><div><label for="tn">Name</label><input id="tn" name="name" type="text" required placeholder="laptop, ci, pre-commit hook"></div>
+{{if $d.Services}}<div><label for="to">For</label><select id="to" name="owner"><option value="">me ({{.User.ID}})</option>{{range $d.Services}}<option value="{{.UserID}}">{{.UserID}} (service)</option>{{end}}</select></div>{{end}}
+<div><label for="tp">Project</label><select id="tp" name="project"><option value="">any (per folder)</option>{{range $d.Projects}}<option>{{.}}</option>{{end}}</select></div>
+<div><label for="tt">Expires in</label><select id="tt" name="ttl"><option>30d</option><option selected>90d</option><option>365d</option>{{if $d.Services}}<option value="never">never (service accounts only)</option>{{end}}</select></div></div>
+<label>Permissions</label><div class="inline">{{range $d.Scopes}}<label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:0"><input type="checkbox" name="scope" value="{{.}}"{{if or (eq . "skills:read") (eq . "skills:propose")}} checked{{end}}> {{.}}</label>{{end}}</div>
+<p class="muted" style="margin:8px 0 12px"><code>skills:review</code> lets the agent publish skills; <code>admin</code> lets it change permissions. Grant them on purpose.</p>
+<button class="primary" type="submit">Create token</button></form>
+{{template "foot"}}{{end}}
+
+{{define "token-created"}}{{template "head" .}}{{$d := .D}}
+<h1>Token {{$d.T.Name}}</h1>
+<div class="card"><p>Copy it now: it is not shown again. Keep it in an environment variable or a secret store, never in a file you commit.</p>
+<pre class="secret">{{$d.Secret}}</pre>
+<p class="muted" style="margin-top:10px">Use it as <code>Authorization: Bearer …</code> on <code>{{$d.Endpoint}}</code>, or with <code>fireguild setup -token-env FIREGUILD_TOKEN</code>.</p></div>
+<p><a href="{{$d.Back}}">Done</a></p>
+{{template "foot"}}{{end}}
+
+{{define "audit"}}{{template "head" .}}{{$d := .D}}
+<h1>{{.Title}}</h1><p class="lead">The latest administrative events in {{$d.Scope}}, newest first.</p>
+<table><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr>
+{{range $d.Events}}<tr><td style="white-space:nowrap">{{date .Time}}</td><td>{{.Actor}}</td><td><code>{{.Action}}</code></td><td>{{if .Org}}{{if ne .Org $.Org}}{{.Org}}/{{end}}{{end}}{{.Target}}</td><td class="muted">{{detail .Detail}}</td></tr>
+{{else}}<tr><td colspan="5" class="muted">No events yet.</td></tr>{{end}}</table>
+{{template "foot"}}{{end}}
+
+{{define "instance"}}{{template "head" .}}{{$d := .D}}
+<h1>Instance</h1><p class="lead">Organizations and accounts of this server. This page does not open an organization's skills or projects: to work in one, be its member.</p>
+<h2>Organizations</h2>
+<table><tr><th>Slug</th><th>Name</th><th>Created</th></tr>{{range $d.Orgs}}<tr><td>{{.Slug}}</td><td>{{.Name}}</td><td>{{date .CreatedAt}}</td></tr>{{else}}<tr><td colspan="3" class="muted">None yet.</td></tr>{{end}}</table>
+<form class="card inline" method="post" action="/panel/instance/orgs" style="margin-top:10px">{{template "csrf" .CSRF}}
+<div><label for="os">Slug</label><input id="os" name="org" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="acme"></div>
+<div><label for="on">Name</label><input id="on" name="name" type="text"></div>
+<div><label for="oo">Owner</label><select id="oo" name="owner">{{range $d.Users}}{{if and (eq .Kind "person") (not .Disabled)}}<option{{if eq .ID $.User.ID}} selected{{end}}>{{.ID}}</option>{{end}}{{end}}</select></div>
+<button class="primary" type="submit">Create organization</button></form>
+<h2>Accounts</h2>
+<table><tr><th>Account</th><th>Kind</th><th>E-mail</th><th>State</th><th></th></tr>
+{{range $d.Users}}<tr><td>{{.ID}}{{if .Name}} <span class="muted">{{.Name}}</span>{{end}}{{if .Superadmin}} <span class="badge">superadmin</span>{{end}}</td><td>{{.Kind}}</td><td class="muted">{{.Email}}</td><td>{{if .Disabled}}<span class="badge high">disabled</span>{{else}}active{{end}}</td>
+<td>{{if ne .ID $.User.ID}}<form method="post" action="/panel/instance/users/{{.ID}}">{{template "csrf" $.CSRF}}{{if .Disabled}}<button class="small" name="action" value="enable">Enable</button>{{else}}<button class="small danger" name="action" value="disable">Disable</button>{{end}}</form>{{end}}
+{{if eq .Kind "person"}}<form method="post" action="/panel/instance/users/{{.ID}}">{{template "csrf" $.CSRF}}<button class="small" name="action" value="invite">New password link</button></form>{{end}}</td></tr>{{end}}</table>
+<form class="card inline" method="post" action="/panel/instance/users" style="margin-top:10px">{{template "csrf" .CSRF}}
+<div><label for="uu">User id</label><input id="uu" name="user" type="text" required pattern="[a-z0-9][a-z0-9-]*"></div>
+<div><label for="un">Name</label><input id="un" name="name" type="text"></div>
+<div><label for="ue">E-mail</label><input id="ue" name="email" type="email"></div>
+<button type="submit">Create and invite</button></form>
+{{template "foot"}}{{end}}
+`

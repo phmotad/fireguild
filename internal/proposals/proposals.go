@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -263,4 +264,16 @@ func validID(id string) bool {
 		}
 	}
 	return true
+}
+
+// FileAt returns a file of the proposal, as committed on its branch.
+func (s *Service) FileAt(p *Proposal, rel string) ([]byte, error) {
+	if !slices.Contains(p.Files, rel) {
+		return nil, fmt.Errorf("proposal %s has no file %s", p.ID, rel)
+	}
+	layer, err := skills.ParseLayer(p.Layer)
+	if err != nil {
+		return nil, err
+	}
+	return s.Repo.Show(p.Commit, layer.Dir()+"/"+p.Skill+"/"+rel)
 }

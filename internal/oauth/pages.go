@@ -21,13 +21,14 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .scope{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.scope:first-of-type{border-top:0}
 .scope input{margin-top:4px}.scope span{display:block;font-size:13px;color:var(--muted)}
 .row{display:flex;gap:10px;margin-top:22px}button{flex:1;padding:11px 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+a.button{flex:1;display:block;text-align:center;padding:11px 14px;border-radius:8px;font-weight:600;text-decoration:none}
+button.primary,a.button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
 .error{color:var(--warn);font-weight:600}.who{font-size:13px;color:var(--muted);margin-top:18px}.who form{display:inline}.link{border:0;padding:0;background:none;color:var(--accent);font-weight:400;cursor:pointer}
 code{font-size:13px}
 </style></head><body><main><div class="brand"><b>FireGuild</b></div>{{end}}
 {{define "bottom"}}</main></body></html>{{end}}
 
-{{define "message"}}{{template "top" .}}<h1>{{.Title}}</h1><p>{{.Message}}</p>{{template "bottom"}}{{end}}
+{{define "message"}}{{template "top" .}}<h1>{{.Title}}</h1><p>{{.Message}}</p>{{if .Link}}<div class="row"><a class="button primary" href="{{.Link}}">{{.LinkText}}</a></div>{{end}}{{template "bottom"}}{{end}}
 
 {{define "login"}}{{template "top" .}}
 <h1>Sign in</h1><p>{{if .ClientName}}<strong>{{.ClientName}}</strong> wants to connect to FireGuild.{{else}}Sign in to FireGuild.{{end}}</p>

@@ -918,7 +918,10 @@ func (s *Store) ListTokens(org, user string) ([]Token, error) {
 }
 
 // RevokeToken revokes a token by id.
+// A token issued by OAuth takes its whole sign-in (its family) with it.
 func (s *Store) RevokeToken(id string) error {
+	var family sql.NullString
+	_ = s.db.QueryRow(`SELECT family FROM tokens WHERE id=?`, id).Scan(&family)
 	res, err := s.db.Exec(`UPDATE tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, s.now().Unix(), id)
 	if err != nil {
 		return err
@@ -926,7 +929,7 @@ func (s *Store) RevokeToken(id string) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return notFound("active token", id)
 	}
-	return nil
+	return s.revokeFamily(family.String)
 }
 
 // ResolveToken implements identity.Resolver.

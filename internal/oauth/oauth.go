@@ -97,6 +97,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /.well-known/oauth-authorization-server", s.serverMetadata)
 	mux.HandleFunc("GET /oauth/authorize", s.authorize)
 	mux.HandleFunc("POST /oauth/authorize", s.consent)
+	mux.HandleFunc("GET /oauth/login", s.loginPage)
 	mux.HandleFunc("POST /oauth/login", s.login)
 	mux.HandleFunc("POST /oauth/logout", s.logout)
 	mux.HandleFunc("POST /oauth/token", s.token)
@@ -341,12 +342,30 @@ func (s *Server) showLogin(w http.ResponseWriter, r *http.Request, clientName, l
 		"Continue": cont, "Login": login, "Error": errMsg})
 }
 
-// safeContinue only allows returning to the authorization endpoint.
+// safeContinue only allows returning to the authorization endpoint or the panel.
 func safeContinue(c string) string {
-	if strings.HasPrefix(c, "/oauth/authorize?") && !strings.Contains(c, "//") && !strings.ContainsAny(c, "\\\r\n") {
+	if strings.Contains(c, "//") || strings.ContainsAny(c, "\\\r\n") {
+		return ""
+	}
+	if strings.HasPrefix(c, "/oauth/authorize?") || c == "/panel" || strings.HasPrefix(c, "/panel/") {
 		return c
 	}
 	return ""
+}
+
+// loginPage shows the sign-in form for the panel (?continue=/panel/...).
+func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
+	cont := safeContinue(r.URL.Query().Get("continue"))
+	if cont == "" {
+		cont = "/panel/"
+	}
+	if _, _, err := s.session(r); err == nil {
+		http.Redirect(w, r, cont, http.StatusSeeOther)
+		return
+	}
+	csrf := randomString()
+	s.setCookie(w, loginCSRF, csrf, 3600)
+	render(w, http.StatusOK, "login", map[string]any{"Title": "Sign in", "CSRF": csrf, "Continue": cont})
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -635,7 +654,9 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.Audit.Record(audit.Event{Actor: user, Action: "auth.password.set"})
 	s.setCookie(w, loginCSRF, "", -1)
-	message(w, http.StatusOK, "Password saved", fmt.Sprintf("Done, %s. Now connect your agent to %s; it will ask you to sign in.", user, s.Resource))
+	render(w, http.StatusOK, "message", map[string]any{"Title": "Password saved",
+		"Message": fmt.Sprintf("Done, %s. Connect your agent to %s and it will ask you to sign in, or open the panel to see your organization.", user, s.Resource),
+		"Link":    "/panel/", "LinkText": "Open the panel"})
 }
 
 // ---- Helpers ----

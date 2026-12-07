@@ -1,0 +1,288 @@
+// Package panel is FireGuild's web panel: the same administration as the
+// CLI, for the people of each organization, behind the browser sign-in of
+// the authorization server.
+//
+// Every page acts as the signed-in person, with the permissions of spec 11.
+// Being superadmin does not open an organization's content: it only opens
+// the instance page.
+package panel
+
+import (
+	"crypto/subtle"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/phmotad/fireguild/internal/audit"
+	"github.com/phmotad/fireguild/internal/identity"
+	"github.com/phmotad/fireguild/internal/proposals"
+	"github.com/phmotad/fireguild/internal/skills"
+	"github.com/phmotad/fireguild/internal/store"
+)
+
+// Runtime is what the panel needs of an organization besides the registry.
+type Runtime struct {
+	Catalog   *skills.Catalog
+	Proposals *proposals.Service
+}
+
+// Panel serves /panel/.
+type Panel struct {
+	Store *store.Store
+	Audit *audit.Log
+	// PublicURL is the instance's public base URL (for invite links and setup help).
+	PublicURL string
+	// Org opens the runtime of an organization.
+	Org func(slug string) (Runtime, error)
+}
+
+const (
+	sessionCookie = "fg_session" // set by the authorization server's login
+	flashCookie   = "fg_flash"
+)
+
+// Register mounts the panel routes.
+func (pn *Panel) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /{$}", redirectTo("/panel/"))
+	mux.HandleFunc("GET /panel", redirectTo("/panel/"))
+	mux.HandleFunc("GET /panel/{$}", pn.signedIn(pn.home))
+
+	mux.HandleFunc("GET /panel/instance", pn.signedIn(pn.superadmin(pn.instance)))
+	mux.HandleFunc("POST /panel/instance/orgs", pn.signedIn(pn.superadmin(pn.instanceCreateOrg)))
+	mux.HandleFunc("POST /panel/instance/users", pn.signedIn(pn.superadmin(pn.instanceCreateUser)))
+	mux.HandleFunc("POST /panel/instance/users/{user}", pn.signedIn(pn.superadmin(pn.instanceUserAction)))
+	mux.HandleFunc("GET /panel/instance/audit", pn.signedIn(pn.superadmin(pn.instanceAudit)))
+
+	org := func(pattern string, h func(*req) error) {
+		mux.HandleFunc(pattern, pn.signedIn(pn.member(h)))
+	}
+	org("GET /panel/o/{org}/{$}", pn.overview)
+	org("POST /panel/o/{org}/settings", pn.settings)
+	org("GET /panel/o/{org}/skills", pn.skillList)
+	org("GET /panel/o/{org}/skill", pn.skillShow)
+	org("GET /panel/o/{org}/proposals", pn.proposalList)
+	org("GET /panel/o/{org}/proposals/{id}", pn.proposalShow)
+	org("POST /panel/o/{org}/proposals/{id}", pn.proposalDecide)
+	org("GET /panel/o/{org}/members", pn.members)
+	org("POST /panel/o/{org}/members", pn.memberAction)
+	org("POST /panel/o/{org}/invite", pn.invite)
+	org("GET /panel/o/{org}/teams", pn.teams)
+	org("POST /panel/o/{org}/teams", pn.teamAction)
+	org("GET /panel/o/{org}/projects", pn.projects)
+	org("POST /panel/o/{org}/projects", pn.projectCreate)
+	org("GET /panel/o/{org}/projects/{project}", pn.projectShow)
+	org("POST /panel/o/{org}/projects/{project}", pn.projectAction)
+	org("GET /panel/o/{org}/tokens", pn.tokens)
+	org("POST /panel/o/{org}/tokens", pn.tokenAction)
+	org("GET /panel/o/{org}/audit", pn.orgAudit)
+}
+
+func redirectTo(path string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, path, http.StatusSeeOther) }
+}
+
+// req is one request of a signed-in person.
+type req struct {
+	w    http.ResponseWriter
+	r    *http.Request
+	pn   *Panel
+	user store.User
+	csrf string
+	orgs []store.Member
+
+	// Set on organization pages.
+	org string
+	p   identity.Principal
+	rt  Runtime
+}
+
+// errForbidden makes a handler answer 403.
+var errForbidden = errors.New("you do not have permission for this")
+
+func (pn *Panel) signedIn(h func(*req) error) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(sessionCookie)
+		var ws store.WebSession
+		if err == nil {
+			ws, err = pn.Store.WebSession(c.Value)
+		}
+		if err != nil {
+			cont := r.URL.Path
+			if r.Method != http.MethodGet {
+				cont = "/panel/"
+			}
+			http.Redirect(w, r, "/oauth/login?continue="+url.QueryEscape(cont), http.StatusSeeOther)
+			return
+		}
+		u, err := pn.Store.GetUser(ws.UserID)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "Something went wrong", "Try again.")
+			return
+		}
+		q := &req{w: w, r: r, pn: pn, user: u, csrf: ws.CSRF}
+		if r.Method == http.MethodPost {
+			if err := r.ParseForm(); err != nil || !sameOrigin(r) ||
+				subtle.ConstantTimeCompare([]byte(r.PostFormValue("csrf")), []byte(ws.CSRF)) != 1 {
+				fail(w, http.StatusForbidden, "Expired form", "Reload the page and try again.")
+				return
+			}
+		}
+		if q.orgs, err = pn.Store.UserOrgs(u.ID); err != nil {
+			fail(w, http.StatusInternalServerError, "Something went wrong", "Try again.")
+			return
+		}
+		if err := h(q); err != nil {
+			q.fail(err)
+		}
+	}
+}
+
+// sameOrigin refuses cross-site posts when the browser says where they come from.
+func sameOrigin(r *http.Request) bool {
+	o := r.Header.Get("Origin")
+	if o == "" || o == "null" {
+		return r.Header.Get("Sec-Fetch-Site") != "cross-site"
+	}
+	u, err := url.Parse(o)
+	return err == nil && u.Host == r.Host
+}
+
+func (pn *Panel) superadmin(h func(*req) error) func(*req) error {
+	return func(q *req) error {
+		if !q.user.Superadmin {
+			return errForbidden
+		}
+		return h(q)
+	}
+}
+
+func (pn *Panel) member(h func(*req) error) func(*req) error {
+	return func(q *req) error {
+		q.org = q.r.PathValue("org")
+		p, err := pn.Store.Principal(q.org, q.user.ID)
+		if err != nil {
+			fail(q.w, http.StatusNotFound, "Not found", "This organization does not exist or you are not a member of it.")
+			return nil
+		}
+		// The person acts in the browser; review rights still follow their roles.
+		p.Scopes = []string{identity.ScopeSkillsRead, identity.ScopeSkillsPropose, identity.ScopeSkillsReview}
+		q.p = p
+		if q.rt, err = pn.Org(q.org); err != nil {
+			return err
+		}
+		return h(q)
+	}
+}
+
+func (q *req) admin() bool { return q.p.IsOrgAdmin() }
+func (q *req) owner() bool { return q.p.OrgRole == identity.RoleOwner }
+
+// record writes an audit event for a change made in the panel.
+func (q *req) record(action, target string, detail map[string]any) error {
+	if detail == nil {
+		detail = map[string]any{}
+	}
+	detail["via"] = "panel"
+	return q.pn.Audit.Record(audit.Event{Org: q.org, Actor: q.user.ID, Action: action, Target: target, Detail: detail})
+}
+
+// done records a change and returns to a page with a confirmation.
+func (q *req) done(back, msg, action, target string, detail map[string]any) error {
+	if err := q.record(action, target, detail); err != nil {
+		return err
+	}
+	q.flash("ok:" + msg)
+	http.Redirect(q.w, q.r, back, http.StatusSeeOther)
+	return nil
+}
+
+// back returns to a page with an error the person can fix.
+func (q *req) back(path string, err error) error {
+	q.flash("err:" + humanError(err))
+	http.Redirect(q.w, q.r, path, http.StatusSeeOther)
+	return nil
+}
+
+func (q *req) flash(v string) {
+	http.SetCookie(q.w, &http.Cookie{Name: flashCookie, Value: url.QueryEscape(v), Path: "/panel/", MaxAge: 60,
+		HttpOnly: true, Secure: strings.HasPrefix(q.pn.PublicURL, "https://"), SameSite: http.SameSiteLaxMode})
+}
+
+func (q *req) takeFlash() (ok, bad string) {
+	c, err := q.r.Cookie(flashCookie)
+	if err != nil {
+		return "", ""
+	}
+	http.SetCookie(q.w, &http.Cookie{Name: flashCookie, Path: "/panel/", MaxAge: -1})
+	v, _ := url.QueryUnescape(c.Value)
+	if msg, found := strings.CutPrefix(v, "ok:"); found {
+		return msg, ""
+	}
+	return "", strings.TrimPrefix(v, "err:")
+}
+
+func humanError(err error) string {
+	msg := err.Error()
+	for _, p := range []string{"forbidden: ", "store: "} {
+		msg = strings.ReplaceAll(msg, p, "")
+	}
+	return msg
+}
+
+func (q *req) fail(err error) {
+	switch {
+	case errors.Is(err, errForbidden), errors.Is(err, identity.ErrForbidden):
+		fail(q.w, http.StatusForbidden, "Not allowed", humanError(err))
+	case errors.Is(err, store.ErrNotFound):
+		fail(q.w, http.StatusNotFound, "Not found", humanError(err))
+	default:
+		fail(q.w, http.StatusInternalServerError, "Something went wrong", humanError(err))
+	}
+}
+
+// render writes a panel page.
+func (q *req) render(page, title, nav string, data map[string]any) error {
+	ok, bad := q.takeFlash()
+	v := map[string]any{
+		"Title": title, "Nav": nav, "User": q.user, "CSRF": q.csrf, "Orgs": q.orgs,
+		"Org": q.org, "Role": q.p.OrgRole, "Admin": q.org != "" && q.admin(), "Owner": q.org != "" && q.owner(),
+		"OK": ok, "Err": bad, "Path": q.r.URL.Path, "D": data,
+	}
+	if q.org != "" {
+		v["Pending"] = len(q.reviewable())
+	}
+	return writePage(q.w, http.StatusOK, page, v)
+}
+
+func (q *req) form(name string) string { return strings.TrimSpace(q.r.PostFormValue(name)) }
+
+// seesLayer says whether the person may read skills of a layer in the panel.
+func (q *req) seesLayer(l skills.Layer) bool {
+	switch l.Kind {
+	case skills.KindOrg:
+		return true
+	case skills.KindTeam:
+		return q.p.InTeam(l.Name) || q.admin()
+	case skills.KindProject:
+		return q.p.ProjectRole(l.Name) != ""
+	case skills.KindUser:
+		return l.Name == q.user.ID
+	}
+	return false
+}
+
+// reviewable lists pending proposals the person may decide.
+func (q *req) reviewable() []*proposals.Proposal {
+	list, err := q.rt.Proposals.List(proposals.StatusPending)
+	if err != nil {
+		return nil
+	}
+	var out []*proposals.Proposal
+	for _, p := range list {
+		if proposals.CanDecide(q.p, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}

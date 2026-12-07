@@ -260,3 +260,7 @@ func (c *Catalog) RequiredOrgSkill(name string) bool {
 	s := c.Find(OrgLayer, name)
 	return s != nil && s.Front.Required
 }
+
+// All returns every loaded skill, in every layer. Callers filter what a
+// person may see.
+func (c *Catalog) All() []*Skill { return c.snapshot() }

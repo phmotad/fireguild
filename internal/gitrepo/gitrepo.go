@@ -136,3 +136,14 @@ func (r *Repo) DeleteBranch(branch string) error {
 	_, err := r.git("branch", "-D", branch)
 	return err
 }
+
+// Show returns the content of path at rev, byte for byte.
+func (r *Repo) Show(rev, path string) ([]byte, error) {
+	cmd := exec.Command("git", "-C", r.Dir, "show", rev+":"+path)
+	var out, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("git show %s:%s: %v: %s", rev, path, err, strings.TrimSpace(stderr.String()))
+	}
+	return out.Bytes(), nil
+}

@@ -17,6 +17,7 @@ import (
 	"github.com/phmotad/fireguild/internal/gitrepo"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/oauth"
+	"github.com/phmotad/fireguild/internal/panel"
 	"github.com/phmotad/fireguild/internal/proposals"
 	"github.com/phmotad/fireguild/internal/skills"
 	"github.com/phmotad/fireguild/internal/store"
@@ -161,6 +162,15 @@ func (h *Hub) Handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	as.Register(mux)
+	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL,
+		Org: func(slug string) (panel.Runtime, error) {
+			o, err := h.Org(slug)
+			if err != nil {
+				return panel.Runtime{}, err
+			}
+			return panel.Runtime{Catalog: o.Catalog, Proposals: o.Proposals}, nil
+		}}
+	pn.Register(mux)
 	mux.Handle("/mcp", auth.RequireBearerToken(identity.Verifier(h.Store), &auth.RequireBearerTokenOptions{
 		ResourceMetadataURL: as.ResourceMetadataURL(),
 	})(mcpHandler))

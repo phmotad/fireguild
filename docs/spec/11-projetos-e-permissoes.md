@@ -113,6 +113,10 @@ O cadastro de MCPs e APIs segue o mesmo modelo:
 |---|---|
 | v0.1, fatia 2 | CLI no servidor (`fireguild orgs`, `members`, `teams`, `projects`, `tokens`) e ferramentas MCP de leitura (`whoami`, `projects_list`) e de revisão (`skills_review`) |
 | v0.1, fatia 3 | Convites (`fireguild users invite`): a pessoa define a senha pelo link e passa a entrar por OAuth |
-| v0.1, fatia 4 | Painel: as mesmas operações, com login |
+| v0.1, fatia 4 | Painel em `/panel/`, com o login do OAuth: catálogo, fila de propostas, projetos, times, membros, convites, contas de serviço, tokens e auditoria da org. O superadmin tem a página da instância (organizações e contas) |
 
-Toda operação administrativa vai para a auditoria com quem fez, quando e o quê.
+Toda operação administrativa vai para a auditoria com quem fez, quando e o quê. As feitas no painel levam `via: panel`.
+
+**Convites no painel.** `owner` e `admin` convidam pessoas para a própria org. Se a conta não existe, o convite a cria e gera o link para definir a senha; se existe, a pessoa só entra na org. É uma exceção à regra de que contas são criadas pelo superadmin, para o dia a dia não depender dele.
+
+**O painel segue a matriz acima.** A página da org exige ser membro; o superadmin que não é membro vê só a página da instância. Skills pessoais aparecem só para o dono. Revogar um login OAuth no painel encerra a sessão inteira (acesso e refresh).

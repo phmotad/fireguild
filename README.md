@@ -52,7 +52,7 @@ O hub guarda as três camadas de memória no servidor: a de trabalho (curto praz
 
 O [FireMemory](https://github.com/phmotad/firememory), do mesmo autor, é um projeto separado e independente: uma memória local de uma pessoa, guardada em arquivo `.fbrain`.
 
-## Rodando a v0.1 (fatias 1 a 3: skills, cadastro e login)
+## Rodando a v0.1 (fatias 1 a 4: skills, cadastro, login e painel)
 
 O que já funciona:
 
@@ -62,9 +62,10 @@ O que já funciona:
 - Propostas feitas pelos próprios agentes (cada uma vira um branch; aprovar faz merge), com revisão por quem mantém a camada e a regra dos quatro olhos.
 - Login por **OAuth 2.1** embutido: o agente abre o navegador no primeiro uso, a pessoa entra e consente. Detalhes em [04](docs/spec/04-gateway-auth-code-mode.md).
 - `fireguild setup`, que configura Claude Code, Cursor e Codex na máquina do dev.
+- **Painel** em `/panel/`: catálogo, fila de propostas com aprovação, projetos, times, membros, convites, tokens e auditoria, cada um com as permissões do [11](docs/spec/11-projetos-e-permissoes.md).
 - Auditoria de tudo o que é administrativo.
 
-Memória e painel vêm nas próximas fatias (ver [roadmap](docs/spec/09-roadmap.md)).
+Memória vem nas próximas fatias (ver [roadmap](docs/spec/09-roadmap.md)).
 
 ### Primeiros passos
 
@@ -78,8 +79,8 @@ go build -o fireguild ./cmd/fireguild
 ./fireguild teams member -org acme -team backend -user ana -role maintainer
 ./fireguild projects add -org acme -project site -repo git@github.com:acme/site.git -visibility private
 ./fireguild projects grant -org acme -project site -subject team:backend -role maintainer
-./fireguild users invite -user ana                   # link para a Ana definir a senha
-./fireguild serve
+./fireguild users invite -user paulo                 # link para você definir a senha
+./fireguild serve                                    # painel em http://localhost:8080/panel/
 ```
 
 Atrás de um proxy, defina `public_url` (ou `FIREGUILD_PUBLIC_URL=https://guild.exemplo.com`) para o issuer e o recurso do OAuth saírem com o endereço público. `fireguild help` lista todos os comandos. Numa VPS, use [deploy/](deploy) (Caddy com TLS automático + FireGuild) e administre com `docker compose exec fireguild fireguild <comando>`.
