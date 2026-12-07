@@ -67,13 +67,17 @@ const (
 	ScopeMemoryWrite   = "memory:write"
 	// ScopeConnectors calls the tools of the connectors granted to the person.
 	ScopeConnectors = "connectors:use"
+	// ScopeCardsRead lists and reads the cards of the person's projects;
+	// ScopeCardsWrite creates and changes them, as their project role allows.
+	ScopeCardsRead  = "cards:read"
+	ScopeCardsWrite = "cards:write"
 )
 
 // AllScopes lists every valid scope.
-var AllScopes = []string{ScopeSkillsRead, ScopeSkillsPropose, ScopeSkillsReview, ScopeMemoryRead, ScopeMemoryWrite, ScopeConnectors, ScopeAdmin}
+var AllScopes = []string{ScopeSkillsRead, ScopeSkillsPropose, ScopeSkillsReview, ScopeMemoryRead, ScopeMemoryWrite, ScopeConnectors, ScopeCardsRead, ScopeCardsWrite, ScopeAdmin}
 
 // DefaultScopes is what a personal token gets unless more is asked for.
-var DefaultScopes = []string{ScopeSkillsRead, ScopeSkillsPropose, ScopeMemoryRead, ScopeMemoryWrite, ScopeConnectors}
+var DefaultScopes = []string{ScopeSkillsRead, ScopeSkillsPropose, ScopeMemoryRead, ScopeMemoryWrite, ScopeConnectors, ScopeCardsRead, ScopeCardsWrite}
 
 // ValidOrgRole reports whether r is an organization role.
 func ValidOrgRole(r string) bool {

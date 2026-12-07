@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/phmotad/fireguild/internal/audit"
+	"github.com/phmotad/fireguild/internal/cards"
 	"github.com/phmotad/fireguild/internal/connect"
 	"github.com/phmotad/fireguild/internal/consolidate"
 	"github.com/phmotad/fireguild/internal/curate"
@@ -53,6 +54,8 @@ type Panel struct {
 	Curation *curate.Service
 	// Connect holds the gateway's connectors; nil hides the page.
 	Connect *connect.Service
+	// Cards are the projects' own cards; nil hides the page.
+	Cards *cards.Service
 	// CodeMode shows the record of Code Mode runs.
 	CodeMode bool
 	// EvalPrincipal gives the eyes reference cases search with.
@@ -107,6 +110,10 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	org("POST /panel/o/{org}/memory-eval", pn.memoryEvalAction)
 	org("GET /panel/o/{org}/llm", pn.llmPage)
 	org("POST /panel/o/{org}/llm", pn.llmAction)
+	org("GET /panel/o/{org}/cards", pn.cardsPage)
+	org("POST /panel/o/{org}/cards", pn.cardsAction)
+	org("GET /panel/o/{org}/cards/{ref}", pn.cardPage)
+	org("POST /panel/o/{org}/cards/{ref}", pn.cardAction)
 	org("GET /panel/o/{org}/connectors", pn.connectorsPage)
 	org("POST /panel/o/{org}/connectors", pn.connectorsAction)
 	org("GET /panel/o/{org}/connectors/{slug}", pn.connectorPage)
@@ -284,7 +291,7 @@ func (q *req) fail(err error) {
 	switch {
 	case errors.Is(err, errForbidden), errors.Is(err, identity.ErrForbidden):
 		fail(q.w, http.StatusForbidden, "Not allowed", humanError(err))
-	case errors.Is(err, store.ErrNotFound):
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, cards.ErrNotFound):
 		fail(q.w, http.StatusNotFound, "Not found", humanError(err))
 	default:
 		fail(q.w, http.StatusInternalServerError, "Something went wrong", humanError(err))
@@ -305,6 +312,7 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 		v["LLMOn"] = q.pn.LLM != nil
 		v["GitOn"] = q.pn.Git != nil
 		v["ConnectOn"] = q.pn.Connect != nil
+		v["CardsOn"] = q.pn.Cards != nil
 		v["MemoryPending"] = len(q.reviewQueue()) + len(q.suggestions())
 		v["CurationOn"] = q.pn.Curation != nil
 		if q.pn.Curation != nil {

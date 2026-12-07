@@ -2,12 +2,26 @@
 
 O objetivo é que o time **veja e entenda** o trabalho dos agentes num lugar só, sem trocar o tracker nem o git que já usa.
 
-## Princípio: sincronizar, não substituir
+## Cards próprios (D8)
 
-- Os cards **vivem no tracker** do time (Azure Boards, Linear, Jira, GitHub Issues). O painel lê e espelha, por adaptador e webhook.
+- Os cards **vivem no FireGuild**, por projeto, com id legível (`APP-12`), colunas, responsável e etiquetas. Pessoas usam o painel ou a CLI; agentes usam as ferramentas MCP. Espelhar um tracker externo (Jira, Linear, Azure Boards, GitHub Issues) fica para depois: cada card já guarda um id externo.
 - **Branch ↔ card:** pela convenção de nome (`<tipo>/<id-do-card>-<slug>`, configurável). Uma branch nova sem card correspondente gera, conforme a política, um aviso ou um card criado no tracker, com link para a branch.
 - **PR ↔ card:** pelo nome da branch, ou pela referência no título ou na descrição do PR.
 - **Sessão ↔ card:** a sessão herda o card pela branch em que o agente está trabalhando (informada pelos hooks).
+
+### Como a v0.5 implementa (fatia 1)
+
+*Implementado em `internal/cards`, `internal/server/mcp_cards.go`, na tela **Cards** do painel e em `fireguild cards`.*
+
+| Peça | Detalhe |
+|---|---|
+| Chave e id | Cada projeto tem uma chave (`APP`, tirada do slug: letras e dígitos, até 6) e os cards são `APP-1`, `APP-2`… A chave muda só enquanto o projeto não tem cards, porque ids já escritos em branches e PRs deixariam de apontar para eles. Duas chaves iguais na mesma organização não existem |
+| Colunas | Um projeto começa com Backlog, To do, In progress, Review e Done (esta marcada como "feito"). Maintainers e admins trocam a lista: uma coluna mantém os cards enquanto o nome continua (sem diferenciar maiúsculas), e uma que sai precisa estar vazia. Até 12 |
+| Card | Título (até 200), corpo em markdown (até 20 mil), coluna, responsável (membro da organização), até 10 etiquetas, id externo e arquivado. Título e corpo passam pela redação de segredos antes de gravar |
+| Permissões | Pelo papel no projeto: reader vê, contributor cria, edita e move, maintainer e admins mudam colunas e chave. Projeto que a pessoa não vê responde como inexistente |
+| Histórico | Cada mudança vira uma linha (criado, movido, atribuído, etiquetas, editado, arquivado) com quem, quando e por qual cliente (`claude-code`, `cursor`, `panel`, `cli`). Criar e mudar também vão para a auditoria |
+| MCP | `cards_list` (filtros de coluna, responsável, etiqueta, texto, abertos, arquivados; `project: all` lista todos os projetos), `card_get`, `card_create` e `card_update`. Escopos `cards:read` e `cards:write`, no padrão dos tokens novos. O projeto padrão é o da sessão, e `#12` vale para um card dele |
+| Painel e CLI | Tela **Cards** com o board do projeto em colunas, filtros, criação, página do card com mover, editar, arquivar e histórico, e as configurações do board. `fireguild cards list|show|add|update|columns`, agindo como `-user` |
 
 ## Telas
 
@@ -33,8 +47,8 @@ Visibilidade de sessões é uma **configuração explícita** por organização 
 
 | Opção | O time vê |
 |---|---|
-| `resumo` (padrão) | Card, PR, arquivos tocados, duração e custo. Sem prompts |
-| `completo` | A linha do tempo inteira, com prompts e respostas |
+| `completo` (padrão, D14) | A linha do tempo inteira, com prompts e respostas |
+| `resumo` | Card, PR, arquivos tocados, duração e custo. Sem prompts |
 | `privado` | Só a própria pessoa e os admins, para fins de auditoria |
 
 - Segredos e dados pessoais já chegam mascarados (05 e 08).

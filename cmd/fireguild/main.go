@@ -186,12 +186,21 @@ Git webhooks (merged pull requests become pr_summary memory)
   fireguild webhooks retry      -org o -id n                           a failed or ignored delivery
   fireguild webhooks disable    -org o -provider p
 
+Cards (each project's own; ids like APP-12). Commands act as -user, with their project roles.
+  fireguild cards list    -org o -user u [-project p] [-column c] [-assignee me|none|u] [-labels l] [-text t] [-open]
+  fireguild cards show    -org o -user u -card APP-12
+  fireguild cards add     -org o -user u -project p -title t [-body b] [-column c] [-assignee me|u] [-labels a,b]
+  fireguild cards update  -org o -user u -card APP-12 [-title t] [-body b] [-column c] [-assignee u|""] [-labels a,b] [-archive]
+  fireguild cards columns -org o -user u -project p [-columns "Backlog,To do,Doing,Done*"] [-key APP]
+      * marks a column where work is done. A column keeps its cards while its name stays;
+      one that goes away must be empty. The key changes only while the project has no cards.
+
 Backup
   fireguild backup  [-out file.tar.gz]      database, skills repositories, proposals, audit
   fireguild restore -in file.tar.gz [-force]  into data_dir and an empty database_url (server stopped)
 
 Every command takes -config (default fireguild.yaml or $FIREGUILD_CONFIG).
-Scopes: skills:read, skills:propose, skills:review, memory:read, memory:write, connectors:use, admin.
+Scopes: skills:read, skills:propose, skills:review, memory:read, memory:write, connectors:use, cards:read, cards:write, admin.
 `
 
 func main() {
@@ -313,6 +322,14 @@ func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 func (e *env) s(name string) string { return strings.TrimSpace(*e.str[name]) }
 func (e *env) b(name string) bool   { return *e.bools[name] }
 
+// given returns a string flag's value and whether it was on the command
+// line, so an empty value can clear a field.
+func (e *env) given(name string) (string, bool) {
+	set := false
+	e.fs.Visit(func(f *flag.Flag) { set = set || f.Name == name })
+	return e.s(name), set
+}
+
 // need returns an error naming the missing required flags.
 func (e *env) need(names ...string) error {
 	var missing []string
@@ -343,7 +360,8 @@ var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "r
 	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note", "out",
 	"query", "expect", "in", "weights",
 	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions", "provider", "day",
-	"url", "title", "header", "tools", "limit", "auth", "client-id", "client-secret-env", "kind", "spec", "policy", "profile"}
+	"url", "title", "header", "tools", "limit", "auth", "client-id", "client-secret-env", "kind", "spec", "policy", "profile",
+	"card", "column", "assignee", "labels", "body", "text", "key", "columns"}
 
 func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}
@@ -358,6 +376,8 @@ func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e.bools["off"] = e.fs.Bool("off", false, "")
 	e.bools["auto-publish"] = e.fs.Bool("auto-publish", true, "")
 	e.bools["adopt"] = e.fs.Bool("adopt", false, "")
+	e.bools["open"] = e.fs.Bool("open", false, "")
+	e.bools["archive"] = e.fs.Bool("archive", false, "")
 	e.bools["strict"] = e.fs.Bool("strict", false, "")
 	e.bools["local"] = e.fs.Bool("local", false, "")
 	e.bools["local-only"] = e.fs.Bool("local-only", false, "")

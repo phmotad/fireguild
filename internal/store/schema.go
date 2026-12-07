@@ -589,4 +589,61 @@ CREATE TABLE code_runs (
 CREATE INDEX code_runs_org ON code_runs(org, at DESC);
 ALTER TABLE connector_calls ADD COLUMN run_id TEXT NOT NULL DEFAULT '';
 `,
+	// 15: the project's own cards (docs/spec/07, D8): a key per project for
+	// readable ids (APP-12), its columns, the cards and what happened to them.
+	`
+CREATE TABLE card_projects (
+	org         TEXT NOT NULL,
+	project     TEXT NOT NULL,
+	key         TEXT NOT NULL,
+	next_number INTEGER NOT NULL DEFAULT 1,
+	PRIMARY KEY (org, project),
+	UNIQUE (org, key),
+	FOREIGN KEY (org, project) REFERENCES projects(org, slug) ON DELETE CASCADE
+);
+CREATE TABLE card_columns (
+	org      TEXT NOT NULL,
+	project  TEXT NOT NULL,
+	id       TEXT NOT NULL,
+	name     TEXT NOT NULL,
+	position INTEGER NOT NULL,
+	done     BOOLEAN NOT NULL DEFAULT false,
+	PRIMARY KEY (org, project, id),
+	FOREIGN KEY (org, project) REFERENCES card_projects(org, project) ON DELETE CASCADE
+);
+CREATE TABLE cards (
+	org         TEXT NOT NULL,
+	project     TEXT NOT NULL,
+	number      INTEGER NOT NULL,
+	title       TEXT NOT NULL,
+	body        TEXT NOT NULL DEFAULT '',
+	column_id   TEXT NOT NULL,
+	position    DOUBLE PRECISION NOT NULL,
+	assignee    TEXT NOT NULL DEFAULT '',
+	labels      TEXT NOT NULL DEFAULT '',
+	external_id TEXT NOT NULL DEFAULT '',
+	archived    BOOLEAN NOT NULL DEFAULT false,
+	created_by  TEXT NOT NULL,
+	created_at  BIGINT NOT NULL,
+	updated_by  TEXT NOT NULL,
+	updated_at  BIGINT NOT NULL,
+	PRIMARY KEY (org, project, number),
+	FOREIGN KEY (org, project) REFERENCES card_projects(org, project) ON DELETE CASCADE
+);
+CREATE INDEX cards_column ON cards(org, project, column_id, position);
+CREATE INDEX cards_assignee ON cards(org, assignee) WHERE assignee <> '';
+CREATE TABLE card_activity (
+	id      BIGSERIAL PRIMARY KEY,
+	org     TEXT NOT NULL,
+	project TEXT NOT NULL,
+	number  INTEGER NOT NULL,
+	actor   TEXT NOT NULL,
+	client  TEXT NOT NULL DEFAULT '',
+	action  TEXT NOT NULL,
+	detail  TEXT NOT NULL DEFAULT '',
+	at      BIGINT NOT NULL,
+	FOREIGN KEY (org, project, number) REFERENCES cards(org, project, number) ON DELETE CASCADE
+);
+CREATE INDEX card_activity_card ON card_activity(org, project, number, id);
+`,
 }

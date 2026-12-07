@@ -127,7 +127,7 @@ type projectsOut struct {
 // according to the token's scopes, so a read-only token never sees propose
 // or review tools.
 func (h *Hub) newMCPServer(org *Org, p identity.Principal, profile string) *mcp.Server {
-	srv := mcp.NewServer(&mcp.Implementation{Name: "fireguild", Version: Version}, &mcp.ServerOptions{Instructions: instructions + memoryInstructions + connectorInstructions})
+	srv := mcp.NewServer(&mcp.Implementation{Name: "fireguild", Version: Version}, &mcp.ServerOptions{Instructions: instructions + memoryInstructions + cardsInstructions + connectorInstructions})
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "whoami",
@@ -166,6 +166,7 @@ func (h *Hub) newMCPServer(org *Org, p identity.Principal, profile string) *mcp.
 		addProposeTool(srv, org, p)
 	}
 	h.addMemoryTools(srv, org, p)
+	h.addCardTools(srv, org, p)
 	h.addConnectorTools(srv, p, profile)
 
 	mcp.AddTool(srv, &mcp.Tool{

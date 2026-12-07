@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/phmotad/fireguild/internal/audit"
+	"github.com/phmotad/fireguild/internal/cards"
 	"github.com/phmotad/fireguild/internal/codemode"
 	"github.com/phmotad/fireguild/internal/config"
 	"github.com/phmotad/fireguild/internal/connect"
@@ -72,6 +73,8 @@ type Hub struct {
 	Curation *curate.Service
 	// Connect is the gateway's registry of connectors.
 	Connect *connect.Service
+	// Cards are the projects' own cards (docs/spec/07).
+	Cards *cards.Service
 	// Code runs Code Mode's code; nil when Code Mode is off.
 	Code *codemode.Runner
 
@@ -144,7 +147,7 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 		code = &codemode.Runner{Limits: cfg.CodeMode.Limits}
 	}
 	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, Git: git, Consolidation: cons, Curation: cur,
-		Connect: conn, Code: code, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
+		Connect: conn, Cards: cards.New(st.DB(), redactOpts), Code: code, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
 }
 
 // backfillEvery is how often chunks without vectors are embedded.
@@ -358,7 +361,7 @@ func (h *Hub) Handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	as.Register(mux)
-	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL, Memory: h.Memory, LLM: h.LLM, Git: h.Git, Consolidation: h.Consolidation, Curation: h.Curation, Connect: h.Connect, CodeMode: h.Code != nil, EvalPrincipal: h.EvalPrincipal,
+	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL, Memory: h.Memory, LLM: h.LLM, Git: h.Git, Consolidation: h.Consolidation, Curation: h.Curation, Connect: h.Connect, Cards: h.Cards, CodeMode: h.Code != nil, EvalPrincipal: h.EvalPrincipal,
 		Org: func(slug string) (panel.Runtime, error) {
 			o, err := h.Org(slug)
 			if err != nil {

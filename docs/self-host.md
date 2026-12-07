@@ -109,6 +109,10 @@ Para que cada PR mergeado vire memória do projeto:
 
 Os merges recebidos aparecem na mesma tela, com o status e um link para o resumo.
 
+## Cards
+
+Cada projeto tem os próprios cards, sem precisar de outro sistema. Abra **Cards** no painel: o projeto começa com as colunas Backlog, To do, In progress, Review e Done, e os cards se chamam pela chave do projeto (`APP-1`, `APP-2`…). Em **Board settings**, maintainers e admins mudam as colunas e, enquanto não houver cards, a chave. Os agentes usam os cards pelas ferramentas MCP; tokens criados antes desta versão não têm os escopos `cards:read` e `cards:write` e precisam ser recriados (as sessões por OAuth recebem na próxima autorização).
+
 ## Conectores (opcional)
 
 Para que os agentes do time usem outros sistemas pelo hub (o MCP do seu tracker, do monitoramento, da documentação):
