@@ -97,12 +97,22 @@ Skills remote (GitHub, GitLab, Azure Repos; set under remotes: in the config)
       Connects the org's skills repository to its remote. -adopt takes the
       remote's main when histories diverged, keeping the local one in a branch.
 
+Memory reference set (hit@5 and MRR of memory search)
+  fireguild eval add    -org o -user u -query "question" -expect mem_a,mem_b [-project p]
+  fireguild eval import -org o -in cases.yaml [-user u]   cases: [{query, expect, user, project}]
+  fireguild eval list   -org o
+  fireguild eval remove -org o -id <case>
+  fireguild eval run    -org o [-weights text=1,vector=1,graph=0.5,k=60] [-strict]
+      Searches each question as the person who asked it and compares with
+      the last run. -strict fails when hit@5 or MRR got worse. Useful
+      feedback given with a query adds cases on its own.
+
 Backup
   fireguild backup  [-out file.tar.gz]      database, skills repositories, proposals, audit
   fireguild restore -in file.tar.gz [-force]  into data_dir and an empty database_url (server stopped)
 
 Every command takes -config (default fireguild.yaml or $FIREGUILD_CONFIG).
-Scopes: skills:read, skills:propose, skills:review, admin.
+Scopes: skills:read, skills:propose, skills:review, memory:read, memory:write, admin.
 `
 
 func main() {
@@ -246,7 +256,8 @@ func (e *env) record(org, action, target string, detail map[string]any) {
 type handler func(*env) error
 
 var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "role", "team", "project",
-	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note", "out"}
+	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note", "out",
+	"query", "expect", "in", "weights"}
 
 func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}
@@ -261,6 +272,7 @@ func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e.bools["off"] = e.fs.Bool("off", false, "")
 	e.bools["auto-publish"] = e.fs.Bool("auto-publish", true, "")
 	e.bools["adopt"] = e.fs.Bool("adopt", false, "")
+	e.bools["strict"] = e.fs.Bool("strict", false, "")
 	e.multi["repo"] = &multiFlag{}
 	e.fs.Var(e.multi["repo"], "repo", "")
 	e.fs.SetOutput(io.Discard)

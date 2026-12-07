@@ -69,6 +69,9 @@ func (s *Service) Feedback(ctx context.Context, p identity.Principal, id, signal
 	if err := tx.Commit(); err != nil {
 		return Item{}, err
 	}
+	if signal == SignalUseful {
+		s.caseFromFeedback(ctx, p, it, query)
+	}
 	return getItem(ctx, s.db, id, false)
 }
 
@@ -272,4 +275,45 @@ func (s *Service) WorkingNotes(ctx context.Context, p identity.Principal, projec
 		}
 		return c
 	})
+}
+
+// Filter narrows List.
+type Filter struct {
+	Kinds    []string
+	Project  string
+	Statuses []string // empty: active and needs_review
+	Limit    int      // default 50, at most 200
+}
+
+// List returns the visible items matching f, most recently updated first:
+// the panel's view when there is no query to search with.
+func (s *Service) List(ctx context.Context, p identity.Principal, f Filter) ([]Item, error) {
+	if len(f.Statuses) == 0 {
+		f.Statuses = []string{StatusActive, StatusNeedsReview}
+	}
+	for _, st := range f.Statuses {
+		if !ValidStatus(st) {
+			return nil, invalid("unknown status %q", st)
+		}
+	}
+	if f.Limit <= 0 {
+		f.Limit = 50
+	}
+	f.Limit = min(f.Limit, 200)
+	return s.items(ctx, p, f.Statuses, "i.updated_at DESC, i.id", f.Limit, func(arg func(any) string) string {
+		c := "TRUE"
+		if len(f.Kinds) > 0 {
+			c += " AND i.kind = ANY(" + arg(f.Kinds) + ")"
+		}
+		if f.Project != "" {
+			c += " AND i.project = " + arg(f.Project)
+		}
+		return c
+	})
+}
+
+// CanCurate reports whether p may approve, review and archive the item:
+// a maintainer of its scope.
+func CanCurate(p identity.Principal, it Item) bool {
+	return canRead(p, it) && maintains(p, itemScope(it))
 }

@@ -62,13 +62,15 @@ O que já funciona:
 - Propostas feitas pelos próprios agentes (cada uma vira um branch; aprovar faz merge), com revisão por quem mantém a camada e a regra dos quatro olhos.
 - Login por **OAuth 2.1** embutido: o agente abre o navegador no primeiro uso, a pessoa entra e consente. Detalhes em [04](docs/spec/04-gateway-auth-code-mode.md).
 - `fireguild setup`, que configura Claude Code, Cursor, Codex e Hermes na máquina do dev, e opcionalmente os hooks do Claude Code.
-- **Painel** em `/panel/`: catálogo, fila de propostas com aprovação, projetos, times, membros, convites, tokens e auditoria, cada um com as permissões do [11](docs/spec/11-projetos-e-permissoes.md).
+- **Painel** em `/panel/`: catálogo, fila de propostas com aprovação, memória (busca, curadoria e avaliação), projetos, times, membros, convites, tokens e auditoria, cada um com as permissões do [11](docs/spec/11-projetos-e-permissoes.md).
 - **Propostas como PR** no GitHub, GitLab ou Azure Repos, quando a org tem remoto: aprovar faz o merge lá, e o que é mergeado direto no forge chega ao hub sozinho.
 - **Backup e restauração** de tudo (banco, repositórios de skills, propostas e auditoria) com o servidor rodando.
 - Auditoria de tudo o que é administrativo.
-- **Memória do time** (v0.2, em andamento): notas de trabalho, decisões, gotchas, regras e fatos, com versões, redação de segredos e busca híbrida (texto, vetor e grafo, fundidos por RRF). Embeddings por qualquer API compatível com a da OpenAI (bloco `memory:` em [examples/fireguild.yaml](examples/fireguild.yaml)).
+- **Memória do time** (v0.2): notas de trabalho, decisões, gotchas, regras e fatos, com versões, redação de segredos e busca híbrida (texto, vetor e grafo, fundidos por RRF). Embeddings por qualquer API compatível com a da OpenAI (bloco `memory:` em [examples/fireguild.yaml](examples/fireguild.yaml)).
 
-Os agentes usam a memória pelas ferramentas `session_context`, `memory_search`, `memory_record`, `working_note_append` e outras (lista em [05](docs/spec/05-memoria.md)). Com os **hooks do Claude Code** (`fireguild setup -hooks`), o hub grava os eventos da sessão, já sem segredos, e no fim dela um resumo privado (o que foi pedido, arquivos, comandos, falhas). No início de cada sessão o agente recebe o contexto do projeto. O conjunto de referência vem na próxima fatia da v0.2 (ver [roadmap](docs/spec/09-roadmap.md)).
+Os agentes usam a memória pelas ferramentas `session_context`, `memory_search`, `memory_record`, `working_note_append` e outras (lista em [05](docs/spec/05-memoria.md)). Com os **hooks do Claude Code** (`fireguild setup -hooks`), o hub grava os eventos da sessão, já sem segredos, e no fim dela um resumo privado (o que foi pedido, arquivos, comandos, falhas). No início de cada sessão o agente recebe o contexto do projeto.
+
+No painel, **Memória** mostra o que o time sabe, com busca, histórico, feedback e a fila de revisão de quem cura. A qualidade da busca é medida por um **conjunto de referência**: perguntas reais e os itens que deveriam responder, que entram sozinhas quando alguém marca um item como útil para uma pergunta. `fireguild eval run -org acme` mede hit@5 e MRR e compara com a rodada anterior (detalhes em [06](docs/spec/06-curadoria.md)).
 
 ### Primeiros passos
 

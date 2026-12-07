@@ -16,7 +16,7 @@ O objetivo é que o time **veja e entenda** o trabalho dos agentes num lugar só
 | **Board** | Colunas do tracker (espelhadas). Cada card mostra a branch, o PR, o status do CI, as sessões de agente ativas (ao vivo) e o responsável humano |
 | **Sessão** | Linha do tempo: prompts, ferramentas chamadas, arquivos alterados (com diff), memórias lidas e gravadas, skills usadas, tokens e custo. Link para o card e o PR |
 | **Pessoa** | O que os agentes da pessoa fizeram na semana: sessões, PRs e cards, além do resumo da memória de trabalho, se ela compartilhar |
-| **Memória** | Navegador de itens com busca, filtros, versões, arestas (grafo local) e feedback |
+| **Memória** | Navegador de itens com busca, filtros, versões, arestas (grafo local) e feedback. *Feito na v0.2:* busca como a do agente (com a lista que achou cada item), abas por status, página do item com origem, uso, histórico e links, feedback, curadoria para quem mantém o escopo, fila de revisão e a avaliação (admins) |
 | **Skills** | Catálogo por camada, editor, propostas em revisão e uso por skill |
 | **Curadoria** | A fila de revisão descrita em 06 |
 | **Admin** | Usuários, times, conectores, políticas, tokens de serviço, retenção e auditoria |

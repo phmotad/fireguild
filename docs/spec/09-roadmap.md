@@ -30,9 +30,10 @@ As ferramentas MCP têm nomes em inglês (`skills_list`, `skills_search`, `skill
 - Ferramentas de memória e `session_context`. *Feito.*
 - Hooks do Claude Code (primeiro cliente), com redação de segredos, resumo da sessão e contexto no início da sessão. `fireguild setup` também para o Hermes. *Feito.*
 - Portão na gravação (06, nível 1). *Feito.*
-- Primeiro conjunto de referência e o comando `hub eval`.
+- Primeiro conjunto de referência e o comando `fireguild eval`, com casos vindos do feedback. *Feito.*
+- Páginas de memória no painel: navegar, buscar, item, feedback, curadoria, fila de revisão e avaliação. *Feito.*
 
-**Critério de pronto:** o conjunto de referência com hit@5 medido; uma decisão registrada por uma pessoa aparece no contexto do agente de outra pessoa no dia seguinte.
+**Critério de pronto:** o conjunto de referência com hit@5 medido; uma decisão registrada por uma pessoa aparece no contexto do agente de outra pessoa no dia seguinte. *Atingido:* hit@5 0,97 e MRR 0,91 só com texto no conjunto inicial (06); a decisão de uma pessoa aparece no `session_context` e na busca de outra (teste `TestMemoryOverMCP`). Falta medir com um modelo de embedding real e com perguntas de um time de verdade.
 
 ## v0.3: Episódica, consolidação e curadoria
 

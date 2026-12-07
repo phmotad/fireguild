@@ -1,0 +1,128 @@
+# The first reference set: a small team memory and questions people ask
+# about it, in Portuguese and English, worded differently from the items.
+# TestReferenceSet loads it and measures hit@5 and MRR, so a change to
+# search shows what it does to retrieval. Keys stand for the item ids.
+items:
+  - key: pay-idem
+    kind: decision
+    title: Use the payment intent id as idempotency key
+    body: Checkout retries reuse the payment intent id as the gateway idempotency key, so a retry never charges the customer twice.
+  - key: sandbox-slow
+    kind: gotcha
+    title: Gateway sandbox is slow
+    body: Calls to the payment gateway sandbox take about 3 seconds. Raise the client timeout to 10s in integration tests.
+  - key: migrations
+    kind: rule
+    title: Migrations are additive
+    body: Never drop or rename a column in the same release that stops using it. Ship the code first and drop the column in the next release.
+  - key: utc
+    kind: fact
+    title: Datas são gravadas em UTC
+    body: Todas as datas no banco são gravadas em UTC. A conversão para o fuso America/Sao_Paulo acontece só na tela.
+  - key: cpf
+    kind: rule
+    title: Nunca logar CPF
+    body: CPF e e-mail de cliente não podem aparecer em logs. Use o helper mask.Document antes de logar qualquer documento.
+  - key: flags
+    kind: decision
+    title: Feature flags no Unleash
+    body: Escolhemos o Unleash self-hosted para feature flags. Flags temporárias devem ser removidas em até 30 dias.
+  - key: ios-build
+    kind: gotcha
+    title: iOS build fails after pod update
+    body: After pod install the Xcode build fails with module not found. Delete DerivedData and run pod deintegrate before pod install.
+  - key: minsdk
+    kind: fact
+    title: Android minSdk is 24
+    body: The app supports Android 7.0 (API 24) and up. Do not call newer APIs without a version check.
+  - key: catalog-cache
+    kind: decision
+    title: Cache do catálogo expira em 5 minutos
+    body: O catálogo de produtos fica no Redis com TTL de 5 minutos. Alteração de preço chama a invalidação explícita da chave.
+  - key: friday
+    kind: rule
+    title: Sem deploy na sexta depois das 15h
+    body: Deploy de produção na sexta-feira só até 15h, horário de Brasília, salvo hotfix aprovado pelo líder técnico.
+  - key: approvals
+    kind: rule
+    title: Two approvals for payments code
+    body: Changes under checkout/ and billing/ need two approvals, one of them from the payments team.
+  - key: n-plus-one
+    kind: gotcha
+    title: N+1 na lista de pedidos
+    body: A tela de pedidos fazia uma consulta por item. Use o preload dos itens no repositório de pedidos.
+  - key: tokens
+    kind: decision
+    title: Access tokens last 15 minutes
+    body: API access tokens expire in 15 minutes and refresh tokens in 30 days. Every refresh rotates the refresh token.
+  - key: uploads
+    kind: fact
+    title: Uploads vão direto para o S3
+    body: O app pede uma URL pré-assinada à API e envia o arquivo direto para o S3. A API nunca recebe o arquivo.
+  - key: email
+    kind: decision
+    title: Transactional email through Postmark
+    body: We send transactional email (receipts, password reset) through Postmark. Marketing email stays on Mailchimp.
+  - key: flaky-login
+    kind: gotcha
+    title: Teste e2e de login instável
+    body: O teste e2e de login falha às vezes por causa da animação do botão. Espere o seletor data-ready antes de clicar.
+  - key: cents
+    kind: rule
+    title: Money is stored in cents
+    body: Store amounts as integer cents in BIGINT columns. Never use float for money; format only when showing it.
+  - key: search
+    kind: decision
+    title: Busca de produtos com OpenSearch
+    body: A busca de produtos usa OpenSearch com analisador em português. Os sinônimos ficam em config/synonyms.txt.
+  - key: rate-limit
+    kind: fact
+    title: Public API rate limit
+    body: The public API allows 100 requests per minute per key. Above that it answers 429 with a Retry-After header.
+  - key: logs
+    kind: fact
+    title: Logs ficam 30 dias
+    body: Os logs da aplicação ficam 30 dias no Loki. A auditoria fica 1 ano em outro bucket.
+  - key: node
+    kind: fact
+    title: Node 22 LTS no frontend
+    body: O frontend usa Node 22 LTS. O arquivo .nvmrc na raiz fixa a versão.
+  - key: webhooks
+    kind: gotcha
+    title: Gateway webhooks arrive out of order
+    body: Payment webhooks may arrive out of order or twice. Compare the event timestamp and ignore events older than the stored status.
+  - key: local
+    kind: fact
+    title: Ambiente local com docker compose
+    body: Para rodar o projeto local, make up sobe Postgres, Redis e a API. make seed cria dados de teste.
+cases:
+  - {query: como evitar cobrança duplicada no checkout, expect: [pay-idem]}
+  - {query: idempotency key for payment retries, expect: [pay-idem]}
+  - {query: sandbox timeout in integration tests, expect: [sandbox-slow]}
+  - {query: can I drop a column, expect: [migrations]}
+  - {query: column rename in a release, expect: [migrations]}
+  - {query: fuso horário das datas no banco, expect: [utc]}
+  - {query: posso logar o CPF do cliente, expect: [cpf]}
+  - {query: which tool do we use for feature flags, expect: [flags]}
+  - {query: Unleash flags temporárias, expect: [flags]}
+  - {query: Xcode module not found after pod install, expect: [ios-build]}
+  - {query: minimum Android version supported, expect: [minsdk]}
+  - {query: TTL do cache do catálogo, expect: [catalog-cache]}
+  - {query: redis catalog after a price change, expect: [catalog-cache]}
+  - {query: deploy na sexta-feira à tarde, expect: [friday]}
+  - {query: how many approvals for billing changes, expect: [approvals]}
+  - {query: tela de pedidos lenta com uma consulta por item, expect: [n-plus-one]}
+  - {query: how long do access tokens last, expect: [tokens]}
+  - {query: refresh token rotation, expect: [tokens]}
+  - {query: upload de arquivo para o S3, expect: [uploads]}
+  - {query: password reset email provider, expect: [email]}
+  - {query: teste de login falhando às vezes, expect: [flaky-login]}
+  - {query: e2e login animation, expect: [flaky-login]}
+  - {query: float for prices, expect: [cents]}
+  - {query: how to store money amounts, expect: [cents]}
+  - {query: sinônimos na busca de produtos, expect: [search]}
+  - {query: 429 too many requests on the public API, expect: [rate-limit]}
+  - {query: quanto tempo os logs ficam guardados, expect: [logs]}
+  - {query: qual versão do node, expect: [node]}
+  - {query: duplicate payment webhook events, expect: [webhooks]}
+  - {query: como rodar o projeto local, expect: [local]}

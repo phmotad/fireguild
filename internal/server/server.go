@@ -290,7 +290,7 @@ func (h *Hub) Handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	as.Register(mux)
-	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL,
+	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL, Memory: h.Memory, EvalPrincipal: h.EvalPrincipal,
 		Org: func(slug string) (panel.Runtime, error) {
 			o, err := h.Org(slug)
 			if err != nil {
@@ -310,6 +310,19 @@ func (h *Hub) Handler() http.Handler {
 		fmt.Fprintln(w, "ok")
 	})
 	return mux
+}
+
+// EvalPrincipal returns the eyes a reference case searches with: the
+// person's current access in the org, with memory read only.
+func (h *Hub) EvalPrincipal(org string) func(user string) (identity.Principal, error) {
+	return func(user string) (identity.Principal, error) {
+		p, err := h.Store.Principal(org, user)
+		if err != nil {
+			return p, err
+		}
+		p.Scopes = []string{identity.ScopeMemoryRead}
+		return p, nil
+	}
 }
 
 // sweepSessions summarizes abandoned sessions and prunes old events.

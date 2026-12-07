@@ -235,4 +235,35 @@ CREATE TABLE memory_events (
 CREATE INDEX memory_events_session ON memory_events(org, session_id, id);
 CREATE INDEX memory_events_ts ON memory_events(ts);
 `,
+	// 5: the reference set and its runs (docs/spec/06-curadoria.md,
+	// evaluation). A case is a question someone asked, the items that should
+	// come back and whose eyes search with.
+	`
+CREATE TABLE memory_eval_cases (
+	id         BIGSERIAL PRIMARY KEY,
+	org        TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	user_id    TEXT NOT NULL,
+	project    TEXT NOT NULL DEFAULT '',
+	query      TEXT NOT NULL,
+	expected   TEXT[] NOT NULL,
+	source     TEXT NOT NULL,
+	created_by TEXT NOT NULL,
+	created_at BIGINT NOT NULL,
+	UNIQUE (org, user_id, project, query)
+);
+CREATE TABLE memory_eval_runs (
+	id          BIGSERIAL PRIMARY KEY,
+	org         TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	run_at      BIGINT NOT NULL,
+	run_by      TEXT NOT NULL,
+	cases       INT NOT NULL,
+	skipped     INT NOT NULL,
+	hit_at_5    DOUBLE PRECISION NOT NULL,
+	mrr         DOUBLE PRECISION NOT NULL,
+	flagged_top DOUBLE PRECISION NOT NULL,
+	setup       JSONB NOT NULL DEFAULT '{}',
+	misses      JSONB NOT NULL DEFAULT '[]'
+);
+CREATE INDEX memory_eval_runs_org ON memory_eval_runs(org, id);
+`,
 }

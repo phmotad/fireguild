@@ -22,6 +22,11 @@ type Query struct {
 	Statuses []string
 	// Limit defaults to 10, at most 50.
 	Limit int
+	// Weights replace the configured fusion weights (evaluation tries
+	// others without changing the configuration).
+	Weights *Weights
+	// NoCount leaves retrieved_count alone: evaluation is not use.
+	NoCount bool
 }
 
 // Hit is one search result.
@@ -81,17 +86,24 @@ func (s *Service) Search(ctx context.Context, p identity.Principal, q Query) ([]
 			return nil, fmt.Errorf("vector search: %w", err)
 		}
 	}
-	seeds := fuse(lists, s.weights, 10)
+	w := s.weights
+	if q.Weights != nil {
+		w = *q.Weights
+		if w.K <= 0 {
+			w.K = DefaultWeights.K
+		}
+	}
+	seeds := fuse(lists, w, 10)
 	if lists["graph"], err = s.graphList(ctx, p, q, seeds); err != nil {
 		return nil, fmt.Errorf("graph search: %w", err)
 	}
 
-	weights := map[string]float64{"text": s.weights.Text, "vector": s.weights.Vector, "graph": s.weights.Graph}
+	weights := map[string]float64{"text": w.Text, "vector": w.Vector, "graph": w.Graph}
 	scores := map[string]float64{}
 	ranks := map[string]map[string]int{}
 	for name, ids := range lists {
 		for i, id := range ids {
-			scores[id] += weights[name] / (s.weights.K + float64(i+1))
+			scores[id] += weights[name] / (w.K + float64(i+1))
 			if ranks[id] == nil {
 				ranks[id] = map[string]int{}
 			}
@@ -127,6 +139,9 @@ func (s *Service) Search(ctx context.Context, p identity.Principal, q Query) ([]
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].Score > hits[j].Score })
+	if q.NoCount {
+		return hits, nil
+	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE memory_items SET retrieved_count = retrieved_count + 1 WHERE id = ANY($1)`, ids); err != nil {
 		s.log.Warn("could not count retrievals", "err", err)
 	}

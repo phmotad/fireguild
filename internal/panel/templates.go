@@ -20,6 +20,28 @@ var funcs = template.FuncMap{
 	"join":      strings.Join,
 	"list":      func(xs ...string) []string { return xs },
 	"hasPrefix": strings.HasPrefix,
+	"pct":       func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
+	"num":       func(f float64) string { return fmt.Sprintf("%.2f", f) },
+	"delta":     func(a, b float64) string { return fmt.Sprintf("%+.2f", a-b) },
+	"plain":     func(s string) string { return strings.ReplaceAll(s, "**", "") },
+	"ranks": func(m map[string]int) string {
+		var parts []string
+		for _, l := range []string{"text", "vector", "graph"} {
+			if r, ok := m[l]; ok {
+				parts = append(parts, fmt.Sprintf("%s #%d", l, r))
+			}
+		}
+		return strings.Join(parts, " · ")
+	},
+	"statusClass": func(s string) string {
+		switch s {
+		case "needs_review":
+			return "medium"
+		case "active":
+			return "ok"
+		}
+		return ""
+	},
 	"keys": func(m map[string]string) []string {
 		out := make([]string, 0, len(m))
 		for k := range m {
@@ -73,7 +95,7 @@ func toString(v any) string {
 	}
 }
 
-var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates))
+var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates))
 
 // writePage renders a page with headers that keep it out of frames and caches.
 func writePage(w http.ResponseWriter, status int, name string, data map[string]any) error {
@@ -130,6 +152,7 @@ pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;paddin
 code{font-size:13px;background:var(--soft);padding:1px 5px;border-radius:4px}
 .secret{font-size:15px;padding:14px;user-select:all}
 .filters{display:flex;gap:8px;margin-bottom:14px}.filters input{max-width:280px}.filters select{max-width:200px}
+details summary{cursor:pointer}
 .tabs{display:flex;gap:4px;margin-bottom:14px}.tabs a{padding:5px 12px;border-radius:7px;color:var(--text)}.tabs a.on{background:var(--soft);font-weight:600}
 @media (max-width:760px){.shell{grid-template-columns:1fr}nav{border-right:0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:2px}nav .group{display:none}main{padding:18px}}
 </style>{{end}}
@@ -150,6 +173,10 @@ code{font-size:13px;background:var(--soft);padding:1px 5px;border-radius:4px}
 <div class="group">Skills</div>
 <a href="/panel/o/{{.Org}}/skills" {{if eq .Nav "skills"}}class="on" aria-current="page"{{end}}>Catalog</a>
 <a href="/panel/o/{{.Org}}/proposals" {{if eq .Nav "proposals"}}class="on" aria-current="page"{{end}}>Proposals {{if .Pending}}<span class="count">{{.Pending}}</span>{{end}}</a>
+{{if .MemoryOn}}<div class="group">Memory</div>
+<a href="/panel/o/{{.Org}}/memory" {{if eq .Nav "memory"}}class="on" aria-current="page"{{end}}>Browse</a>
+<a href="/panel/o/{{.Org}}/memory-review" {{if eq .Nav "memory-review"}}class="on" aria-current="page"{{end}}>Review {{if .MemoryPending}}<span class="count">{{.MemoryPending}}</span>{{end}}</a>
+{{if .Admin}}<a href="/panel/o/{{.Org}}/memory-eval" {{if eq .Nav "memory-eval"}}class="on" aria-current="page"{{end}}>Evaluation</a>{{end}}{{end}}
 <div class="group">Organization</div>
 <a href="/panel/o/{{.Org}}/projects" {{if eq .Nav "projects"}}class="on" aria-current="page"{{end}}>Projects</a>
 <a href="/panel/o/{{.Org}}/teams" {{if eq .Nav "teams"}}class="on" aria-current="page"{{end}}>Teams</a>

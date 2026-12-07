@@ -61,6 +61,14 @@ Cada proposta aparece como um **diff** (antes e depois), com as evidências e os
 - **O que mede:** hit@5, MRR e a taxa de respostas com item `needs_review` ou `archived` no topo.
 - **Regra:** uma mudança que piora o conjunto de referência não vai para produção sem decisão explícita.
 
+*Implementado na v0.2 (`internal/memory/eval.go`, `fireguild eval`, painel em Memória → Avaliação):*
+
+- **Casos:** cada um tem a pergunta, os itens esperados e **quem perguntou**. A busca roda com o acesso atual dessa pessoa, então a visibilidade também é medida. O caso de quem saiu da org é pulado e contado à parte.
+- **De onde vêm:** um `memory_feedback` `useful` com `query` vira caso sozinho (a pergunta foi real e a pessoa disse que o item respondeu). Os outros entram por `fireguild eval add` ou `fireguild eval import` (YAML). Um item esperado que foi substituído (`supersedes`) conta pelo sucessor; arquivado sem sucessor sai do caso.
+- **Métricas:** hit@5, MRR (até a posição 10) e a taxa de casos com um item `needs_review` no topo (a busca padrão não devolve `archived`). A avaliação não conta como uso: não mexe em `retrieved_count`.
+- **Histórico:** cada rodada fica gravada com os pesos e o modelo de embedding. `fireguild eval run` compara com a anterior, `-weights` testa outros pesos sem mudar a configuração e `-strict` falha se hit@5 ou MRR pioraram. O painel mostra a rodada, a diferença, os erros e um aviso quando piorou.
+- **Conjunto inicial:** `internal/memory/testdata/reference.yaml` tem 23 itens e 30 perguntas em português e inglês, escritas com outras palavras. Só com texto (sem embeddings), a busca mede hit@5 0,97 e MRR 0,91; o teste falha abaixo de 0,93 e 0,85.
+
 ## Métricas do painel de curadoria
 
 - Taxa de duplicatas barradas na entrada
