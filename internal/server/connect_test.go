@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -67,8 +68,8 @@ func TestConnectors(t *testing.T) {
 	if !strings.Contains(page, "2 tools found") || strings.Contains(page, "tracker-secret") || !strings.Contains(page, "tracker__delete_project") {
 		t.Fatalf("add: %s", page)
 	}
-	_, page = bob.post("/panel/o/acme/connectors/tracker", url.Values{"action": {"tools"}, "tool": {"create_ticket"}})
-	if !strings.Contains(page, "1 tool enabled") {
+	_, page = bob.post("/panel/o/acme/connectors/tracker", url.Values{"action": {"tools"}, "policy:create_ticket": {"allow"}, "policy:delete_project": {"off"}})
+	if !strings.Contains(page, "1 tool on") {
 		t.Fatalf("tools: %s", page)
 	}
 	if _, page = bob.post("/panel/o/acme/connectors/tracker", url.Values{"action": {"grant"}, "grant": {"project:app"}}); !strings.Contains(page, "Granted to project app") {
@@ -108,7 +109,7 @@ func TestConnectors(t *testing.T) {
 	}
 	res, err = cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "tracker__create_ticket", Arguments: map[string]any{"title": "Again"}})
 	must(t, err)
-	if !res.IsError || !strings.Contains(textOf(res), "no longer available") {
+	if !res.IsError || !strings.Contains(textOf(res), "not available to you") {
 		t.Fatalf("after revoke: %+v", res)
 	}
 	mu.Lock()
@@ -251,7 +252,7 @@ func TestPersonalAccount(t *testing.T) {
 	if !strings.Contains(page, "1 tool") {
 		t.Fatalf("sync as Bob: %s", page)
 	}
-	bob.post("/panel/o/acme/connectors/forge", url.Values{"action": {"tools"}, "tool": {"me"}})
+	bob.post("/panel/o/acme/connectors/forge", url.Values{"action": {"tools"}, "policy:me": {"allow"}})
 	bob.post("/panel/o/acme/connectors/forge", url.Values{"action": {"grant"}, "grant": {"team:mobile"}})
 
 	// Ana's agent sees the tool, and is told where to connect.
@@ -306,7 +307,7 @@ func TestOpenAPIConnector(t *testing.T) {
 	if !strings.Contains(page, "1 tool found") || !strings.Contains(page, "an uploaded OpenAPI document") || !strings.Contains(page, api.URL+"/api") {
 		t.Fatalf("add: %s", page)
 	}
-	bob.post("/panel/o/acme/connectors/status", url.Values{"action": {"tools"}, "tool": {"getStatus"}})
+	bob.post("/panel/o/acme/connectors/status", url.Values{"action": {"tools"}, "policy:getStatus": {"allow"}})
 	bob.post("/panel/o/acme/connectors/status", url.Values{"action": {"grant"}, "grant": {"team:mobile"}})
 
 	cs := f.mustConnect(t, "ana", nil)
@@ -320,5 +321,112 @@ func TestOpenAPIConnector(t *testing.T) {
 	}
 	if _, page = bob.get("/panel/o/acme/connectors"); !strings.Contains(page, "OpenAPI") {
 		t.Fatalf("list: %s", page)
+	}
+}
+
+// TestApprovalsAndProfiles: a tool that asks waits for Ana's OK, in the
+// panel or in her client; a profile lists some tools and search finds the
+// rest.
+func TestApprovalsAndProfiles(t *testing.T) {
+	t.Setenv(secret.EnvKey, "a test master key, long enough")
+	var mu sync.Mutex
+	var deploys []string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if r.Method == http.MethodPost {
+			mu.Lock()
+			deploys = append(deploys, string(b))
+			mu.Unlock()
+		}
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"ok":true}`)
+	}))
+	defer api.Close()
+	spec := "openapi: 3.0.0\ninfo: {title: Ops, version: '1'}\nservers: [{url: '" + api.URL + "'}]\npaths:\n" +
+		"  /status/{service}:\n    get:\n      operationId: getStatus\n      summary: A service's status.\n      parameters: [{name: service, in: path, required: true, schema: {type: string}}]\n      responses: {200: {description: ok}}\n" +
+		"  /deploys:\n    post:\n      operationId: createDeploy\n      summary: Deploy a service to production.\n      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}\n      responses: {201: {description: ok}}\n"
+	f := setup(t)
+	bob, ana := f.signIn(t, "bob"), f.signIn(t, "ana")
+	bob.post("/panel/o/acme/connectors", url.Values{"action": {"add"}, "slug": {"ops"}, "kind": {"openapi"}, "spec": {spec}})
+	bob.post("/panel/o/acme/connectors/ops", url.Values{"action": {"tools"}, "policy:getStatus": {"allow"}, "policy:createDeploy": {"approve"}})
+	bob.post("/panel/o/acme/connectors/ops", url.Values{"action": {"grant"}, "grant": {"team:mobile"}})
+
+	// Without a way to ask in the client, the call waits for the panel.
+	cs := f.mustConnect(t, "ana", nil)
+	deploy := map[string]any{"body": map[string]any{"service": "billing"}}
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "ops__createDeploy", Arguments: deploy})
+	must(t, err)
+	if !res.IsError || !strings.Contains(textOf(res), "needs your approval") || !strings.Contains(textOf(res), "/panel/o/acme/connectors#approvals") {
+		t.Fatalf("before approving: %s", textOf(res))
+	}
+	_, page := ana.get("/panel/o/acme/connectors")
+	m := regexp.MustCompile(`name="id" value="([^"]+)"`).FindStringSubmatch(page)
+	if m == nil || !strings.Contains(page, "Waiting for your approval") || !strings.Contains(page, "billing") {
+		t.Fatalf("Ana's page: %s", page)
+	}
+	if _, page = bob.get("/panel/o/acme/connectors"); strings.Contains(page, "Waiting for your approval") {
+		t.Fatal("Bob sees Ana's waiting call")
+	}
+	if _, page = ana.post("/panel/o/acme/connectors", url.Values{"action": {"approve"}, "id": {m[1]}}); !strings.Contains(page, "Approved once") {
+		t.Fatalf("approve: %s", page)
+	}
+	res, err = cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "ops__createDeploy", Arguments: deploy})
+	must(t, err)
+	if res.IsError || len(deploys) != 1 {
+		t.Fatalf("after approving: %s %v", textOf(res), deploys)
+	}
+
+	// A client that can ask: Ana answers there.
+	answer := "accept"
+	var asked string
+	client := mcp.NewClient(&mcp.Implementation{Name: "asking", Version: "0"}, &mcp.ClientOptions{
+		ElicitationHandler: func(_ context.Context, req *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			asked = req.Params.Message
+			return &mcp.ElicitResult{Action: answer}, nil
+		}})
+	cs2, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: f.srv.URL + "/mcp",
+		HTTPClient: &http.Client{Transport: headers{f.tokens["ana"], map[string]string{HeaderProfile: "ops-read"}, http.DefaultTransport}}, MaxRetries: -1}, nil)
+	must(t, err)
+	defer cs2.Close()
+	res, err = cs2.CallTool(context.Background(), &mcp.CallToolParams{Name: "tools_call", Arguments: map[string]any{"name": "ops__createDeploy", "arguments": map[string]any{"body": map[string]any{"service": "search"}}}})
+	must(t, err)
+	if res.IsError || !strings.Contains(asked, "ops__createDeploy") || !strings.Contains(asked, "search") || len(deploys) != 2 {
+		t.Fatalf("asked in the client: %q %s %v", asked, textOf(res), deploys)
+	}
+	answer = "decline"
+	res, err = cs2.CallTool(context.Background(), &mcp.CallToolParams{Name: "tools_call", Arguments: map[string]any{"name": "ops__createDeploy", "arguments": deploy}})
+	must(t, err)
+	if !res.IsError || !strings.Contains(textOf(res), "declined") || len(deploys) != 2 {
+		t.Fatalf("declined: %s", textOf(res))
+	}
+
+	// A profile lists some tools up front; search adds the rest.
+	if _, page = bob.post("/panel/o/acme/connectors", url.Values{"action": {"profile"}, "name": {"ops-read"}, "tools": {"ops__getStatus"}}); !strings.Contains(page, "Profile ops-read saved") {
+		t.Fatalf("profile: %s", page)
+	}
+	cs3 := f.mustConnect(t, "ana", map[string]string{HeaderProfile: "ops-read"})
+	names := toolNames(t, cs3)
+	if !names["ops__getStatus"] || names["ops__createDeploy"] || !names["tools_search"] || !names["tools_call"] {
+		t.Fatalf("profile's tools: %v", names)
+	}
+	var found struct {
+		Tools []struct {
+			Name         string `json:"name"`
+			AsksApproval bool   `json:"asks_approval"`
+		} `json:"tools"`
+	}
+	call(t, cs3, "tools_search", map[string]any{"query": "deploy to production"}, &found)
+	if len(found.Tools) == 0 || found.Tools[0].Name != "ops__createDeploy" || !found.Tools[0].AsksApproval {
+		t.Fatalf("search: %+v", found)
+	}
+	if names = toolNames(t, cs3); !names["ops__createDeploy"] {
+		t.Fatalf("after search: %v", names)
+	}
+	// Without a profile, the few tools are all listed and there is no search.
+	if names = toolNames(t, cs); !names["ops__createDeploy"] || names["tools_search"] {
+		t.Fatalf("no profile: %v", names)
+	}
+	if _, page = bob.get("/panel/o/acme/connectors/ops"); !strings.Contains(page, "approved in the panel") || !strings.Contains(page, "approved in the client") || !strings.Contains(page, "declined") {
+		t.Fatalf("Bob's record: %s", page)
 	}
 }

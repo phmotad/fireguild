@@ -137,6 +137,52 @@ func init() {
 		}
 		return nil
 	}
+	commands["connectors policy"] = func(e *env) error {
+		if err := e.need("org", "name", "tools", "policy"); err != nil {
+			return err
+		}
+		policies := map[string]string{}
+		for _, n := range connect.SplitList(e.s("tools")) {
+			policies[n] = e.s("policy")
+		}
+		missing, err := e.hub.Connect.SetPolicies(context.Background(), e.s("org"), e.s("name"), policies)
+		if err != nil {
+			return err
+		}
+		e.record(e.s("org"), "connector.tools", e.s("name"), map[string]any{"policies": policies})
+		if len(missing) > 0 {
+			return fmt.Errorf("set the others; not found: %s", strings.Join(missing, ", "))
+		}
+		return nil
+	}
+	commands["connectors profiles"] = func(e *env) error {
+		if err := e.need("org"); err != nil {
+			return err
+		}
+		list, err := e.hub.Connect.Profiles(context.Background(), e.s("org"))
+		if err != nil {
+			return err
+		}
+		return e.print(list)
+	}
+	commands["connectors profile"] = func(e *env) error {
+		if err := e.need("org", "profile"); err != nil {
+			return err
+		}
+		if e.s("tools") == "none" {
+			if err := e.hub.Connect.RemoveProfile(context.Background(), e.s("org"), e.s("profile")); err != nil {
+				return err
+			}
+			e.record(e.s("org"), "connector.profile.remove", e.s("profile"), nil)
+			return nil
+		}
+		pr, err := e.hub.Connect.SaveProfile(context.Background(), e.s("org"), e.s("profile"), connect.SplitList(e.s("tools")), e.actor)
+		if err != nil {
+			return err
+		}
+		e.record(e.s("org"), "connector.profile", pr.Name, map[string]any{"tools": pr.Tools})
+		return e.print(pr)
+	}
 	commands["connectors grant"] = func(e *env) error {
 		if err := e.need("org", "name", "subject"); err != nil {
 			return err

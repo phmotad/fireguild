@@ -42,7 +42,7 @@ Server
 
 Developer machine
   fireguild setup -server https://guild.example.com [-clients claude-code,cursor,codex]
-                  [-dir .] [-project p] [-token-env FIREGUILD_TOKEN] [-dry-run]
+                  [-dir .] [-project p] [-profile dev] [-token-env FIREGUILD_TOKEN] [-dry-run]
       Adds FireGuild to your agents. Without -token-env the agent signs in
       in the browser (OAuth) on first use. Tokens are never written to files.
 
@@ -145,6 +145,13 @@ Connectors (other MCP servers and HTTP APIs whose tools the hub offers; owners a
   fireguild connectors enable  -org o -name n -tools a,b|all|none
       Only enabled tools are offered. New tools come disabled, and a tool whose
       description or schema changed is held until enabled again.
+  fireguild connectors policy  -org o -name n -tools a,b -policy allow|approve|off
+      approve: each call waits for the person's OK, asked in their client when it
+      can, else in the panel (Connectors). Tools that may write start as approve.
+  fireguild connectors profiles -org o
+  fireguild connectors profile -org o -profile dev -tools tracker__*,docs__search|none
+      The tools a session with the Fireguild-Profile header (fireguild setup
+      -profile) lists up front; the rest are found with tools_search. none removes it.
   fireguild connectors grant   -org o -name n -subject project:p|team:t|user:u
   fireguild connectors revoke  -org o -name n -subject project:p|team:t|user:u
   fireguild connectors grants  -org o -name n
@@ -321,7 +328,7 @@ var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "r
 	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note", "out",
 	"query", "expect", "in", "weights",
 	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions", "provider", "day",
-	"url", "title", "header", "tools", "limit", "auth", "client-id", "client-secret-env", "kind", "spec"}
+	"url", "title", "header", "tools", "limit", "auth", "client-id", "client-secret-env", "kind", "spec", "policy", "profile"}
 
 func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}

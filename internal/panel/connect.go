@@ -31,7 +31,13 @@ func (pn *Panel) connectorsPage(q *req) error {
 		return err
 	}
 	data["Offers"] = offers
+	if data["Approvals"], err = pn.Connect.Approvals(ctx, q.org, q.user.ID); err != nil {
+		return err
+	}
 	if q.admin() {
+		if data["Profiles"], err = pn.Connect.Profiles(ctx, q.org); err != nil {
+			return err
+		}
 		list, err := pn.Connect.List(ctx, q.org)
 		if err != nil {
 			return err
@@ -73,11 +79,37 @@ func (pn *Panel) connectorsAction(q *req) error {
 	if pn.Connect == nil {
 		return errors.New("connectors are not available on this server")
 	}
+	back := "/panel/o/" + q.org + "/connectors"
+	switch q.form("action") {
+	case "approve", "deny":
+		// Anyone decides their own waiting calls.
+		a, err := pn.Connect.Decide(q.r.Context(), q.org, q.user.ID, q.form("id"), q.form("action") == "approve")
+		if err != nil {
+			return q.back(back+"#approvals", err)
+		}
+		msg := "Denied: " + a.FullName() + " will not run."
+		if a.Status == connect.ApprovalApproved {
+			msg = "Approved once: ask your agent to call " + a.FullName() + " again with the same arguments, within 30 minutes."
+		}
+		return q.done(back+"#approvals", msg, "connector.approval", a.Connector, map[string]any{"tool": a.Tool, "status": a.Status})
+	}
 	if !q.admin() {
 		return errForbidden
 	}
-	back := "/panel/o/" + q.org + "/connectors"
-	if q.form("action") != "add" {
+	switch q.form("action") {
+	case "profile":
+		pr, err := pn.Connect.SaveProfile(q.r.Context(), q.org, q.form("name"), connect.SplitList(q.r.PostFormValue("tools")), q.user.ID)
+		if err != nil {
+			return q.back(back+"#profiles", err)
+		}
+		return q.done(back+"#profiles", "Profile "+pr.Name+" saved: "+plural(len(pr.Tools), "entry", "entries")+".", "connector.profile", pr.Name, map[string]any{"tools": pr.Tools})
+	case "profile-remove":
+		if err := pn.Connect.RemoveProfile(q.r.Context(), q.org, q.form("name")); err != nil {
+			return q.back(back+"#profiles", err)
+		}
+		return q.done(back+"#profiles", "Profile "+q.form("name")+" removed.", "connector.profile.remove", q.form("name"), nil)
+	case "add":
+	default:
 		return q.back(back, errBadForm)
 	}
 	in := connect.Input{Slug: q.form("slug"), Title: q.form("title"), Kind: q.form("kind"), URL: q.form("url"), BaseURL: q.form("base_url"), Spec: q.r.PostFormValue("spec"),
@@ -212,11 +244,20 @@ func (pn *Panel) connectorAction(q *req) error {
 		if err := q.r.ParseForm(); err != nil {
 			return q.back(page, errBadForm)
 		}
-		names := q.r.PostForm["tool"]
-		if _, err := pn.Connect.SetTools(ctx, q.org, slug, names, false); err != nil {
+		policies := map[string]string{}
+		on := 0
+		for k, v := range q.r.PostForm {
+			if name, ok := strings.CutPrefix(k, "policy:"); ok && len(v) == 1 {
+				policies[name] = v[0]
+				if v[0] != connect.PolicyOff {
+					on++
+				}
+			}
+		}
+		if _, err := pn.Connect.SetPolicies(ctx, q.org, slug, policies); err != nil {
 			return q.back(page, err)
 		}
-		return q.done(page, "Tools saved: "+plural(len(names), "tool", "tools")+" enabled.", "connector.tools", slug, map[string]any{"enabled": names})
+		return q.done(page, "Tools saved: "+plural(on, "tool", "tools")+" on.", "connector.tools", slug, map[string]any{"policies": policies})
 	case "grant":
 		kind, subject, err := connect.ParseGrant(q.form("grant"))
 		if err != nil {

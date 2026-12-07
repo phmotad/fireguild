@@ -539,4 +539,35 @@ ALTER TABLE connectors ADD COLUMN base_url TEXT NOT NULL DEFAULT '';
 ALTER TABLE connectors ADD COLUMN spec TEXT NOT NULL DEFAULT '';
 ALTER TABLE connector_tools ADD COLUMN op TEXT NOT NULL DEFAULT '';
 `,
+	// 13: per-tool policy, approvals of single calls, and tool profiles.
+	// Tools enabled before keep running without approval.
+	`
+ALTER TABLE connector_tools ADD COLUMN policy TEXT NOT NULL DEFAULT 'allow';
+ALTER TABLE connector_calls ADD COLUMN approval TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE connector_approvals (
+	id         TEXT PRIMARY KEY,
+	org        TEXT NOT NULL,
+	user_id    TEXT NOT NULL,
+	connector  TEXT NOT NULL,
+	tool       TEXT NOT NULL,
+	args_hash  TEXT NOT NULL,
+	args       TEXT NOT NULL DEFAULT '',
+	status     TEXT NOT NULL,
+	created_at BIGINT NOT NULL,
+	decided_at BIGINT NOT NULL DEFAULT 0,
+	FOREIGN KEY (org, connector) REFERENCES connectors(org, slug) ON DELETE CASCADE,
+	FOREIGN KEY (org, user_id) REFERENCES members(org, user_id) ON DELETE CASCADE
+);
+CREATE INDEX connector_approvals_user ON connector_approvals(org, user_id, status);
+
+CREATE TABLE connector_profiles (
+	org        TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	name       TEXT NOT NULL,
+	tools      TEXT NOT NULL DEFAULT '',
+	updated_by TEXT NOT NULL,
+	updated_at BIGINT NOT NULL,
+	PRIMARY KEY (org, name)
+);
+`,
 }

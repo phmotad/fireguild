@@ -169,6 +169,8 @@ func TestOpenAPI(t *testing.T) {
 
 	_, err = svc.SetTools(ctx, "acme", "issues", nil, true)
 	must(t, err)
+	_, err = svc.SetPolicies(ctx, "acme", "issues", map[string]string{"createIssue": PolicyAllow})
+	must(t, err)
 	must(t, svc.Grant(ctx, "acme", "issues", GrantUser, "ana", "bob"))
 	ana, err := st.Principal("acme", "ana")
 	must(t, err)

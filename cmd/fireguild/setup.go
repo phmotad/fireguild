@@ -17,6 +17,7 @@ func cmdSetup(out io.Writer, args []string) error {
 	clients := fs.String("clients", "claude-code,cursor", "comma-separated: "+strings.Join(setup.Clients(), ", "))
 	dir := fs.String("dir", ".", "project folder (where .mcp.json and .cursor/ live)")
 	project := fs.String("project", "", "send this project instead of detecting it from the git remote")
+	profile := fs.String("profile", "", "connector tool profile the sessions list up front (Fireguild-Profile)")
 	tokenEnv := fs.String("token-env", "", "environment variable holding a token; empty means sign in with OAuth")
 	dryRun := fs.Bool("dry-run", false, "show what would change without writing")
 	hooks := fs.Bool("hooks", false, "also install Claude Code hooks that record sessions (needs a token in -token-env, default "+setup.DefaultTokenEnv+")")
@@ -30,7 +31,7 @@ func cmdSetup(out io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
-	opts := setup.Options{Endpoint: endpoint, Project: *project, TokenEnv: *tokenEnv}
+	opts := setup.Options{Endpoint: endpoint, Project: *project, Profile: *profile, TokenEnv: *tokenEnv}
 	if exe, err := os.Executable(); err == nil && !strings.Contains(exe, "go-build") {
 		opts.Command = exe
 	}

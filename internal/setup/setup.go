@@ -28,6 +28,9 @@ type Options struct {
 	Repo string
 	// Project, when set, is sent as Fireguild-Project instead of the repo.
 	Project string
+	// Profile, when set, is sent as Fireguild-Profile: the connector tools
+	// the session lists up front.
+	Profile string
 	// TokenEnv names an environment variable holding a token. Empty means
 	// the client signs in with OAuth.
 	TokenEnv string
@@ -62,6 +65,9 @@ func (o Options) headers(tokenRef string) map[string]string {
 		h["Fireguild-Project"] = o.Project
 	} else if o.Repo != "" {
 		h["Fireguild-Repo"] = o.Repo
+	}
+	if o.Profile != "" {
+		h["Fireguild-Profile"] = o.Profile
 	}
 	if o.TokenEnv != "" && tokenRef != "" {
 		h["Authorization"] = "Bearer " + tokenRef
@@ -140,8 +146,15 @@ func Codex(home string, o Options) (Change, error) {
 	if o.TokenEnv != "" {
 		fmt.Fprintf(&b, "bearer_token_env_var = %s\n", strconv.Quote(o.TokenEnv))
 	}
+	var hh []string
 	if o.Project != "" {
-		fmt.Fprintf(&b, "http_headers = { %s = %s }\n", strconv.Quote("Fireguild-Project"), strconv.Quote(o.Project))
+		hh = append(hh, strconv.Quote("Fireguild-Project")+" = "+strconv.Quote(o.Project))
+	}
+	if o.Profile != "" {
+		hh = append(hh, strconv.Quote("Fireguild-Profile")+" = "+strconv.Quote(o.Profile))
+	}
+	if len(hh) > 0 {
+		fmt.Fprintf(&b, "http_headers = { %s }\n", strings.Join(hh, ", "))
 	}
 	after := replaceTOMLTable(string(before), "mcp_servers."+ServerName, b.String())
 	note := ""

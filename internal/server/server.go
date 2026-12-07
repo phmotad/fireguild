@@ -338,7 +338,11 @@ func (h *Hub) Handler() http.Handler {
 			h.Logger.Error("org unavailable", "org", p.Org, "err", err)
 			return nil
 		}
-		return h.newMCPServer(org, p)
+		profile := r.Header.Get(HeaderProfile)
+		if profile == "" {
+			profile = r.URL.Query().Get("profile")
+		}
+		return h.newMCPServer(org, p, profile)
 	}, nil)
 
 	as := &oauth.Server{

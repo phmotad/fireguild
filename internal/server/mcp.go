@@ -126,7 +126,7 @@ type projectsOut struct {
 // newMCPServer builds the MCP server for one session. Tools are registered
 // according to the token's scopes, so a read-only token never sees propose
 // or review tools.
-func (h *Hub) newMCPServer(org *Org, p identity.Principal) *mcp.Server {
+func (h *Hub) newMCPServer(org *Org, p identity.Principal, profile string) *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "fireguild", Version: Version}, &mcp.ServerOptions{Instructions: instructions + memoryInstructions + connectorInstructions})
 
 	mcp.AddTool(srv, &mcp.Tool{
@@ -166,7 +166,7 @@ func (h *Hub) newMCPServer(org *Org, p identity.Principal) *mcp.Server {
 		addProposeTool(srv, org, p)
 	}
 	h.addMemoryTools(srv, org, p)
-	h.addConnectorTools(srv, p)
+	h.addConnectorTools(srv, p, profile)
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "skills_proposals",

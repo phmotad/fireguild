@@ -250,7 +250,7 @@ func TestPersonalOAuth(t *testing.T) {
 	if res.Tools != 1 {
 		t.Fatalf("sync as Ana: %+v", res)
 	}
-	_, err = svc.SetTools(ctx, "acme", "forge", nil, true)
+	_, err = svc.SetPolicies(ctx, "acme", "forge", map[string]string{"me": PolicyAllow})
 	must(t, err)
 	must(t, svc.Grant(ctx, "acme", "forge", GrantUser, "ana", "gus"))
 	must(t, svc.Grant(ctx, "acme", "forge", GrantUser, "bob", "gus"))
@@ -353,7 +353,7 @@ func TestPersonalKey(t *testing.T) {
 	must(t, svc.SaveKey(ctx, "acme", "forge", "ana", "key-ana"))
 	_, err = svc.Sync(ctx, "acme", "forge", "ana")
 	must(t, err)
-	_, err = svc.SetTools(ctx, "acme", "forge", nil, true)
+	_, err = svc.SetPolicies(ctx, "acme", "forge", map[string]string{"me": PolicyAllow})
 	must(t, err)
 	must(t, svc.Grant(ctx, "acme", "forge", GrantTeam, "mobile", "gus"))
 	if who, err := me(t, svc, "ana"); err != nil || who != "ana" {

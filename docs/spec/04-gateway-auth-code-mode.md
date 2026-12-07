@@ -93,6 +93,16 @@ Um único endpoint MCP que agrega as ferramentas da organização.
 | Chamada | O hub monta a requisição a partir dos argumentos: valores de caminho escapados (`.` e `..` recusados), arrays repetidos na query, headers sem quebra de linha, argumentos desconhecidos recusados. A URL final é conferida contra o endereço base. Redirecionamentos só na mesma origem. A resposta volta como texto (e como conteúdo estruturado quando é um objeto JSON); HTTP 4xx e 5xx voltam como erro da ferramenta. Limite de 60 s e 1 MB |
 | Credenciais | Nenhuma, a da organização ou a chave de cada pessoa, num header. OAuth de cada pessoa fica para os servidores MCP: o hub ainda não lê os `securitySchemes` do documento. Chave por query string não é suportada |
 
+### Como a v0.4 implementa (fatia 4)
+
+| Peça | Detalhe |
+|---|---|
+| Política | Cada ferramenta fica desligada (bloqueada), ligada ou ligada pedindo aprovação. Ferramentas novas que se dizem só leitura entram como ligadas sem aprovação quando alguém as liga; as demais entram pedindo aprovação. Ferramentas ligadas antes desta versão continuam sem aprovação. A política é lida de novo a cada chamada |
+| Aprovação no cliente | Quando o cliente suporta elicitation, o hub pergunta à pessoa na hora, mostrando a ferramenta e os argumentos. Recusar devolve ao agente que a pessoa recusou, e o registro guarda `declined` |
+| Aprovação no painel | Sem elicitation, a chamada fica guardada para a pessoa e o agente recebe o link da tela Conectores. Ela vê os argumentos e aprova ou recusa; a aprovação vale para aqueles argumentos (pelo hash), uma vez, por 30 minutos, e o agente chama de novo. Pedidos esperam uma hora, a mesma chamada não é pedida duas vezes, e os argumentos guardados são apagados ao usar, recusar ou em 24 horas. Só a própria pessoa vê e decide os pedidos dela: a chamada usa as concessões e a conta dela. O registro diz se a chamada foi aprovada no cliente ou no painel |
+| Perfis | Conjuntos nomeados de ferramentas (`conector__ferramenta` ou `conector__*`), cadastrados por `owner` e `admin`. A sessão escolhe o perfil com o header `Fireguild-Profile` (ou `?profile=`; `fireguild setup -profile` escreve o header) e lista só as ferramentas dele. Sem perfil, lista todas as concedidas até 40. Um perfil nunca concede nada |
+| Busca | Quando a sessão não lista todas as ferramentas concedidas, ganha `tools_search(query)`, que ordena as ferramentas concedidas por palavras no nome, no título e na descrição, devolve o esquema de cada uma e as acrescenta à lista da sessão (o cliente recebe `tools/list_changed`), e `tools_call(name, arguments)` para clientes que não atualizam a lista |
+
 ## Code Mode
 
 O agente escreve **código** que chama as ferramentas, em vez de pedir uma ferramenta por vez. Os dados intermediários ficam no sandbox, e só o resultado volta para o modelo, o que economiza tokens quando há muitas ferramentas ou muitos dados. É o padrão descrito pela Cloudflare (Code Mode) e pela Anthropic (code execution with MCP).

@@ -153,6 +153,12 @@ func TestConnector(t *testing.T) {
 	if len(missing) != 1 || missing[0] != "delete_everything" {
 		t.Fatalf("missing: %v", missing)
 	}
+	// create_issue may write: it starts asking; this test lets it run.
+	if tools, _ := svc.Tools(ctx, "acme", "tracker"); tools[0].Policy != PolicyApprove || tools[1].Policy != PolicyAllow {
+		t.Fatalf("default policies: %+v", tools)
+	}
+	_, err = svc.SetPolicies(ctx, "acme", "tracker", map[string]string{"create_issue": PolicyAllow})
+	must(t, err)
 	if u, _ := svc.Usable(ctx, ana); len(u) != 0 {
 		t.Fatalf("without a grant: %+v", u)
 	}
@@ -275,4 +281,102 @@ func mustJSON(t *testing.T, v any) []byte {
 	b, err := json.Marshal(v)
 	must(t, err)
 	return b
+}
+
+// TestApprovals: a tool that asks runs only once the person approves that
+// exact call, once; and profiles and search find the granted tools.
+func TestApprovals(t *testing.T) {
+	ctx := context.Background()
+	svc, st := setup(t)
+	tr := newTracker(t)
+	_, err := svc.Save(ctx, "acme", Input{Slug: "tracker", URL: tr.srv.URL + "/mcp", Auth: AuthOrg, Secret: "team-token"}, "bob", true)
+	must(t, err)
+	_, err = svc.Sync(ctx, "acme", "tracker", "")
+	must(t, err)
+	_, err = svc.SetTools(ctx, "acme", "tracker", nil, true)
+	must(t, err)
+	must(t, svc.Grant(ctx, "acme", "tracker", GrantTeam, "mobile", "bob"))
+	must(t, svc.Grant(ctx, "acme", "tracker", GrantUser, "bob", "bob"))
+	ana, err := st.Principal("acme", "ana")
+	must(t, err)
+	bob, err := st.Principal("acme", "bob")
+	must(t, err)
+	args := json.RawMessage(`{"title":"Login fails"}`)
+
+	_, err = svc.Call(ctx, ana, "tracker__create_issue", args, CallInfo{})
+	var need *NeedApproval
+	if !errors.As(err, &need) || !errors.Is(err, ErrNeedsApproval) {
+		t.Fatalf("first call: %v", err)
+	}
+	// Calling again before approving does not ask twice.
+	_, err = svc.Call(ctx, ana, "tracker__create_issue", json.RawMessage(`{ "title" : "Login fails" }`), CallInfo{})
+	if !errors.As(err, &need) {
+		t.Fatalf("second call: %v", err)
+	}
+	list, err := svc.Approvals(ctx, "acme", "ana")
+	must(t, err)
+	if len(list) != 1 || list[0].ID != need.ID || list[0].Args != string(args) {
+		t.Fatalf("approvals: %+v", list)
+	}
+	if l, _ := svc.Approvals(ctx, "acme", "bob"); len(l) != 0 {
+		t.Fatalf("Bob sees Ana's calls: %+v", l)
+	}
+	if _, err := svc.Decide(ctx, "acme", "bob", need.ID, true); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("Bob approved Ana's call: %v", err)
+	}
+	_, err = svc.Decide(ctx, "acme", "ana", need.ID, true)
+	must(t, err)
+	// The approval covers those arguments only, and one call.
+	if _, err := svc.Call(ctx, ana, "tracker__create_issue", json.RawMessage(`{"title":"Something else"}`), CallInfo{}); !errors.Is(err, ErrNeedsApproval) {
+		t.Fatalf("other arguments ran: %v", err)
+	}
+	out, err := svc.Call(ctx, ana, "tracker__create_issue", args, CallInfo{})
+	must(t, err)
+	if out.IsError {
+		t.Fatalf("approved call: %+v", out)
+	}
+	if _, err := svc.Call(ctx, ana, "tracker__create_issue", args, CallInfo{}); !errors.Is(err, ErrNeedsApproval) {
+		t.Fatalf("an approval ran twice: %v", err)
+	}
+	// Asked in the client.
+	if _, err := svc.Call(ctx, bob, "tracker__create_issue", args, CallInfo{Approval: "declined"}); !errors.Is(err, ErrDeclined) {
+		t.Fatalf("declined: %v", err)
+	}
+	if out, err := svc.Call(ctx, bob, "tracker__create_issue", args, CallInfo{Approval: "elicitation"}); err != nil || out.IsError {
+		t.Fatalf("approved in the client: %v", err)
+	}
+	// A read-only tool runs freely.
+	if _, err := svc.Call(ctx, ana, "tracker__list_issues", nil, CallInfo{}); err != nil {
+		t.Fatalf("read-only: %v", err)
+	}
+	calls, err := svc.Calls(ctx, "acme", "tracker", 20)
+	must(t, err)
+	var got []string
+	for _, c := range calls {
+		got = append(got, c.User+":"+c.Status+":"+c.Approval)
+	}
+	if want := "ana:ok: bob:ok:client bob:declined: ana:needs_approval: ana:ok:panel ana:needs_approval: ana:needs_approval: ana:needs_approval:"; strings.Join(got, " ") != want {
+		t.Fatalf("calls: %s", strings.Join(got, " "))
+	}
+
+	// Profiles list tools by name or by connector; search ranks them.
+	if _, err := svc.SaveProfile(ctx, "acme", "dev", []string{"tracker__list_issues", "Bad Name"}, "bob"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a bad entry: %v", err)
+	}
+	_, err = svc.SaveProfile(ctx, "acme", "dev", []string{"tracker__list_issues", "docs__*"}, "bob")
+	must(t, err)
+	pr, err := svc.GetProfile(ctx, "acme", "dev")
+	must(t, err)
+	if !pr.Matches("tracker__list_issues") || pr.Matches("tracker__create_issue") || !pr.Matches("docs__search") {
+		t.Fatalf("profile: %+v", pr)
+	}
+	found, err := svc.Search(ctx, ana, "create a new issue", 5)
+	must(t, err)
+	if len(found) != 2 || found[0].Name != "create_issue" {
+		t.Fatalf("search: %+v", found)
+	}
+	must(t, svc.RemoveProfile(ctx, "acme", "dev"))
+	if _, err := svc.GetProfile(ctx, "acme", "dev"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("removed: %v", err)
+	}
 }

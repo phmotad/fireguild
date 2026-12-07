@@ -163,6 +163,9 @@ type Tool struct {
 	Hash string     `json:"hash"`
 	// Enabled tools are offered once their definition is the one approved.
 	Enabled bool `json:"enabled"`
+	// Policy says whether calls run freely (allow) or wait for the person's
+	// OK (approve).
+	Policy string `json:"policy"`
 	// Changed: the server changed an enabled tool's description or schema
 	// since it was approved; the tool is held until someone approves it again.
 	Changed bool `json:"changed,omitempty"`
@@ -529,7 +532,7 @@ func (s *Service) Remove(ctx context.Context, org, slug string) error {
 
 // Tools lists a connector's tools.
 func (s *Service) Tools(ctx context.Context, org, slug string) ([]Tool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT connector, name, title, description, input_schema, annotations, hash, enabled, approved_hash, gone, seen_at, op
+	rows, err := s.db.QueryContext(ctx, `SELECT connector, name, title, description, input_schema, annotations, hash, enabled, approved_hash, gone, seen_at, op, policy
 		FROM connector_tools WHERE org = $1 AND connector = $2 ORDER BY gone, name`, org, slug)
 	if err != nil {
 		return nil, err
@@ -544,7 +547,7 @@ func scanTools(rows *sql.Rows) ([]Tool, error) {
 		var t Tool
 		var schema, ann, approved, op string
 		var seen int64
-		if err := rows.Scan(&t.Connector, &t.Name, &t.Title, &t.Description, &schema, &ann, &t.Hash, &t.Enabled, &approved, &t.Gone, &seen, &op); err != nil {
+		if err := rows.Scan(&t.Connector, &t.Name, &t.Title, &t.Description, &schema, &ann, &t.Hash, &t.Enabled, &approved, &t.Gone, &seen, &op, &t.Policy); err != nil {
 			return nil, err
 		}
 		if op != "" {

@@ -287,11 +287,12 @@ func (s *Service) sync(ctx context.Context, c Connector, user string) (SyncResul
 		case prev.Enabled && prev.Hash != h && !prev.Changed:
 			res.Changed = append(res.Changed, t.Name)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO connector_tools(org, connector, name, title, description, input_schema, annotations, hash, gone, seen_at, op)
-			VALUES($1,$2,$3,$4,$5,$6,$7,$8,false,$9,$10)
+		// A new tool's policy follows what it says of itself; an admin's choice is kept.
+		if _, err := tx.ExecContext(ctx, `INSERT INTO connector_tools(org, connector, name, title, description, input_schema, annotations, hash, gone, seen_at, op, policy)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,false,$9,$10,$11)
 			ON CONFLICT (org, connector, name) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description,
 				input_schema = EXCLUDED.input_schema, annotations = EXCLUDED.annotations, hash = EXCLUDED.hash, gone = false, seen_at = EXCLUDED.seen_at, op = EXCLUDED.op`,
-			c.Org, c.Slug, t.Name, truncate(t.Title, 200), truncate(t.Description, 8000), string(schema), ann, h, at, t.Op); err != nil {
+			c.Org, c.Slug, t.Name, truncate(t.Title, 200), truncate(t.Description, 8000), string(schema), ann, h, at, t.Op, defaultPolicy(ann)); err != nil {
 			return SyncResult{}, err
 		}
 	}
@@ -346,7 +347,7 @@ func truncate(s string, n int) string {
 }
 
 // usableQuery selects the live tools of a principal's grants.
-const usableQuery = `SELECT t.connector, t.name, t.title, t.description, t.input_schema, t.annotations, t.hash, t.enabled, t.approved_hash, t.gone, t.seen_at, t.op
+const usableQuery = `SELECT t.connector, t.name, t.title, t.description, t.input_schema, t.annotations, t.hash, t.enabled, t.approved_hash, t.gone, t.seen_at, t.op, t.policy
 	FROM connector_tools t JOIN connectors c ON c.org = t.org AND c.slug = t.connector
 	WHERE t.org = $1 AND NOT c.disabled AND t.enabled AND NOT t.gone AND t.approved_hash = t.hash
 	AND EXISTS (SELECT 1 FROM connector_grants g WHERE g.org = t.org AND g.connector = t.connector AND (
@@ -401,11 +402,17 @@ const (
 	StatusFailed    = "failed"     // the call did not complete
 	StatusDenied    = "denied"
 	StatusNoAccount = "no_account" // the person has not connected their account
+	StatusApproval  = "needs_approval"
+	StatusDeclined  = "declined"
 )
 
 // CallInfo describes who calls, for the record.
 type CallInfo struct {
 	Client string
+	// Approval is the person's answer, asked in their client, for a tool
+	// that asks: "elicitation" (they said yes) or "declined". Empty: the
+	// hub looks for an approval given in the panel.
+	Approval string
 }
 
 // Call calls connector__tool as the principal and records the call. A tool
@@ -425,6 +432,25 @@ func (s *Service) Call(ctx context.Context, p identity.Principal, fullName strin
 		return nil, ErrDenied
 	}
 	rec.credential = c.Auth
+	if tool.Policy == PolicyApprove {
+		switch info.Approval {
+		case "declined":
+			s.record(ctx, rec, StatusDeclined, nil, start)
+			return nil, ErrDeclined
+		case "elicitation":
+			rec.approval = "client"
+		default:
+			if err := s.approve(ctx, p, slug, name, rec.args, args); err != nil {
+				status := StatusFailed
+				if errors.Is(err, ErrNeedsApproval) {
+					status = StatusApproval
+				}
+				s.record(ctx, rec, status, nil, start)
+				return nil, err
+			}
+			rec.approval = "panel"
+		}
+	}
 	if c.Kind == KindOpenAPI {
 		res, err := s.callOperation(ctx, c, tool, p.UserID, args)
 		switch {
@@ -487,7 +513,7 @@ type callRecord struct {
 	p                     identity.Principal
 	info                  CallInfo
 	connector, tool, args string
-	credential            string
+	credential, approval  string
 }
 
 func (s *Service) record(ctx context.Context, r callRecord, status string, err error, start time.Time) {
@@ -496,28 +522,31 @@ func (s *Service) record(ctx context.Context, r callRecord, status string, err e
 		msg = truncate(err.Error(), 500)
 	}
 	// The record is written even when the caller has gone.
-	if _, e := s.db.ExecContext(context.WithoutCancel(ctx), `INSERT INTO connector_calls(org, user_id, token_id, client, project, connector, tool, credential, args_hash, status, error, duration_ms, at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+	if _, e := s.db.ExecContext(context.WithoutCancel(ctx), `INSERT INTO connector_calls(org, user_id, token_id, client, project, connector, tool, credential, args_hash, status, error, duration_ms, at, approval)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
 		r.p.Org, r.p.UserID, r.p.TokenID, truncate(r.info.Client, 100), r.p.Project, truncate(r.connector, 100), truncate(r.tool, 200), r.credential,
-		r.args, status, msg, s.now().Sub(start).Milliseconds(), start.Unix()); e != nil {
+		r.args, status, msg, s.now().Sub(start).Milliseconds(), start.Unix(), r.approval); e != nil {
 		s.log.Error("connector call not recorded", "org", r.p.Org, "connector", r.connector, "tool", r.tool, "err", e)
 	}
 }
 
 // CallRow is one recorded call.
 type CallRow struct {
-	ID         int64     `json:"id"`
-	User       string    `json:"user"`
-	Client     string    `json:"client,omitempty"`
-	Project    string    `json:"project,omitempty"`
-	Connector  string    `json:"connector"`
-	Tool       string    `json:"tool"`
-	Credential string    `json:"credential"`
-	ArgsHash   string    `json:"args_hash"`
-	Status     string    `json:"status"`
-	Error      string    `json:"error,omitempty"`
-	Duration   int64     `json:"duration_ms"`
-	At         time.Time `json:"at"`
+	ID         int64  `json:"id"`
+	User       string `json:"user"`
+	Client     string `json:"client,omitempty"`
+	Project    string `json:"project,omitempty"`
+	Connector  string `json:"connector"`
+	Tool       string `json:"tool"`
+	Credential string `json:"credential"`
+	ArgsHash   string `json:"args_hash"`
+	Status     string `json:"status"`
+	// Approval says who let a call of a tool that asks run: the person in
+	// their client, or in the panel.
+	Approval string    `json:"approval,omitempty"`
+	Error    string    `json:"error,omitempty"`
+	Duration int64     `json:"duration_ms"`
+	At       time.Time `json:"at"`
 }
 
 // Calls lists an organization's recent calls, newest first; connector
@@ -526,7 +555,7 @@ func (s *Service) Calls(ctx context.Context, org, connector string, limit int) (
 	if limit <= 0 || limit > 1000 {
 		limit = 100
 	}
-	q := `SELECT id, user_id, client, project, connector, tool, credential, args_hash, status, error, duration_ms, at FROM connector_calls WHERE org = $1`
+	q := `SELECT id, user_id, client, project, connector, tool, credential, args_hash, status, error, duration_ms, at, approval FROM connector_calls WHERE org = $1`
 	args := []any{org}
 	if connector != "" {
 		q += ` AND connector = $2`
@@ -543,7 +572,7 @@ func (s *Service) Calls(ctx context.Context, org, connector string, limit int) (
 	for rows.Next() {
 		var c CallRow
 		var at int64
-		if err := rows.Scan(&c.ID, &c.User, &c.Client, &c.Project, &c.Connector, &c.Tool, &c.Credential, &c.ArgsHash, &c.Status, &c.Error, &c.Duration, &at); err != nil {
+		if err := rows.Scan(&c.ID, &c.User, &c.Client, &c.Project, &c.Connector, &c.Tool, &c.Credential, &c.ArgsHash, &c.Status, &c.Error, &c.Duration, &at, &c.Approval); err != nil {
 			return nil, err
 		}
 		c.At = time.Unix(at, 0).UTC()

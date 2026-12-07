@@ -4,6 +4,12 @@ const connectTemplates = `
 {{define "connectors"}}{{template "head" .}}{{$d := .D}}
 <h1>Connectors</h1><p class="lead">Other systems your agents reach through FireGuild: trackers, monitoring, docs. The hub calls them with the credential the organization set up, never your agent's token, offers only the tools an admin enabled, to the projects, teams and people granted, and records every call.</p>
 
+{{if $d.Approvals}}<h2 id="approvals">Waiting for your approval</h2>
+<p class="muted">Your agent called tools that ask first. Read the arguments: approve to let that exact call run once (ask the agent to call again within 30 minutes), or deny it.</p>
+<table><tr><th>When</th><th>Tool</th><th>Arguments</th><th></th></tr>
+{{range $d.Approvals}}<tr><td class="muted">{{date .CreatedAt}}</td><td><code>{{.FullName}}</code></td><td><pre style="margin:0;white-space:pre-wrap;max-width:520px;max-height:220px;overflow:auto">{{.Args}}</pre></td>
+<td><form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button class="small primary" type="submit" name="action" value="approve">Approve once</button> <button class="small danger" type="submit" name="action" value="deny">Deny</button></form></td></tr>{{end}}</table>{{end}}
+
 <h2>Yours</h2>
 {{if $d.Offers}}<table><tr><th>Connector</th><th>Granted through</th><th>Tools your agents see</th><th>Your account</th></tr>
 {{range $d.Offers}}<tr><td><strong>{{.Connector.Name}}</strong></td><td>{{join .Via ", "}}</td><td>{{if .Tools}}{{range $i, $t := .Tools}}{{if $i}}, {{end}}<code>{{$t}}</code>{{end}}{{else}}<span class="muted">none enabled yet</span>{{end}}</td>
@@ -30,6 +36,17 @@ const connectTemplates = `
 {{template "openapi" (list "" "")}}
 {{template "credential" (list "none" "Authorization" (printf "%t" .Owner) (printf "%t" $d.Secrets) "")}}
 <div class="inline"><p class="muted" style="margin:0;flex:3">The name prefixes the tools agents see (<code>linear__create_issue</code>). Adding reads the server's tools; they come disabled until you enable them on the connector's page.</p><button class="primary" type="submit">Add connector</button></div></form>
+
+<h2 id="profiles">Profiles</h2>
+<p class="muted">A profile is the set of tools a session lists up front (<code>Fireguild-Profile: dev</code> header, or <code>fireguild setup -profile dev</code>); the rest stay reachable through <code>tools_search</code>. Without a profile a session lists every granted tool, up to 40. A profile never grants anything: grants still decide.</p>
+<table><tr><th>Name</th><th>Tools</th><th>Changed</th><th></th></tr>
+{{range $d.Profiles}}<tr><td><strong>{{.Name}}</strong></td><td>{{range $i, $t := .Tools}}{{if $i}}, {{end}}<code>{{$t}}</code>{{else}}<span class="muted">none</span>{{end}}</td><td class="muted">{{date .UpdatedAt}} by {{.UpdatedBy}}</td>
+<td><form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="profile-remove"><input type="hidden" name="name" value="{{.Name}}"><button class="small danger" type="submit">Remove</button></form></td></tr>
+{{else}}<tr><td colspan="4" class="muted">No profiles yet.</td></tr>{{end}}</table>
+<form class="card" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="profile">
+<div class="inline"><div><label for="pn">Profile</label><input id="pn" name="name" type="text" required pattern="[a-z0-9][a-z0-9-]*[a-z0-9]" placeholder="dev"></div>
+<div style="flex:3"><label for="pt">Tools (connector__tool or connector__* for all of a connector; commas or lines). Saving a name that exists replaces it.</label><textarea id="pt" name="tools" rows="2" spellcheck="false" placeholder="tracker__*, monitoring__search_logs"></textarea></div></div>
+<button class="primary" type="submit">Save profile</button></form>
 
 <h2>Recent calls</h2>{{template "calls" $d.Calls}}{{end}}
 {{template "foot"}}{{end}}
@@ -66,8 +83,8 @@ const connectTemplates = `
 
 {{define "calls"}}{{if .}}<table><tr><th>When</th><th>Who</th><th>Tool</th><th>Result</th><th>Time</th><th>Client · project</th></tr>
 {{range .}}<tr><td>{{date .At}}</td><td>{{.User}}</td><td><code>{{.Connector}}__{{.Tool}}</code>{{if eq .Credential "org"}} <span class="muted">as the organization</span>{{else if or (eq .Credential "user") (eq .Credential "user_key")}} <span class="muted">as {{.User}}</span>{{end}}</td>
-<td>{{if eq .Status "ok"}}<span class="badge ok">ok</span>{{else if eq .Status "tool_error"}}<span class="badge medium">tool error</span>{{else if eq .Status "denied"}}<span class="badge">denied</span>{{else if eq .Status "no_account"}}<span class="badge">no account</span>{{else}}<span class="badge high" title="{{.Error}}">failed</span>{{end}}</td>
-<td>{{.Duration}} ms</td><td class="muted">{{.Client}}{{if .Project}} · {{.Project}}{{end}}</td></tr>
+<td>{{if eq .Status "ok"}}<span class="badge ok">ok</span>{{else if eq .Status "tool_error"}}<span class="badge medium">tool error</span>{{else if eq .Status "denied"}}<span class="badge">denied</span>{{else if eq .Status "no_account"}}<span class="badge">no account</span>{{else if eq .Status "needs_approval"}}<span class="badge">waiting for approval</span>{{else if eq .Status "declined"}}<span class="badge">declined</span>{{else}}<span class="badge high" title="{{.Error}}">failed</span>{{end}}</td>
+{{if .Approval}} <span class="muted">approved in {{if eq .Approval "client"}}the client{{else}}the panel{{end}}</span>{{end}}</td><td>{{.Duration}} ms</td><td class="muted">{{.Client}}{{if .Project}} · {{.Project}}{{end}}</td></tr>
 {{if .Error}}<tr><td></td><td colspan="5" class="muted">{{.Error}}</td></tr>{{end}}{{end}}</table>
 <p class="muted">The arguments are not kept, only their fingerprint (SHA-256), to tell repeated calls apart.</p>
 {{else}}<div class="card muted">No calls yet.</div>{{end}}{{end}}
@@ -87,12 +104,13 @@ const connectTemplates = `
 
 <h2>Tools</h2>
 <form method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="tools">
-<table><tr><th style="width:28px"></th><th>Tool agents see</th><th>What it does</th></tr>
-{{range $d.Tools}}<tr{{if .Changed}} class="late"{{end}}><td><input type="checkbox" name="tool" value="{{.Name}}" aria-label="Enable {{.Name}}"{{if and .Enabled (not .Changed)}} checked{{end}}{{if .Gone}} disabled{{end}}></td>
+<table><tr><th style="width:150px">Policy</th><th>Tool agents see</th><th>What it does</th></tr>
+{{range $d.Tools}}{{$on := and .Enabled (not .Changed)}}<tr{{if .Changed}} class="late"{{end}}><td>{{if .Gone}}<span class="muted">gone</span>{{else}}<select name="policy:{{.Name}}" aria-label="Policy of {{.Name}}">
+<option value="off"{{if not $on}} selected{{end}}>Off</option><option value="allow"{{if and $on (eq .Policy "allow")}} selected{{end}}>On</option><option value="approve"{{if and $on (eq .Policy "approve")}} selected{{end}}>On, asks first</option></select>{{end}}</td>
 <td><code>{{.FullName}}</code>{{if .ReadOnly}} <span class="badge ok">read-only</span>{{end}}{{if .Changed}} <span class="badge high">changed</span>{{end}}{{if .Gone}} <span class="badge">gone</span>{{end}}</td>
 <td class="muted">{{if .Changed}}<strong>The server changed this tool since it was approved; it is held until you enable it again. Read its description first.</strong><br>{{end}}{{.Description}}</td></tr>
 {{else}}<tr><td colspan="3" class="muted">No tools read yet. Read them below.</td></tr>{{end}}</table>
-<div class="inline" style="margin-top:10px"><p class="muted" style="margin:0;flex:3">Only checked tools are offered. Tools that write to the other system act as {{if eq $c.Auth "org"}}the organization's account{{else}}the hub{{end}}: enable what agents need, nothing more.</p><button class="primary" type="submit">Save tools</button></div></form>
+<div class="inline" style="margin-top:10px"><p class="muted" style="margin:0;flex:3">Only tools that are on are offered. <strong>Asks first</strong>: each call waits for the person's OK, in their client when it can ask, otherwise on this panel; tools that may write start that way. Tools that write to the other system act as {{if eq $c.Auth "org"}}the organization's account{{else}}the hub{{end}}: enable what agents need, nothing more.</p><button class="primary" type="submit">Save tools</button></div></form>
 <form method="post" style="margin-top:8px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="sync"><button type="submit">Read the tools again</button></form>
 
 <h2>Granted to</h2>
