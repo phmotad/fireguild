@@ -48,14 +48,15 @@ const pageTemplates = `
 <h1>Proposals</h1><p class="lead">Skill changes proposed by people and agents. Nobody approves their own.</p>
 <div class="tabs">{{range $s := (list "pending" "published" "rejected")}}<a href="?status={{$s}}" {{if eq $s $d.Status}}class="on"{{end}}>{{$s}}</a>{{end}}</div>
 {{if $d.Rows}}<table><tr><th>Skill</th><th>Layer</th><th>Risk</th><th>Author</th><th>Proposed</th><th></th></tr>
-{{range $d.Rows}}{{$p := .P}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{$p.ID}}">{{$p.Skill}}</a></td><td>{{$p.Layer}}</td><td><span class="badge {{$p.Risk}}">{{$p.Risk}}</span></td><td>{{$p.Author}}{{if .Mine}} (you){{end}}</td><td>{{date $p.CreatedAt}}</td><td>{{if .CanDecide}}<span class="badge ok">you can review</span>{{else if $p.DecidedBy}}<span class="muted">by {{$p.DecidedBy}}</span>{{end}}</td></tr>{{end}}</table>
+{{range $d.Rows}}{{$p := .P}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{$p.ID}}">{{$p.Skill}}</a></td><td>{{$p.Layer}}</td><td><span class="badge {{$p.Risk}}">{{$p.Risk}}</span></td><td>{{$p.Author}}{{if .Mine}} (you){{end}}{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">#{{$p.PR}}</a>{{end}}</td><td>{{date $p.CreatedAt}}</td><td>{{if .CanDecide}}<span class="badge ok">you can review</span>{{else if $p.DecidedBy}}<span class="muted">by {{$p.DecidedBy}}</span>{{end}}</td></tr>{{end}}</table>
 {{else}}<div class="card muted">Nothing {{$d.Status}}.</div>{{end}}
 {{template "foot"}}{{end}}
 
 {{define "proposal"}}{{template "head" .}}{{$d := .D}}{{$p := $d.P}}
 <p><a href="/panel/o/{{.Org}}/proposals">← Proposals</a></p>
 <h1>{{$p.Skill}} <span class="badge">{{$p.Status}}</span></h1>
-<p class="lead">{{if $d.Exists}}New version{{else}}New skill{{end}} in <strong>{{$p.Layer}}</strong> by {{$p.Author}}, {{date $p.CreatedAt}} · risk <span class="badge {{$p.Risk}}">{{$p.Risk}}</span></p>
+<p class="lead">{{if $d.Exists}}New version{{else}}New skill{{end}} in <strong>{{$p.Layer}}</strong> by {{$p.Author}}, {{date $p.CreatedAt}} · risk <span class="badge {{$p.Risk}}">{{$p.Risk}}</span>{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">pull request #{{$p.PR}}</a>{{end}}</p>
+{{if $p.MergeRequestedBy}}<div class="card">{{$p.MergeRequestedBy}} approved it; the forge is still merging the pull request. It is published as soon as the merge lands.</div>{{end}}
 {{if $p.Reason}}<div class="card"><div class="muted">Why</div><p style="margin:0">{{$p.Reason}}</p></div>{{end}}
 {{if $p.DecidedBy}}<div class="card"><p style="margin:0">{{$p.Status}} by <strong>{{$p.DecidedBy}}</strong>, {{date $p.DecidedAt}}{{if $p.Note}}: {{$p.Note}}{{end}}</p></div>{{end}}
 <h2>Files</h2>

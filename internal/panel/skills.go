@@ -210,7 +210,7 @@ func (pn *Panel) proposalShow(q *req) error {
 		}
 	}
 	return q.render("proposal", p.Skill, "proposals", map[string]any{
-		"P": p, "Files": files, "Removed": removed, "CanDecide": proposals.CanDecide(q.p, p), "Why": why,
+		"P": p, "Files": files, "Removed": removed, "CanDecide": proposals.CanDecide(q.p, p) && p.MergeRequestedBy == "", "Why": why,
 		"Exists": current != nil,
 	})
 }

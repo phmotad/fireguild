@@ -17,12 +17,16 @@ import (
 	"os"
 	"os/signal"
 	"os/user"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/phmotad/fireguild/internal/audit"
+	"github.com/phmotad/fireguild/internal/backup"
 	"github.com/phmotad/fireguild/internal/config"
+	"github.com/phmotad/fireguild/internal/forge"
+	"github.com/phmotad/fireguild/internal/gitrepo"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/proposals"
 	"github.com/phmotad/fireguild/internal/server"
@@ -86,6 +90,16 @@ Skill proposals
   fireguild proposals list    -org o [-status pending|published|rejected]
   fireguild proposals approve -org o -id <id> [-note text]
   fireguild proposals reject  -org o -id <id> [-note text]
+  fireguild proposals sync    -org o                 pull main and settle pull requests now
+
+Skills remote (GitHub, GitLab, Azure Repos; set under remotes: in the config)
+  fireguild remote attach -org o [-adopt]
+      Connects the org's skills repository to its remote. -adopt takes the
+      remote's main when histories diverged, keeping the local one in a branch.
+
+Backup
+  fireguild backup  [-out file.tar.gz]      database, skills repositories, proposals, audit
+  fireguild restore -in file.tar.gz [-force]  into the configured data_dir (stop the server first)
 
 Every command takes -config (default fireguild.yaml or $FIREGUILD_CONFIG).
 Scopes: skills:read, skills:propose, skills:review, admin.
@@ -114,6 +128,10 @@ func run(args []string, out io.Writer) error {
 		return admin(out, "init", rest, cmdInit)
 	case "setup":
 		return cmdSetup(out, rest)
+	case "backup":
+		return admin(out, "backup", rest, cmdBackup)
+	case "restore":
+		return cmdRestore(out, rest)
 	}
 	if len(rest) == 0 {
 		return fmt.Errorf("%s needs a subcommand; see fireguild help", cmd)
@@ -222,7 +240,7 @@ func (e *env) record(org, action, target string, detail map[string]any) {
 type handler func(*env) error
 
 var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "role", "team", "project",
-	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note"}
+	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note", "out"}
 
 func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}
@@ -236,6 +254,7 @@ func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e.bools["superadmin"] = e.fs.Bool("superadmin", false, "")
 	e.bools["off"] = e.fs.Bool("off", false, "")
 	e.bools["auto-publish"] = e.fs.Bool("auto-publish", true, "")
+	e.bools["adopt"] = e.fs.Bool("adopt", false, "")
 	e.multi["repo"] = &multiFlag{}
 	e.fs.Var(e.multi["repo"], "repo", "")
 	e.fs.SetOutput(io.Discard)
@@ -628,7 +647,55 @@ var commands = map[string]handler{
 		return e.print(p)
 	},
 	"proposals approve": func(e *env) error { return e.decide(true) },
-	"proposals reject":  func(e *env) error { return e.decide(false) },
+	"proposals sync": func(e *env) error {
+		org, err := e.org()
+		if err != nil {
+			return err
+		}
+		if org.Proposals.Forge == nil {
+			return fmt.Errorf("org %s has no remote (see remotes: in the config)", org.Slug)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		settled, err := org.Proposals.Sync(ctx)
+		if err != nil {
+			return err
+		}
+		if settled == nil {
+			settled = []*proposals.Proposal{}
+		}
+		return e.print(settled)
+	},
+	"remote attach": func(e *env) error {
+		if err := e.need("org"); err != nil {
+			return err
+		}
+		slug := e.s("org")
+		rc, ok := e.hub.Config.Remotes[slug]
+		if !ok {
+			return fmt.Errorf("no remote for org %s: add it under remotes: in %s", slug, e.s("config"))
+		}
+		if _, err := e.st.GetOrg(slug); err != nil {
+			return err
+		}
+		f, err := forge.New(rc, os.Getenv(rc.TokenEnv), nil)
+		if err != nil {
+			return err
+		}
+		repo, err := gitrepo.Open(e.hub.Config.SkillsRepo(slug))
+		if err != nil {
+			return err
+		}
+		repo.SetAuth(f.GitAuth())
+		msg, err := repo.Attach(rc.URL, *e.bools["adopt"])
+		if err != nil {
+			return err
+		}
+		e.record(slug, "org.remote.attach", rc.URL, map[string]any{"result": msg, "adopt": *e.bools["adopt"]})
+		fmt.Fprintf(e.out, "%s: %s\n", rc.URL, msg)
+		return nil
+	},
+	"proposals reject": func(e *env) error { return e.decide(false) },
 }
 
 func (e *env) org() (*server.Org, error) {
@@ -686,4 +753,76 @@ func parseTTL(s string) (time.Duration, error) {
 		return 0, fmt.Errorf("invalid ttl %q (use 90d, 12h, ...)", s)
 	}
 	return d, nil
+}
+
+func cmdBackup(e *env) error {
+	out := e.s("out")
+	if out == "" {
+		out = "fireguild-backup-" + time.Now().UTC().Format("20060102-150405") + ".tar.gz"
+	}
+	if abs, err := filepath.Abs(out); err == nil {
+		if data, err := filepath.Abs(e.hub.Config.DataDir); err == nil && strings.HasPrefix(abs, data+string(filepath.Separator)) &&
+			!strings.HasPrefix(abs, filepath.Join(data, "backups")+string(filepath.Separator)) {
+			return fmt.Errorf("write the backup outside the data directory (or in %s)", filepath.Join(data, "backups"))
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o700); err != nil {
+		return err
+	}
+	tmp := out + ".partial"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	m, err := backup.Create(e.hub.Config, e.st, server.Version, f)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, out); err != nil {
+		return err
+	}
+	e.record("", "instance.backup", out, map[string]any{"orgs": m.Orgs, "files": m.Files})
+	fmt.Fprintf(e.out, "Backup written to %s: %d files, organizations %s, schema %d.\nIt holds password and token hashes: keep it private.\n",
+		out, m.Files, strings.Join(m.Orgs, ", "), m.Schema)
+	return nil
+}
+
+func cmdRestore(out io.Writer, args []string) error {
+	fs := flag.NewFlagSet("restore", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	cfgPath := fs.String("config", defaultConfig(), "")
+	in := fs.String("in", "", "")
+	force := fs.Bool("force", false, "")
+	if err := fs.Parse(args); err != nil {
+		return fmt.Errorf("restore: %w", err)
+	}
+	if *in == "" {
+		return fmt.Errorf("restore needs -in <backup.tar.gz>")
+	}
+	cfg, err := config.Load(*cfgPath)
+	if err != nil {
+		return err
+	}
+	if filepath.Clean(cfg.Database) != filepath.Join(cfg.DataDir, "fireguild.db") {
+		return fmt.Errorf("restore expects the database at <data_dir>/fireguild.db; the config puts it at %s", cfg.Database)
+	}
+	f, err := os.Open(*in)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	m, moved, err := backup.Restore(f, cfg.DataDir, *force)
+	if err != nil {
+		return err
+	}
+	if moved != "" {
+		fmt.Fprintf(out, "The previous data directory was kept at %s.\n", moved)
+	}
+	fmt.Fprintf(out, "Restored the backup of %s (FireGuild %s) into %s: %d files, organizations %s.\nStart the server with fireguild serve.\n",
+		m.CreatedAt.Format(time.RFC3339), m.Version, cfg.DataDir, m.Files, strings.Join(m.Orgs, ", "))
+	return nil
 }

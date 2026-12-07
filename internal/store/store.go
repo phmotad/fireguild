@@ -1030,3 +1030,20 @@ func (s *Store) Principal(org, user string) (identity.Principal, error) {
 		Teams: teams, Projects: acc.ProjectRoles(),
 	}, grows.Err()
 }
+
+// Snapshot writes a consistent copy of the database to path (which must
+// not exist), while the server keeps running.
+func (s *Store) Snapshot(path string) error {
+	_, err := s.db.Exec(`VACUUM INTO ?`, path)
+	return err
+}
+
+// SchemaVersion is the migration level of the database.
+func (s *Store) SchemaVersion() (int, error) {
+	var v int
+	err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v)
+	return v, err
+}
+
+// LatestSchema is the migration level this build creates.
+func LatestSchema() int { return len(migrations) }

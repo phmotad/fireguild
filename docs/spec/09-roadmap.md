@@ -14,7 +14,7 @@ A v0.1 sai em fatias, cada uma testada de ponta a ponta:
 | 2 | Cadastro em banco: contas, organizações, membros, times, **projetos**, concessões, papéis (11), tokens com escopo e validade, contas de serviço, camada de skills de projeto, revisão por MCP com quatro olhos | Feita |
 | 3 | OAuth 2.1 (servidor de autorização embutido, PKCE, metadados do recurso protegido) e `fireguild setup` para Claude Code, Cursor, Codex e Hermes, com detecção do projeto pelo `git remote` | Feita, menos Hermes |
 | 4 | Painel mínimo: login, catálogo de skills, fila de propostas, membros, projetos e auditoria | Feita (com times, tokens e página da instância) |
-| 5 | Extensão Skills (`skills/list`, `skills/get`) quando o SDK suportar, propostas como PR (GitHub, GitLab, Azure Repos), backup e restauração | |
+| 5 | Extensão Skills (`skills/list`, `skills/get`) quando o SDK suportar, propostas como PR (GitHub, GitLab, Azure Repos), backup e restauração | Feita, menos a extensão: o go-sdk v1.9.0 só roteia métodos da especificação. As skills seguem por ferramentas e `resources` |
 
 As ferramentas MCP têm nomes em inglês (`skills_list`, `skills_search`, `skills_read`, `skills_propose`, `skills_proposals`, `skills_review`, `projects_list`, `whoami`).
 

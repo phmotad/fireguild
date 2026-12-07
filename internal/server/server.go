@@ -2,18 +2,23 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/phmotad/fireguild/internal/audit"
 	"github.com/phmotad/fireguild/internal/config"
+	"github.com/phmotad/fireguild/internal/forge"
 	"github.com/phmotad/fireguild/internal/gitrepo"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/oauth"
@@ -49,6 +54,10 @@ type Hub struct {
 
 	mu   sync.Mutex
 	orgs map[string]*Org
+
+	// ctx ends the background sync of remotes on Close.
+	ctx  context.Context
+	stop context.CancelFunc
 }
 
 // New opens the registry and the audit log.
@@ -63,11 +72,15 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 		return nil, err
 	}
 	st.Resource = cfg.PublicURL + "/mcp"
-	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, orgs: map[string]*Org{}}, nil
+	ctx, stop := context.WithCancel(context.Background())
+	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
 }
 
-// Close releases the database.
-func (h *Hub) Close() error { return h.Store.Close() }
+// Close stops background work and releases the database.
+func (h *Hub) Close() error {
+	h.stop()
+	return h.Store.Close()
+}
 
 // Org returns the runtime of an organization, opening its skills repository
 // on first use. Organizations created after start-up are picked up here.
@@ -103,8 +116,65 @@ func (h *Hub) Org(slug string) (*Org, error) {
 			},
 		},
 	}
+	if rc, ok := h.Config.Remotes[slug]; ok {
+		if err := h.attachRemote(o, repo, rc); err != nil {
+			return nil, fmt.Errorf("org %s: remote %s: %w", slug, rc.URL, err)
+		}
+	}
 	h.orgs[slug] = o
 	return o, nil
+}
+
+// attachRemote connects an org's skills repository to its forge and starts
+// syncing it. A network failure is logged and retried by the sync; only a
+// history conflict keeps the org closed, because serving it would let the
+// local and remote skills drift apart.
+func (h *Hub) attachRemote(o *Org, repo *gitrepo.Repo, rc forge.Config) error {
+	f, err := forge.New(rc, os.Getenv(rc.TokenEnv), nil)
+	if err != nil {
+		return err
+	}
+	repo.SetAuth(f.GitAuth())
+	if repo.RemoteURL() != rc.URL {
+		msg, err := repo.Attach(rc.URL, false)
+		if err != nil {
+			if strings.Contains(err.Error(), "diverged") {
+				return fmt.Errorf("%w (run: fireguild remote attach -org %s -adopt)", err, o.Slug)
+			}
+			h.Logger.Warn("remote not reachable yet; will retry", "org", o.Slug, "err", err)
+		} else {
+			h.Logger.Info("remote attached", "org", o.Slug, "result", msg)
+		}
+	}
+	o.Proposals.Forge = f
+	o.Proposals.PanelURL = h.Config.PublicURL
+	go h.syncLoop(o, rc.SyncInterval)
+	return nil
+}
+
+func (h *Hub) syncLoop(o *Org, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		h.syncOnce(o)
+		select {
+		case <-h.ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func (h *Hub) syncOnce(o *Org) {
+	ctx, cancel := context.WithTimeout(h.ctx, time.Minute)
+	defer cancel()
+	settled, err := o.Proposals.Sync(ctx)
+	if err != nil && h.ctx.Err() == nil {
+		h.Logger.Warn("remote sync failed", "org", o.Slug, "err", err)
+	}
+	for _, p := range settled {
+		h.Logger.Info("proposal settled on the forge", "org", o.Slug, "proposal", p.ID, "status", p.Status)
+	}
 }
 
 // errNoProject is returned when a session asks for a project it cannot use.

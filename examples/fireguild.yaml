@@ -10,3 +10,15 @@ catalog_ttl: 5s
 # public_url: https://guild.example.com
 # dynamic_client_registration: true   # for clients without a metadata document
 # trust_proxy: false                  # true behind Caddy/nginx (FIREGUILD_TRUST_PROXY)
+
+# Where each organization's skills live on a forge. With a remote, every
+# proposal is a pull request there, approving merges it, and main follows
+# the remote (also changes merged straight on the forge). The token needs
+# write access to the repository and its pull requests.
+# remotes:
+#   acme:
+#     provider: github            # github | gitlab | azure
+#     url: https://github.com/acme/skills.git
+#     token_env: FIREGUILD_ACME_GIT_TOKEN
+#     # api_url: https://ghe.acme.com/api/v3   # GitHub Enterprise or self-managed GitLab
+#     # sync_interval: 2m

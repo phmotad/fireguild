@@ -3,6 +3,7 @@
 package proposals
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/phmotad/fireguild/internal/audit"
+	"github.com/phmotad/fireguild/internal/forge"
 	"github.com/phmotad/fireguild/internal/gitrepo"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/skills"
@@ -46,6 +48,12 @@ type Proposal struct {
 	DecidedAt time.Time `json:"decided_at,omitzero"`
 	DecidedBy string    `json:"decided_by,omitempty"`
 	Note      string    `json:"note,omitempty"`
+	// PR is the pull request on the remote, when the org has one.
+	PR    int    `json:"pr,omitempty"`
+	PRURL string `json:"pr_url,omitempty"`
+	// MergeRequestedBy is set when a merge was asked of the forge but has
+	// not landed yet (Azure completes pull requests in the background).
+	MergeRequestedBy string `json:"merge_requested_by,omitempty"`
 }
 
 // Reviewer is whoever decides on a proposal.
@@ -84,9 +92,17 @@ type Service struct {
 	// AutoPublishLow says whether low-risk personal proposals are published
 	// without review. It is read on every proposal so policy changes apply at once.
 	AutoPublishLow func() bool
+	// Forge, when set, makes every proposal a pull request on the remote
+	// of Repo, and publishing a merge there. Nil keeps proposals local.
+	Forge forge.Forge
+	// PanelURL links pull requests back to the panel (optional).
+	PanelURL string
 
 	mu sync.Mutex
 }
+
+// forgeTimeout bounds every call to the forge.
+const forgeTimeout = 60 * time.Second
 
 // ErrForbidden is returned when the principal may not act on a layer.
 var ErrForbidden = identity.ErrForbidden
@@ -121,17 +137,33 @@ func (s *Service) Propose(p identity.Principal, layerStr, name string, files map
 	}
 	sort.Strings(prop.Files)
 
+	if s.Forge != nil {
+		// Branch from the freshest main; a failure here only means an older base.
+		if changed, err := s.Repo.Pull(); err == nil && changed {
+			s.Catalog.Invalidate()
+		}
+	}
 	msg := fmt.Sprintf("Propose %s in %s\n\nProposal: %s\nAuthor: %s\nRisk: %s\n\n%s", name, layer, id, p.UserID, risk, prop.Reason)
 	commit, err := s.Repo.CommitDir(prop.Branch, layer.Dir()+"/"+name, files, msg)
 	if err != nil {
 		return nil, err
 	}
 	prop.Commit = commit
+	if s.Forge != nil {
+		if err := s.openPR(prop); err != nil {
+			_ = s.Repo.DeleteBranch(prop.Branch)
+			return nil, fmt.Errorf("could not open the pull request: %w", err)
+		}
+	}
 	if err := s.save(prop); err != nil {
 		return nil, err
 	}
+	detail := map[string]any{"skill": name, "layer": prop.Layer, "risk": risk}
+	if prop.PRURL != "" {
+		detail["pr"] = prop.PRURL
+	}
 	if err := s.Audit.Record(audit.Event{Org: s.Org, Actor: p.UserID, Action: "skill.propose", Target: prop.ID,
-		Detail: map[string]any{"skill": name, "layer": prop.Layer, "risk": risk}}); err != nil {
+		Detail: detail}); err != nil {
 		return nil, err
 	}
 
@@ -165,15 +197,52 @@ func (s *Service) decide(id string, a Reviewer, approve bool, note string) (*Pro
 		return nil, fmt.Errorf("%w: %s may not decide this %s-risk proposal in %s", ErrForbidden, a.ReviewerID(), prop.Risk, prop.Layer)
 	}
 	action := "skill.reject"
-	if approve {
+	msg := fmt.Sprintf("Publish %s in %s\n\nProposal: %s\nApproved-by: %s", prop.Skill, prop.Layer, prop.ID, a.ReviewerID())
+	switch {
+	case approve && s.Forge != nil:
+		if prop.PR == 0 {
+			// Proposed before the remote was attached: main only moves on the remote now.
+			if err := s.openPR(prop); err != nil {
+				return nil, fmt.Errorf("could not open the pull request: %w", err)
+			}
+			if err := s.save(prop); err != nil {
+				return nil, err
+			}
+		}
+		landed, err := s.mergePR(prop, msg, note)
+		if err != nil {
+			return nil, err
+		}
+		if !landed {
+			prop.MergeRequestedBy = a.ReviewerID()
+			if err := s.save(prop); err != nil {
+				return nil, err
+			}
+			return prop, s.Audit.Record(audit.Event{Org: s.Org, Actor: a.ReviewerID(), Action: "skill.merge.requested", Target: prop.ID,
+				Detail: map[string]any{"skill": prop.Skill, "layer": prop.Layer, "pr": prop.PRURL}})
+		}
 		action = "skill.publish"
-		msg := fmt.Sprintf("Publish %s in %s\n\nProposal: %s\nApproved-by: %s", prop.Skill, prop.Layer, prop.ID, a.ReviewerID())
+		prop.Status = StatusPublished
+	case approve:
+		action = "skill.publish"
 		if _, err := s.Repo.Merge(prop.Branch, msg); err != nil {
 			return nil, err
 		}
 		prop.Status = StatusPublished
 		s.Catalog.Invalidate()
-	} else {
+	default:
+		if s.Forge != nil && prop.PR != 0 {
+			ctx, cancel := context.WithTimeout(context.Background(), forgeTimeout)
+			text := "Rejected in FireGuild by " + a.ReviewerID() + "."
+			if note != "" {
+				text += "\n\n" + note
+			}
+			err := s.Forge.Close(ctx, prop.PR, text)
+			cancel()
+			if err != nil {
+				return nil, fmt.Errorf("could not close the pull request: %w", err)
+			}
+		}
 		prop.Status = StatusRejected
 	}
 	prop.DecidedAt, prop.DecidedBy, prop.Note = time.Now().UTC(), a.ReviewerID(), note
@@ -181,6 +250,9 @@ func (s *Service) decide(id string, a Reviewer, approve bool, note string) (*Pro
 		return nil, err
 	}
 	_ = s.Repo.DeleteBranch(prop.Branch)
+	if s.Forge != nil {
+		_ = s.Repo.DeleteRemoteBranch(prop.Branch)
+	}
 	if err := s.Audit.Record(audit.Event{Org: s.Org, Actor: a.ReviewerID(), Action: action, Target: prop.ID,
 		Detail: map[string]any{"skill": prop.Skill, "layer": prop.Layer, "note": note}}); err != nil {
 		return nil, err
@@ -276,4 +348,126 @@ func (s *Service) FileAt(p *Proposal, rel string) ([]byte, error) {
 		return nil, err
 	}
 	return s.Repo.Show(p.Commit, layer.Dir()+"/"+p.Skill+"/"+rel)
+}
+
+// ---- Pull requests ----
+
+func (s *Service) openPR(prop *Proposal) error {
+	if err := s.Repo.Push(prop.Branch); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), forgeTimeout)
+	defer cancel()
+	title := fmt.Sprintf("[FireGuild] %s in %s", prop.Skill, prop.Layer)
+	var b strings.Builder
+	fmt.Fprintf(&b, "Skill **%s** proposed for layer `%s` by **%s**. Risk: **%s**.\n\n", prop.Skill, prop.Layer, prop.Author, prop.Risk)
+	if prop.Reason != "" {
+		fmt.Fprintf(&b, "> %s\n\n", strings.ReplaceAll(prop.Reason, "\n", "\n> "))
+	}
+	fmt.Fprintf(&b, "Proposal `%s`.", prop.ID)
+	if s.PanelURL != "" {
+		fmt.Fprintf(&b, " Review it in FireGuild: %s/panel/o/%s/proposals/%s", s.PanelURL, s.Org, prop.ID)
+	}
+	b.WriteString("\n\nMerging this pull request publishes the skill; closing it rejects the proposal.")
+	pr, err := s.Forge.Open(ctx, prop.Branch, gitrepo.MainBranch, title, b.String())
+	if err != nil {
+		_ = s.Repo.DeleteRemoteBranch(prop.Branch)
+		return err
+	}
+	prop.PR, prop.PRURL = pr.Number, pr.URL
+	return nil
+}
+
+// mergePR merges on the forge and pulls main. It reports whether the
+// proposal's commit is on main now.
+func (s *Service) mergePR(prop *Proposal, msg, note string) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), forgeTimeout)
+	defer cancel()
+	if note != "" {
+		_ = s.Forge.Comment(ctx, prop.PR, note)
+	}
+	if err := s.Forge.Merge(ctx, prop.PR, prop.Commit, msg); err != nil {
+		if errors.Is(err, forge.ErrConflict) {
+			return false, fmt.Errorf("the forge refused the merge (conflict, failing checks or branch protection); see %s: %w", prop.PRURL, err)
+		}
+		return false, err
+	}
+	if changed, err := s.Repo.Pull(); err != nil {
+		return false, err
+	} else if changed {
+		s.Catalog.Invalidate()
+	}
+	return s.Repo.Published(prop.Commit), nil
+}
+
+// Sync pulls main from the remote and settles proposals whose pull
+// requests were merged or closed on the forge. It returns the proposals
+// it settled.
+func (s *Service) Sync(ctx context.Context) ([]*Proposal, error) {
+	if s.Forge == nil {
+		return nil, nil
+	}
+	changed, err := s.Repo.Pull()
+	if err != nil {
+		return nil, err
+	}
+	if changed {
+		s.Catalog.Invalidate()
+	}
+	pending, err := s.List(StatusPending)
+	if err != nil {
+		return nil, err
+	}
+	var settled []*Proposal
+	for _, p := range pending {
+		if p.PR == 0 {
+			continue
+		}
+		st, err := s.Forge.Status(ctx, p.PR)
+		if err != nil {
+			return settled, fmt.Errorf("proposal %s: %w", p.ID, err)
+		}
+		if st.State == forge.Open {
+			continue
+		}
+		if done, err := s.settle(p.ID, st); err != nil {
+			return settled, err
+		} else if done != nil {
+			settled = append(settled, done)
+		}
+	}
+	return settled, nil
+}
+
+func (s *Service) settle(id string, st forge.Status) (*Proposal, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.Get(id)
+	if err != nil || p.Status != StatusPending {
+		return nil, err
+	}
+	by := "forge"
+	if st.By != "" {
+		by = "forge:" + st.By
+	}
+	action := "skill.reject"
+	if st.State == forge.Merged {
+		if !s.Repo.Published(p.Commit) {
+			return nil, nil // merged, but main has not caught up yet
+		}
+		action, p.Status = "skill.publish", StatusPublished
+		if p.MergeRequestedBy != "" {
+			by = p.MergeRequestedBy
+		}
+		s.Catalog.Invalidate()
+	} else {
+		p.Status = StatusRejected
+	}
+	p.DecidedAt, p.DecidedBy = time.Now().UTC(), by
+	if err := s.save(p); err != nil {
+		return nil, err
+	}
+	_ = s.Repo.DeleteBranch(p.Branch)
+	return p, s.Audit.Record(audit.Event{Org: s.Org, Actor: by, Action: action, Target: p.ID,
+		Detail: map[string]any{"skill": p.Skill, "layer": p.Layer, "pr": p.PRURL, "via": "forge"}})
 }

@@ -67,6 +67,15 @@ org (obrigatórias e padrão) → team:<slug> → project:<slug> → user:<id>
 | Alto | Camada `org`, `required: true`, skill com `scripts/` ou `allowed-tools` | Aprovação do dono da organização, por PR no repositório |
 
 - **Fonte da verdade:** um repositório git por organização. Uma proposta vira uma branch e um PR, quando há remoto configurado (GitHub, GitLab ou Azure Repos), ou uma proposta interna aprovada pelo painel, que gera um commit.
+
+### Com remoto (v0.1, fatia 5)
+
+- O remoto de cada org fica em `remotes:` no `fireguild.yaml`: provedor, URL https do repositório e a variável de ambiente com o token. O token vai para o git pelo ambiente, nunca pela linha de comando.
+- Ao abrir a org, o hub liga o repositório local ao remoto: remoto vazio recebe o `main` local; hub sem skills adota o `main` do remoto; histórias divergentes param a org até alguém rodar `fireguild remote attach -org <o> -adopt`, que guarda o `main` local num branch.
+- **Propor** empurra a branch e abre o PR (título `[FireGuild] <skill> in <camada>`, com autor, risco, motivo e link para o painel).
+- **Aprovar** (painel, MCP ou CLI) faz o merge pela API do forge, com o commit esperado; se o forge recusar (conflito, checks, proteção de branch), a proposta continua pendente com o motivo. A nota do revisor vira comentário no PR. **Rejeitar** fecha o PR com a nota.
+- **Sincronização:** a cada `sync_interval` (padrão 2 min) e em `fireguild proposals sync`, o hub traz o `main` do remoto (inclusive mudanças mergeadas direto no forge) e fecha as propostas cujos PRs foram mergeados ou fechados lá, com `forge:<login>` como quem decidiu. No Azure, que completa PRs em segundo plano, a proposta fica "merge pedido" até o merge aparecer no `main`.
+- **Quem pode mergear no forge também publica.** As regras de risco e de quatro olhos do FireGuild valem para o que é decidido nele; no forge, valem as permissões e a proteção de branch de lá. Configure `CODEOWNERS` e revisão obrigatória no repositório de skills para manter a mesma política.
 - **Validações automáticas em toda proposta:** frontmatter válido, limites de tamanho, varredura de segredos, links quebrados e detecção de prompt injection óbvio. Se houver `tests/` na skill, os casos rodam.
 - Publicar muda o digest. Clientes que guardaram aprovação para a versão antiga precisam aprovar de novo, como a extensão manda.
 

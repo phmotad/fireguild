@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/phmotad/fireguild/internal/forge"
 )
 
 // Config is the instance configuration.
@@ -33,6 +35,9 @@ type Config struct {
 	// TrustProxy uses X-Forwarded-For for the client address. Set it only
 	// when a reverse proxy is in front (the deploy/ compose does).
 	TrustProxy bool `yaml:"trust_proxy"`
+	// Remotes maps an organization to the hosted repository its skills
+	// live in. With a remote, every proposal is a pull request there.
+	Remotes map[string]forge.Config `yaml:"remotes"`
 }
 
 // DCR reports whether dynamic client registration is on.
@@ -99,6 +104,12 @@ func (c *Config) fill(base string) {
 		c.PublicURL = "http://localhost:" + port
 	}
 	c.PublicURL = strings.TrimRight(c.PublicURL, "/")
+	for org, r := range c.Remotes {
+		if r.SyncInterval == 0 {
+			r.SyncInterval = 2 * time.Minute
+		}
+		c.Remotes[org] = r
+	}
 }
 
 // SkillsRepo is where an org's skills repository lives.

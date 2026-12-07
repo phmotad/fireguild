@@ -52,7 +52,7 @@ O hub guarda as três camadas de memória no servidor: a de trabalho (curto praz
 
 O [FireMemory](https://github.com/phmotad/firememory), do mesmo autor, é um projeto separado e independente: uma memória local de uma pessoa, guardada em arquivo `.fbrain`.
 
-## Rodando a v0.1 (fatias 1 a 4: skills, cadastro, login e painel)
+## Rodando a v0.1
 
 O que já funciona:
 
@@ -63,6 +63,8 @@ O que já funciona:
 - Login por **OAuth 2.1** embutido: o agente abre o navegador no primeiro uso, a pessoa entra e consente. Detalhes em [04](docs/spec/04-gateway-auth-code-mode.md).
 - `fireguild setup`, que configura Claude Code, Cursor e Codex na máquina do dev.
 - **Painel** em `/panel/`: catálogo, fila de propostas com aprovação, projetos, times, membros, convites, tokens e auditoria, cada um com as permissões do [11](docs/spec/11-projetos-e-permissoes.md).
+- **Propostas como PR** no GitHub, GitLab ou Azure Repos, quando a org tem remoto: aprovar faz o merge lá, e o que é mergeado direto no forge chega ao hub sozinho.
+- **Backup e restauração** de tudo (banco, repositórios de skills, propostas e auditoria) com o servidor rodando.
 - Auditoria de tudo o que é administrativo.
 
 Memória vem nas próximas fatias (ver [roadmap](docs/spec/09-roadmap.md)).
@@ -113,3 +115,26 @@ Sem o setup: endpoint `https://<host>/mcp`, OAuth ou `Authorization: Bearer <tok
 O token pessoal padrão tem `skills:read` e `skills:propose`. Revisar exige pedir `skills:review` ao criar o token, de propósito: dar a um agente o poder de publicar skills é uma decisão explícita.
 
 Skills de partida estão em [examples/skills](examples/skills).
+
+### Skills num repositório do GitHub, GitLab ou Azure Repos
+
+No `fireguild.yaml` (exemplo em [examples/fireguild.yaml](examples/fireguild.yaml)):
+
+```yaml
+remotes:
+  acme:
+    provider: github            # github | gitlab | azure
+    url: https://github.com/acme/skills.git
+    token_env: FIREGUILD_ACME_GIT_TOKEN
+```
+
+O token precisa escrever no repositório e nos PRs. Ao subir, o hub liga o repositório local ao remoto; se as histórias divergirem, ele avisa e você decide com `fireguild remote attach -org acme -adopt`. Quem pode mergear no forge também publica skills: use `CODEOWNERS` e revisão obrigatória lá. Detalhes em [03](docs/spec/03-hub-de-skills.md).
+
+### Backup
+
+```sh
+fireguild backup -out /backups/fireguild-$(date +%F).tar.gz     # com o servidor rodando
+fireguild restore -in /backups/fireguild-2026-12-06.tar.gz        # com o servidor parado
+```
+
+No Docker: `docker compose exec fireguild fireguild backup -out /srv/data/backups/fg.tar.gz` (a pasta `backups/` do `data_dir` nunca entra no próprio backup) e copie o arquivo para fora da VPS. O arquivo tem os hashes de senhas e tokens: guarde como segredo.

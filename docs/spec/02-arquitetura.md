@@ -105,5 +105,5 @@ Internet ──HTTPS──> Caddy/Traefik (TLS automático)
 - **Uma URL para o time:** `https://hub.suaempresa.com/mcp`. Cada pessoa adiciona essa URL ao seu cliente MCP e faz login por OAuth no primeiro uso.
 - **Máquina de cada pessoa:** só a configuração MCP e, opcionalmente, os hooks do agente de código, instalados por `fireguild setup` (ver 03, onboarding).
 - **Dimensionamento inicial:** uma VPS de 2 vCPU e 4 GB atende um time pequeno, desde que os embeddings sejam por API ou por um modelo local pequeno. *A validar com testes de carga na v0.2.*
-- **Backup:** `pg_dump` agendado e o repositório de skills com remoto git. Restaurar é parte do critério de pronto da v0.1.
+- **Backup:** `fireguild backup` gera um `.tar.gz` com uma cópia consistente do banco (`VACUUM INTO` no SQLite), um `git bundle` de cada repositório de skills (com as branches de proposta), os registros de proposta e a auditoria, com o servidor rodando. `fireguild restore` desempacota numa pasta temporária dentro do `data_dir` e só troca no fim, guardando a instância anterior em `.before-restore-<data>` quando há `-force`. Com o Postgres (v0.2), o backup passa a usar `pg_dump`. O repositório de skills com remoto git é uma segunda cópia.
 - **Uma ou várias organizações:** o mesmo servidor pode hospedar várias organizações (multi-tenant), por exemplo uma consultoria com um hub por cliente.
