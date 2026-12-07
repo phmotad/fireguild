@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -54,14 +55,19 @@ func TestHook(t *testing.T) {
 
 // Without -project or -repo, the project comes from the event's folder.
 func TestHookFolderRepo(t *testing.T) {
-	var repo string
+	var repo, branch string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		repo = r.Header.Get("Fireguild-Repo")
+		var ev struct {
+			Branch string `json:"git_branch"`
+		}
+		json.NewDecoder(r.Body).Decode(&ev)
+		branch = ev.Branch
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer srv.Close()
 	dir := t.TempDir()
-	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "git@github.com:acme/app.git"}} {
+	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "git@github.com:acme/app.git"}, {"checkout", "-q", "-b", "feat/APP-3-retry"}} {
 		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
 			t.Skipf("git: %v %s", err, out)
 		}
@@ -75,8 +81,8 @@ func TestHookFolderRepo(t *testing.T) {
 		repo = ""
 		var out, errOut bytes.Buffer
 		cmdHook(strings.NewReader(body), &out, &errOut, []string{"-server", srv.URL, "-client", client, "-token-env", "FG_TEST_TOKEN"})
-		if repo != "git@github.com:acme/app.git" || errOut.Len() > 0 || out.Len() > 0 {
-			t.Fatalf("%s: repo %q, %q %q", client, repo, out.String(), errOut.String())
+		if repo != "git@github.com:acme/app.git" || branch != "feat/APP-3-retry" || errOut.Len() > 0 || out.Len() > 0 {
+			t.Fatalf("%s: repo %q branch %q, %q %q", client, repo, branch, out.String(), errOut.String())
 		}
 	}
 }

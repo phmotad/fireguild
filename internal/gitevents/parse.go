@@ -30,13 +30,16 @@ func ValidProvider(p string) bool { return p == GitHub || p == GitLab || p == Az
 var Setup = map[string]string{
 	GitHub: "Repository or organization › Settings › Webhooks › Add webhook. Content type application/json, the secret below, event \"Pull requests\".",
 	GitLab: "Project or group › Settings › Webhooks. The secret below as the secret token, trigger \"Merge request events\".",
-	Azure:  "Project settings › Service hooks › Web Hooks, event \"Pull request updated\" (status changed to completed) or \"Pull request merge attempted\". Basic authentication: any user name, the secret below as the password.",
+	Azure:  "Project settings › Service hooks › Web Hooks, events \"Pull request created\" and \"Pull request updated\" (any change). Basic authentication: any user name, the secret below as the password.",
 }
 
-// MergedPR is what a webhook says about a merged pull request, the same
-// for every provider. Title and Body are masked before they are stored.
+// MergedPR is what a webhook says about a pull request, the same for every
+// provider: one that merged is summarized into memory; any links to the
+// cards it names. Title and Body are masked before they are stored.
 type MergedPR struct {
-	Provider     string `json:"provider"`
+	Provider string `json:"provider"`
+	// State is open, merged or closed (without merging).
+	State        string `json:"state"`
 	Repo         string `json:"repo"`     // normalized host/path, as projects store it
 	RepoURL      string `json:"repo_url"` // web address of the repository
 	Number       int    `json:"number"`
@@ -87,8 +90,15 @@ func verify(provider string, h http.Header, body []byte, secret string) bool {
 
 func equal(a, b string) bool { return a != "" && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 
-// parse reads a verified webhook. It returns the merged pull request, or
-// nil and the reason the event is not one (a ping, an opened PR).
+// States of a pull request.
+const (
+	StateOpen   = "open"
+	StateMerged = "merged"
+	StateClosed = "closed"
+)
+
+// parse reads a verified webhook. It returns the pull request, or nil and
+// the reason the event is not about one's state (a ping, a label added).
 func parse(provider string, h http.Header, body []byte) (*MergedPR, string, error) {
 	switch provider {
 	case GitHub:
@@ -143,10 +153,19 @@ func parseGitHub(h http.Header, body []byte) (*MergedPR, string, error) {
 	if err := json.Unmarshal(body, &e); err != nil {
 		return nil, "", fmt.Errorf("the body is not GitHub's JSON: %w", err)
 	}
-	if e.Action != "closed" || !e.PR.Merged {
-		return nil, "pull request " + e.Action + ", not merged", nil
+	state := ""
+	switch e.Action {
+	case "closed":
+		state = StateClosed
+		if e.PR.Merged {
+			state = StateMerged
+		}
+	case "opened", "reopened", "edited", "synchronize", "ready_for_review", "converted_to_draft":
+		state = StateOpen
+	default:
+		return nil, "pull request " + e.Action + " is not used", nil
 	}
-	m := &MergedPR{Provider: GitHub, Repo: normalizeRepo(e.Repo.HTMLURL), RepoURL: e.Repo.HTMLURL, Number: e.PR.Number,
+	m := &MergedPR{Provider: GitHub, State: state, Repo: normalizeRepo(e.Repo.HTMLURL), RepoURL: e.Repo.HTMLURL, Number: e.PR.Number,
 		Title: e.PR.Title, Body: e.PR.Body, Author: e.PR.User.Login, Source: e.PR.Head.Ref, Target: e.PR.Base.Ref,
 		URL: e.PR.HTMLURL, MergeSHA: e.PR.MergeSHA, MergedAt: unix(e.PR.MergedAt), Additions: e.PR.Additions,
 		Deletions: e.PR.Deletions, ChangedFiles: e.PR.ChangedFiles}
@@ -196,10 +215,18 @@ func parseGitLab(h http.Header, body []byte) (*MergedPR, string, error) {
 	if e.Kind != "merge_request" {
 		return nil, "event " + e.Kind + " is not used", nil
 	}
-	if e.MR.Action != "merge" {
-		return nil, "merge request " + firstNonEmpty(e.MR.Action, e.MR.State) + ", not merged", nil
+	state := ""
+	switch e.MR.Action {
+	case "merge":
+		state = StateMerged
+	case "close":
+		state = StateClosed
+	case "open", "reopen", "update":
+		state = StateOpen
+	default:
+		return nil, "merge request " + firstNonEmpty(e.MR.Action, e.MR.State) + " is not used", nil
 	}
-	m := &MergedPR{Provider: GitLab, Repo: normalizeRepo(e.Project.WebURL), RepoURL: e.Project.WebURL, Number: e.MR.IID,
+	m := &MergedPR{Provider: GitLab, State: state, Repo: normalizeRepo(e.Project.WebURL), RepoURL: e.Project.WebURL, Number: e.MR.IID,
 		Title: e.MR.Title, Body: e.MR.Description, Author: e.MR.LastCommit.Author.Name, MergedBy: e.User.Username,
 		Source: e.MR.Source, Target: e.MR.Target, URL: e.MR.URL, MergeSHA: e.MR.MergeSHA, MergedAt: unix(e.MR.UpdatedAt)}
 	if base := origin(e.Project.WebURL); base != "" && e.Project.ID > 0 {
@@ -242,11 +269,19 @@ func parseAzure(body []byte) (*MergedPR, string, error) {
 		return nil, "event " + e.EventType + " is not used", nil
 	}
 	r := e.Resource
-	if r.Status != "completed" {
-		return nil, "pull request " + r.Status + ", not completed", nil
+	state := ""
+	switch r.Status {
+	case "completed":
+		state = StateMerged
+	case "abandoned":
+		state = StateClosed
+	case "active":
+		state = StateOpen
+	default:
+		return nil, "pull request " + r.Status + " is not used", nil
 	}
 	web := firstNonEmpty(r.Repo.WebURL, r.Repo.RemoteURL)
-	m := &MergedPR{Provider: Azure, Repo: normalizeRepo(firstNonEmpty(r.Repo.RemoteURL, r.Repo.WebURL)), RepoURL: web, Number: r.ID,
+	m := &MergedPR{Provider: Azure, State: state, Repo: normalizeRepo(firstNonEmpty(r.Repo.RemoteURL, r.Repo.WebURL)), RepoURL: web, Number: r.ID,
 		Title: r.Title, Body: r.Description, Author: r.CreatedBy.Name, MergedBy: r.ClosedBy.Name,
 		Source: strings.TrimPrefix(r.Source, "refs/heads/"), Target: strings.TrimPrefix(r.Target, "refs/heads/"),
 		MergeSHA: r.LastMerge.ID, MergedAt: unix(r.ClosedDate)}
@@ -261,7 +296,7 @@ func parseAzure(body []byte) (*MergedPR, string, error) {
 
 func (m *MergedPR) check() error {
 	if m.Repo == "" || m.Number <= 0 || strings.TrimSpace(m.Title) == "" {
-		return fmt.Errorf("the merged pull request has no repository, number or title")
+		return fmt.Errorf("the pull request has no repository, number or title")
 	}
 	return nil
 }

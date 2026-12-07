@@ -3,15 +3,19 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 
+	"github.com/phmotad/fireguild/internal/cards"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/memory"
+	"github.com/phmotad/fireguild/internal/store"
 )
 
 // maxHookBody bounds one hook call; tool output is dropped anyway.
@@ -52,6 +56,7 @@ func (h *Hub) hooks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the body must be the hook's JSON", http.StatusBadRequest)
 		return
 	}
+	branch, _ := raw["git_branch"].(string)
 	raw = memory.NormalizeEvent(client, raw)
 	typ, _ := raw["hook_event_name"].(string)
 	if !memory.KnownEvent(typ) {
@@ -76,14 +81,24 @@ func (h *Hub) hooks(w http.ResponseWriter, r *http.Request) {
 	if res != nil {
 		h.Logger.Info("session summarized", "org", p.Org, "user", p.UserID, "item", res.Item.ID)
 	}
-	if typ == memory.EventSessionStart && p.HasScope(identity.ScopeMemoryRead) {
-		pack, err := h.Memory.Context(r.Context(), p, project, 0)
-		if err != nil {
-			h.Logger.Warn("session context for hook failed", "err", err)
+	cardNote := h.sessionCards(r, p, client, session, branch)
+	if typ == memory.EventSessionStart && (p.HasScope(identity.ScopeMemoryRead) || cardNote != "") {
+		var text string
+		if p.HasScope(identity.ScopeMemoryRead) {
+			pack, err := h.Memory.Context(r.Context(), p, project, 0)
+			if err != nil {
+				h.Logger.Warn("session context for hook failed", "err", err)
+			} else {
+				text = "# FireGuild team memory\n\n" + pack.Markdown()
+			}
+		}
+		if cardNote != "" {
+			text = strings.TrimSpace(text + "\n\n" + cardNote)
+		}
+		if text == "" {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		text := "# FireGuild team memory\n\n" + pack.Markdown()
 		answer := map[string]any{"hookSpecificOutput": map[string]any{
 			"hookEventName": memory.EventSessionStart, "additionalContext": text,
 		}}
@@ -95,6 +110,43 @@ func (h *Hub) hooks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// sessionCards links a session to the cards its branch is named after and
+// says, for the agent's context, which card it works on, or that a working
+// branch names none. "" when there is nothing to say.
+func (h *Hub) sessionCards(r *http.Request, p identity.Principal, client, session, branch string) string {
+	if h.Cards == nil || branch == "" || session == "" || !p.HasScope(identity.ScopeCardsRead) {
+		return ""
+	}
+	linked, err := h.Cards.LinkSession(r.Context(), p, client, session, store.NormalizeRepo(r.Header.Get("Fireguild-Repo")), branch)
+	if err != nil {
+		h.Logger.Warn("session not linked to cards", "org", p.Org, "user", p.UserID, "err", err)
+		return ""
+	}
+	if len(linked) > 0 {
+		var b strings.Builder
+		b.WriteString("# Card\n\nThis session works on branch `" + branch + "`, so on:\n")
+		for _, c := range linked {
+			who := "nobody assigned"
+			if c.Assignee != "" {
+				who = "assigned to " + c.Assignee
+			}
+			fmt.Fprintf(&b, "- %s %s (%s, %s)\n", c.Ref, c.Title, c.Column, who)
+		}
+		b.WriteString("\nRead it with card_get and move it with card_update as the work goes (In progress, Review). Name the pull request after it too: the card moves to done when the pull request merges.")
+		return b.String()
+	}
+	if cards.IsDefaultBranch(branch) || p.Project == "" {
+		return ""
+	}
+	key := "APP"
+	if k, err := h.Cards.Key(r.Context(), p, p.Project); err == nil {
+		key = k
+	}
+	return "# No card\n\nBranch `" + branch + "` names no card of project " + p.Project +
+		". Before the work grows, find its card with cards_list or create one with card_create, then rename the branch after it (feat/" +
+		key + "-12-short-name): the branch, the pull request and this session then link to the card."
 }
 
 // staleSessionIdle is how long a session without SessionEnd waits before

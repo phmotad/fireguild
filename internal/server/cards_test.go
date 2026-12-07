@@ -65,8 +65,19 @@ func TestCards(t *testing.T) {
 	if _, page := bob.post("/panel/o/acme/cards/APP-2", url.Values{"action": {"move"}, "column": {"done"}}); !strings.Contains(page, "APP-2 saved") {
 		t.Fatalf("move in panel: %s", page)
 	}
-	if _, page := bob.get("/panel/o/acme/cards/APP-2"); !strings.Contains(page, "moved") || !strings.Contains(page, "To do → Done") {
+	if _, page := bob.get("/panel/o/acme/cards/APP-2"); !strings.Contains(page, "moved") || !strings.Contains(page, "To do → Done") || !strings.Contains(page, "Nothing linked yet") {
 		t.Fatalf("card page: %s", page)
+	}
+	if _, err := f.hub.Cards.LinkPR(t.Context(), "acme", cards.PullRequest{Provider: "github", Key: "github|github.com/acme/app|9", Number: 9,
+		Title: "Faster search", URL: "https://github.com/acme/app/pull/9", Branch: "feat/APP-2-search", State: cards.StateOpen, Actor: "bob"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, page := bob.get("/panel/o/acme/cards/APP-2"); !strings.Contains(page, `href="https://github.com/acme/app/pull/9"`) || !strings.Contains(page, "feat/APP-2-search") {
+		t.Fatalf("links on the card page: %s", page)
+	}
+	if _, page := bob.post("/panel/o/acme/cards", url.Values{"action": {"merge"}, "project": {"app"}, "column": {"review"}}); !strings.Contains(page, "Saved where merged cards go") ||
+		!strings.Contains(page, `<option value="review" selected>`) {
+		t.Fatalf("merge column: %s", page)
 	}
 	if _, page := bob.post("/panel/o/acme/cards", url.Values{"action": {"columns"}, "project": {"app"}, "columns": {"Backlog\nTo do\nIn progress\nReview\nDone *\nBlocked"}}); !strings.Contains(page, "Columns saved") || !strings.Contains(page, "Blocked") {
 		t.Fatalf("columns: %s", page)

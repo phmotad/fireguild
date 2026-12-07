@@ -13,7 +13,7 @@ import (
 )
 
 const cardsInstructions = `
-Cards: each project keeps its own cards (ids like APP-12) in columns. Before starting a task, find its card with cards_list or create one with card_create; move it with card_update as the work goes (In progress, Review, Done) and name the branch after it (feat/APP-12-short-name).`
+Cards: each project keeps its own cards (ids like APP-12) in columns. Before starting a task, find its card with cards_list or create one with card_create; move it with card_update as the work goes (In progress, Review) and name the branch and the pull request after it (feat/APP-12-short-name): they link to the card, the session on that branch too, and the card moves to done when the pull request merges.`
 
 type cardsListIn struct {
 	Project  string `json:"project,omitempty" jsonschema:"project slug; default the session's project; all for every project you can read"`
@@ -106,7 +106,7 @@ func (h *Hub) addCardTools(srv *mcp.Server, org *Org, p identity.Principal) {
 		})
 		mcp.AddTool(srv, &mcp.Tool{
 			Name:        "card_get",
-			Description: "Read a card (APP-12) whole, with what happened to it.",
+			Description: "Read a card (APP-12) whole: its branches, pull requests and agent sessions, and what happened to it.",
 			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 		}, func(ctx context.Context, _ *mcp.CallToolRequest, in cardRefIn) (*mcp.CallToolResult, cards.Detail, error) {
 			d, err := svc.Get(ctx, p, in.Ref, p.Project)

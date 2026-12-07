@@ -59,6 +59,16 @@ func GitRemote(dir string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// GitBranch is the branch checked out in dir; "" outside a repository or
+// on a detached HEAD.
+func GitBranch(dir string) string {
+	out, err := exec.Command("git", "-C", dir, "symbolic-ref", "-q", "--short", "HEAD").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
 func (o Options) headers(tokenRef string) map[string]string {
 	h := map[string]string{}
 	if o.Project != "" {

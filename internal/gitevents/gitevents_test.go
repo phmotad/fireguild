@@ -47,6 +47,8 @@ type env struct {
 	api   *httptest.Server
 	// auth is the last Authorization or PRIVATE-TOKEN header the API got.
 	auth string
+	// prs are the pull requests OnPR heard of.
+	prs []MergedPR
 }
 
 func setup(t *testing.T) *env {
@@ -85,6 +87,12 @@ func setup(t *testing.T) *env {
 	}))
 	t.Cleanup(e.api.Close)
 	e.svc = New(st.DB(), Options{Box: box, Memory: mem, LLM: e.model, Redact: redact.Default,
+		OnPR: func(_ context.Context, org string, pr MergedPR) error {
+			if org == "acme" {
+				e.prs = append(e.prs, pr)
+			}
+			return nil
+		},
 		Project: func(org, repo string) (string, error) {
 			p, err := st.ProjectByRepo(org, repo)
 			if errors.Is(err, store.ErrNotFound) {
@@ -154,6 +162,19 @@ func TestGitHubMerge(t *testing.T) {
 	}
 	if again, err := e.svc.Receive(e.ctx, "acme", GitHub, sign(sec, body), []byte(body)); err != nil || again.Status != "duplicate" {
 		t.Fatalf("redelivery: %+v %v", again, err)
+	}
+	// Cards hear of every state, the body masked; a ping is no pull request.
+	if len(e.prs) != 3 || e.prs[0].State != StateOpen || e.prs[1].State != StateMerged || e.prs[0].Source != "eng-123-retry" ||
+		strings.Contains(e.prs[1].Body, "ghp_abcdefghij") || e.prs[1].MergedBy != "bob" {
+		t.Fatalf("OnPR: %+v", e.prs)
+	}
+	labeled := github("labeled", false, "acme/site", e.api.URL)
+	if rec, err := e.svc.Receive(e.ctx, "acme", GitHub, sign(sec, labeled), []byte(labeled)); err != nil || rec.Status != "skipped" || len(e.prs) != 3 {
+		t.Fatalf("labeled: %+v %v", rec, err)
+	}
+	closed := github("closed", false, "acme/site", e.api.URL)
+	if rec, err := e.svc.Receive(e.ctx, "acme", GitHub, sign(sec, closed), []byte(closed)); err != nil || rec.Status != "skipped" || e.prs[3].State != StateClosed {
+		t.Fatalf("closed without merging: %+v %v", rec, err)
 	}
 
 	n, err := e.svc.ProcessPending(e.ctx)

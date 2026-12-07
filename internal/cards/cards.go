@@ -92,9 +92,11 @@ type Activity struct {
 	At     time.Time `json:"at"`
 }
 
-// Detail is a card with its history, newest first.
+// Detail is a card with what it is linked to and its history, newest
+// first.
 type Detail struct {
 	Card
+	Links    []Link     `json:"links"`
 	Activity []Activity `json:"activity"`
 }
 
@@ -592,6 +594,9 @@ func (s *Service) Get(ctx context.Context, p identity.Principal, ref, defaultPro
 		return Detail{}, err
 	}
 	d := Detail{Card: c, Activity: []Activity{}}
+	if d.Links, err = s.links(ctx, p.Org, c.Project, c.Number); err != nil {
+		return Detail{}, err
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT actor, client, action, detail, at FROM card_activity
 		WHERE org = $1 AND project = $2 AND number = $3 ORDER BY id DESC LIMIT 50`, p.Org, c.Project, c.Number)
 	if err != nil {
@@ -848,10 +853,11 @@ func cleanLabels(in []string) ([]string, error) {
 }
 
 func activity(ctx context.Context, tx *sql.Tx, p identity.Principal, client, project string, number int, action, detail string, at int64) error {
-	if len(client) > 100 {
-		client = client[:100]
-	}
+	return logActivity(ctx, tx, p.Org, p.UserID, client, project, number, action, detail, at)
+}
+
+func logActivity(ctx context.Context, tx *sql.Tx, org, actor, client, project string, number int, action, detail string, at int64) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO card_activity(org, project, number, actor, client, action, detail, at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-		p.Org, project, number, p.UserID, client, action, detail, at)
+		org, project, number, clip(actor, 100), clip(client, 100), action, detail, at)
 	return err
 }

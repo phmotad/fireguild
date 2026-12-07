@@ -23,6 +23,19 @@ O objetivo é que o time **veja e entenda** o trabalho dos agentes num lugar só
 | MCP | `cards_list` (filtros de coluna, responsável, etiqueta, texto, abertos, arquivados; `project: all` lista todos os projetos), `card_get`, `card_create` e `card_update`. Escopos `cards:read` e `cards:write`, no padrão dos tokens novos. O projeto padrão é o da sessão, e `#12` vale para um card dele |
 | Painel e CLI | Tela **Cards** com o board do projeto em colunas, filtros, criação, página do card com mover, editar, arquivar e histórico, e as configurações do board. `fireguild cards list|show|add|update|columns`, agindo como `-user` |
 
+### Ligações automáticas (fatia 2)
+
+*Implementado em `internal/cards/links.go`, `internal/gitevents` (estado do PR e `OnPR`), `internal/server/hooks.go` e `fireguild hook`.*
+
+| Peça | Detalhe |
+|---|---|
+| Achar o card | Um id `CHAVE-n` (sem diferenciar maiúsculas: `feat/app-12-retry` acha `APP-12`) que seja de um card da organização. Grudado num dígito antes (`1APP-2`) não conta. Do PR valem a branch, o título e, na descrição, só os ids depois de `closes`, `fixes`, `resolves` ou `refs`: um id só citado lá não liga. Até 10 cards por PR ou branch |
+| PR | O webhook de git agora ouve também PR aberto, atualizado, reaberto e fechado sem merge (GitHub `opened`, `edited`, `synchronize`, `reopened`, `closed`; GitLab `open`, `update`, `reopen`, `close`; Azure status `active` e `abandoned`, com os eventos "Pull request created" e "updated"). Cada um liga ou atualiza o PR (título, link, estado) e a branch de origem no card. Mudança de estado vira histórico com o login do provedor e o cliente `github`/`gitlab`/`azure`. Só o merge segue para o resumo na memória, como antes |
+| Merge move | Quando o PR mergeia, o card vai para a coluna de merge do projeto: por padrão a primeira coluna "feito"; em **Board settings** maintainers e admins escolhem outra ou "nowhere". Card arquivado ou já numa coluna feita fica onde está |
+| Sessão | `fireguild hook` manda a branch da pasta do evento (`git_branch`, por `git symbolic-ref`). O hub liga a sessão (e a branch) aos cards que a branch nomeia e que a pessoa pode ver; a primeira vez entra no histórico. No `SessionStart`, o contexto diz ao agente em qual card ele está |
+| Aviso | No `SessionStart`, uma branch de trabalho que não nomeia card (fora `main`, `master`, `develop`, `dev`, `trunk`, `staging`, `production`, `release`) traz no contexto um aviso: achar ou criar o card e renomear a branch com a chave do projeto |
+| Onde aparece | Seção "Linked" na página do card (PRs com link, branches, sessões, com quem e quando) e `links` em `card_get` e `fireguild cards show` |
+
 ## Telas
 
 | Tela | O que mostra |

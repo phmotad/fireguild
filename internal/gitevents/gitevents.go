@@ -71,6 +71,9 @@ type Options struct {
 	Redact  redact.Options
 	HTTP    *http.Client
 	Log     *slog.Logger
+	// OnPR hears of every pull request event, opened, updated, merged or
+	// closed, title and body masked: cards link to it. Its error is logged.
+	OnPR func(ctx context.Context, org string, pr MergedPR) error
 }
 
 // Service receives webhooks and summarizes merges.
@@ -80,6 +83,7 @@ type Service struct {
 	mem     *memory.Service
 	llm     Completer
 	project func(org, repo string) (string, error)
+	onPR    func(ctx context.Context, org string, pr MergedPR) error
 	redact  redact.Options
 	hc      *http.Client
 	log     *slog.Logger
@@ -89,7 +93,7 @@ type Service struct {
 
 // New returns the service.
 func New(db *sql.DB, o Options) *Service {
-	s := &Service{db: db, box: o.Box, mem: o.Memory, llm: o.LLM, project: o.Project, redact: o.Redact, hc: o.HTTP,
+	s := &Service{db: db, box: o.Box, mem: o.Memory, llm: o.LLM, project: o.Project, onPR: o.OnPR, redact: o.Redact, hc: o.HTTP,
 		log: o.Log, now: time.Now, wake: make(chan struct{}, 1)}
 	if s.hc == nil {
 		s.hc = &http.Client{Timeout: 30 * time.Second}
@@ -246,6 +250,14 @@ func (s *Service) Receive(ctx context.Context, org, provider string, h http.Head
 	// The description may carry secrets: mask it before it is stored.
 	m.Title = redact.Text(m.Title, s.redact).Text
 	m.Body = redact.Text(m.Body, s.redact).Text
+	if s.onPR != nil {
+		if err := s.onPR(ctx, org, *m); err != nil {
+			s.log.Warn("pull request not linked to cards", "org", org, "pr", m.Key(), "err", err)
+		}
+	}
+	if m.State != StateMerged {
+		return Receipt{Status: "skipped", Reason: "pull request " + m.State + ", not merged"}, nil
+	}
 	payload, err := json.Marshal(m)
 	if err != nil {
 		return Receipt{}, err

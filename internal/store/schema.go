@@ -646,4 +646,27 @@ CREATE TABLE card_activity (
 );
 CREATE INDEX card_activity_card ON card_activity(org, project, number, id);
 `,
+	// 16: what each card is linked to (branches, pull requests, agent
+	// sessions), and the column a merged pull request moves it to:
+	// '*' is the first done column, '' leaves it where it is.
+	`
+CREATE TABLE card_links (
+	org        TEXT NOT NULL,
+	project    TEXT NOT NULL,
+	number     INTEGER NOT NULL,
+	kind       TEXT NOT NULL,
+	key        TEXT NOT NULL,
+	title      TEXT NOT NULL DEFAULT '',
+	url        TEXT NOT NULL DEFAULT '',
+	state      TEXT NOT NULL DEFAULT '',
+	repo       TEXT NOT NULL DEFAULT '',
+	actor      TEXT NOT NULL DEFAULT '',
+	created_at BIGINT NOT NULL,
+	updated_at BIGINT NOT NULL,
+	PRIMARY KEY (org, project, number, kind, key),
+	FOREIGN KEY (org, project, number) REFERENCES cards(org, project, number) ON DELETE CASCADE
+);
+CREATE INDEX card_links_key ON card_links(org, kind, key);
+ALTER TABLE card_projects ADD COLUMN merge_column TEXT NOT NULL DEFAULT '*';
+`,
 }

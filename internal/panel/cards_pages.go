@@ -30,7 +30,10 @@ const cardsTemplates = `
 <label for="cl">Columns, one per line, in order. End a line with <code>*</code> for a column where work is done. A column keeps its cards while its name stays; one that goes away must be empty.</label>
 <textarea id="cl" name="columns" rows="6" spellcheck="false">{{$d.ColumnLines}}</textarea><button type="submit">Save columns</button></form>
 <form method="post" class="inline" style="margin-top:12px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="key"><input type="hidden" name="project" value="{{$d.Project}}">
-<div><label for="ck">Card key (only while the project has no cards)</label><input id="ck" name="key" type="text" value="{{$d.Key}}" pattern="[A-Za-z][A-Za-z0-9]{1,9}"></div><button type="submit">Change key</button></form></details>{{end}}
+<div><label for="ck">Card key (only while the project has no cards)</label><input id="ck" name="key" type="text" value="{{$d.Key}}" pattern="[A-Za-z][A-Za-z0-9]{1,9}"></div><button type="submit">Change key</button></form>
+<form method="post" class="inline" style="margin-top:12px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="merge"><input type="hidden" name="project" value="{{$d.Project}}">
+<div><label for="cm">When a pull request that names a card merges, move the card to</label><select id="cm" name="column"><option value="*"{{if eq $d.MergeColumn "*"}} selected{{end}}>the first done column</option>
+{{range $d.Columns}}<option value="{{.ID}}"{{if eq .ID $d.MergeColumn}} selected{{end}}>{{.Name}}</option>{{end}}<option value=""{{if eq $d.MergeColumn ""}} selected{{end}}>nowhere: leave it</option></select></div><button type="submit">Save</button></form></details>{{end}}
 {{end}}
 {{template "foot"}}{{end}}
 
@@ -39,6 +42,10 @@ const cardsTemplates = `
 <h1><span class="muted">{{$c.Ref}}</span> {{$c.Title}} {{if $c.Archived}}<span class="badge">archived</span>{{end}}</h1>
 <p class="lead">{{$c.Column}}{{if $c.Done}} <span class="badge ok">done</span>{{end}} · {{if $c.Assignee}}assigned to {{$c.Assignee}}{{else}}nobody assigned{{end}}{{range $c.Labels}} <span class="badge">{{.}}</span>{{end}} · created by {{$c.CreatedBy}} {{date $c.CreatedAt}}{{if $c.ExternalID}} · {{$c.ExternalID}}{{end}}</p>
 {{if $c.Body}}<div class="card" style="white-space:pre-wrap">{{$c.Body}}</div>{{end}}
+{{if $c.Links}}<h2>Linked</h2>
+<table><tr><th>What</th><th></th><th>Who</th><th>Last</th></tr>{{range $c.Links}}<tr><td>{{if eq .Kind "pr"}}pull request{{else}}{{.Kind}}{{end}}{{if .State}} <span class="badge{{if eq .State "merged"}} ok{{end}}">{{.State}}</span>{{end}}</td>
+<td>{{if eq .Kind "pr"}}{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{else if eq .Kind "session"}}{{.Title}} <span class="muted">{{.Key}}</span>{{else}}<code>{{.Key}}</code>{{end}}{{if .Repo}} <span class="muted">{{.Repo}}</span>{{end}}</td>
+<td>{{.Actor}}</td><td class="muted">{{date .UpdatedAt}}</td></tr>{{end}}</table>{{else}}<p class="muted">Nothing linked yet: a branch, pull request or agent session that names {{$c.Ref}} links here.</p>{{end}}
 {{if $d.CanWrite}}<form method="post" class="inline" style="margin-bottom:16px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="move">
 {{range $d.Columns}}{{if ne .ID $c.ColumnID}}<button class="small" type="submit" name="column" value="{{.ID}}">→ {{.Name}}</button> {{end}}{{end}}</form>
 <details class="card"><summary><strong>Edit</strong></summary><form method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="save">

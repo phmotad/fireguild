@@ -124,6 +124,7 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 		return nil, err
 	}
 	mem.SetEmbedders(models)
+	cardSvc := cards.New(st.DB(), redactOpts)
 	git := gitevents.New(st.DB(), gitevents.Options{Box: box, Memory: mem, LLM: models, Redact: redactOpts, Log: logger,
 		Project: func(org, repo string) (string, error) {
 			p, err := st.ProjectByRepo(org, repo)
@@ -131,6 +132,18 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 				return "", nil
 			}
 			return p, err
+		},
+		OnPR: func(ctx context.Context, org string, pr gitevents.MergedPR) error {
+			actor := pr.Author
+			if pr.State == gitevents.StateMerged && pr.MergedBy != "" {
+				actor = pr.MergedBy
+			}
+			linked, err := cardSvc.LinkPR(ctx, org, cards.PullRequest{Provider: pr.Provider, Key: pr.Key(), Repo: pr.Repo, Number: pr.Number,
+				Title: pr.Title, Body: pr.Body, URL: pr.URL, Branch: pr.Source, State: pr.State, Actor: actor})
+			if len(linked) > 0 {
+				logger.Info("pull request linked to cards", "org", org, "pr", pr.Key(), "state", pr.State, "cards", linked)
+			}
+			return err
 		}})
 	hour := 3
 	if cfg.Memory.ConsolidationHour != nil {
@@ -147,7 +160,7 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 		code = &codemode.Runner{Limits: cfg.CodeMode.Limits}
 	}
 	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, Git: git, Consolidation: cons, Curation: cur,
-		Connect: conn, Cards: cards.New(st.DB(), redactOpts), Code: code, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
+		Connect: conn, Cards: cardSvc, Code: code, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
 }
 
 // backfillEvery is how often chunks without vectors are embedded.

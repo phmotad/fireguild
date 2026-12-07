@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/phmotad/fireguild/internal/cards"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/memory"
 	"github.com/phmotad/fireguild/internal/store"
@@ -191,5 +192,47 @@ func TestHooksCursorAndCodex(t *testing.T) {
 	must(t, f.hub.Store.DB().QueryRow(`SELECT string_agg(payload::text, ' ') FROM memory_events`).Scan(&stored))
 	if strings.Contains(stored, "ana@example.com") || strings.Contains(stored, "PRIVATE-OUTPUT") || strings.Contains(stored, "Begin Patch") {
 		t.Fatalf("stored: %s", stored)
+	}
+}
+
+// TestHookCards: a session on a branch named after a card links to it and
+// hears of it; a working branch without a card gets a nudge.
+func TestHookCards(t *testing.T) {
+	f := setup(t)
+	ana, err := f.hub.Store.Principal("acme", "ana")
+	must(t, err)
+	card, err := f.hub.Cards.Create(t.Context(), ana, "", cards.Input{Project: "app", Title: "Retry failed payments", Column: "In progress", Assignee: "me"})
+	must(t, err)
+	start := func(session, branch string) string {
+		t.Helper()
+		b, _ := json.Marshal(map[string]any{"hook_event_name": "SessionStart", "session_id": session, "cwd": "/home/ana/app", "source": "startup", "git_branch": branch})
+		req, _ := http.NewRequest(http.MethodPost, f.srv.URL+"/hooks/claude-code", bytes.NewReader(b))
+		req.Header.Set("Authorization", "Bearer "+f.tokens["ana"])
+		req.Header.Set(HeaderProject, "app")
+		resp, err := http.DefaultClient.Do(req)
+		must(t, err)
+		defer resp.Body.Close()
+		var out struct {
+			HookSpecificOutput struct {
+				AdditionalContext string `json:"additionalContext"`
+			} `json:"hookSpecificOutput"`
+		}
+		json.NewDecoder(resp.Body).Decode(&out)
+		return out.HookSpecificOutput.AdditionalContext
+	}
+	text := start("cc-7", "feat/"+strings.ToLower(card.Ref)+"-retry")
+	if !strings.Contains(text, "# Card") || !strings.Contains(text, card.Ref+" Retry failed payments (In progress, assigned to ana)") {
+		t.Fatalf("card context: %s", text)
+	}
+	d, err := f.hub.Cards.Get(t.Context(), ana, card.Ref, "")
+	must(t, err)
+	if len(d.Links) != 2 || d.Links[1].Kind != "session" || d.Links[1].Key != "cc-7" || d.Activity[0].Action != "session" || d.Activity[0].Client != "claude-code" {
+		t.Fatalf("session linked: %+v", d)
+	}
+	if text := start("cc-8", "feat/no-card"); !strings.Contains(text, "# No card") || !strings.Contains(text, "feat/"+strings.Split(card.Ref, "-")[0]+"-12-short-name") {
+		t.Fatalf("nudge: %s", text)
+	}
+	if text := start("cc-9", "main"); strings.Contains(text, "card") {
+		t.Fatalf("no nudge on main: %s", text)
 	}
 }

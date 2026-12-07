@@ -104,7 +104,7 @@ Para que cada PR mergeado vire memória do projeto:
 3. No provedor, crie o webhook com esse endereço e esse segredo:
    - **GitHub:** Settings › Webhooks, tipo `application/json`, evento *Pull requests*.
    - **GitLab:** Settings › Webhooks, o segredo como *Secret token*, gatilho *Merge request events*.
-   - **Azure DevOps:** Project settings › Service hooks › Web Hooks, evento *Pull request updated*, autenticação básica com o segredo como senha.
+   - **Azure DevOps:** Project settings › Service hooks › Web Hooks, eventos *Pull request created* e *Pull request updated* (qualquer mudança), autenticação básica com o segredo como senha.
 4. Opcional: um token de API somente leitura, para o resumo listar os arquivos alterados e ler o diff.
 
 Os merges recebidos aparecem na mesma tela, com o status e um link para o resumo.
@@ -112,6 +112,8 @@ Os merges recebidos aparecem na mesma tela, com o status e um link para o resumo
 ## Cards
 
 Cada projeto tem os próprios cards, sem precisar de outro sistema. Abra **Cards** no painel: o projeto começa com as colunas Backlog, To do, In progress, Review e Done, e os cards se chamam pela chave do projeto (`APP-1`, `APP-2`…). Em **Board settings**, maintainers e admins mudam as colunas e, enquanto não houver cards, a chave. Os agentes usam os cards pelas ferramentas MCP; tokens criados antes desta versão não têm os escopos `cards:read` e `cards:write` e precisam ser recriados (as sessões por OAuth recebem na próxima autorização).
+
+Para os cards se ligarem sozinhos, nomeie branches e PRs com o id do card (`feat/APP-12-retry`, ou `Closes APP-12` na descrição do PR). Com o webhook de git ligado (veja acima), o card mostra o PR aberto e, no merge, vai para a coluna "feito" (mude em **Board settings**). No GitHub e no GitLab o webhook já manda tudo; no Azure DevOps, assine também "Pull request created" e deixe o "Pull request updated" para qualquer mudança. Os hooks de sessão (`fireguild setup -hooks`) mandam a branch: o agente sabe em qual card está e é avisado quando a branch não tem card.
 
 ## Conectores (opcional)
 

@@ -38,7 +38,7 @@ Um servidor que a organização hospeda (self-host) ou contrata como serviço:
 1. **Hub de skills.** Serve as skills por MCP, pela extensão oficial Skills e por ferramentas, para clientes que ainda não a suportam. Agentes podem *propor* skills, e a publicação passa por revisão.
 2. **Memória do time.** Memória de trabalho de curto prazo e memória de longo prazo com busca híbrida (BM25 + vetor + RRF, mais grafo leve). Tem consolidação automática e curadoria com revisão humana.
 3. **Gateway.** Um único endpoint MCP com OAuth 2.1, que agrega os conectores da organização. Code Mode é opcional, rodando em sandbox.
-4. **Painel do time.** Cards do tracker existente ligados a branches, PRs e sessões de agentes, com histórico, memória usada e custo.
+4. **Painel do time.** Cards do próprio hub ligados a branches, PRs e sessões de agentes, com histórico, memória usada e custo.
 
 ## Documentos da especificação
 
@@ -90,7 +90,7 @@ O que já funciona:
 
 **Webhooks de git** (v0.3): quando um PR é mergeado no GitHub, GitLab ou Azure DevOps, o hub escreve um resumo dele (`pr_summary`) na memória do projeto do repositório, ligado aos arquivos, ao commit e ao card. Ligue na tela **Git webhooks** do painel ou com `fireguild webhooks enable -org acme -provider github`. Detalhes em [05](docs/spec/05-memoria.md).
 
-**Cards** (v0.5, em andamento): cada projeto tem os próprios cards (`APP-12`), em colunas, com responsável e etiquetas. As pessoas usam a tela **Cards** ou `fireguild cards`; os agentes abrem, movem e leem cards pelas ferramentas `cards_list`, `card_get`, `card_create` e `card_update`, com as permissões do projeto. Detalhes em [07](docs/spec/07-painel-do-time.md).
+**Cards** (v0.5, em andamento): cada projeto tem os próprios cards (`APP-12`), em colunas, com responsável e etiquetas. As pessoas usam a tela **Cards** ou `fireguild cards`; os agentes abrem, movem e leem cards pelas ferramentas `cards_list`, `card_get`, `card_create` e `card_update`, com as permissões do projeto. Branch, PR e sessão de agente que nomeiam o card (`feat/APP-12-retry`) se ligam a ele sozinhos, e o merge leva o card para Done. Detalhes em [07](docs/spec/07-painel-do-time.md).
 
 **Conectores** (v0.4): owners e admins cadastram outros servidores MCP (tracker, monitoramento, documentação) e APIs HTTP descritas por OpenAPI, cujas operações viram ferramentas, na tela **Conectores** ou com `fireguild connectors`, ligam as ferramentas que os agentes podem chamar e as concedem a projetos, times ou pessoas. O hub chama o servidor com a conta de cada pessoa ("Conectar minha conta" por OAuth, ou uma chave pessoal) ou com a credencial da organização, sempre guardadas seladas e nunca com o token do agente, retém uma ferramenta se o servidor mudar a descrição dela, pede a aprovação da pessoa antes de ferramentas que escrevem e registra cada chamada. Perfis e `tools_search` evitam despejar centenas de ferramentas no agente. Servidores MCP locais (stdio) entram pelo `fireguild bridge`, que roda num container ao lado do hub. Com **Code Mode** (`FIREGUILD_CODE_MODE=true`), o agente escreve TypeScript que encadeia as ferramentas num sandbox (`code_run`) e recebe só o resultado. Detalhes em [04](docs/spec/04-gateway-auth-code-mode.md).
 

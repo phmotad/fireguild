@@ -20,7 +20,8 @@ import (
 // the agent adds to its context. Without -project or -repo, the project
 // comes from the git remote of the folder the event names (cwd, or
 // Cursor's first workspace root), so one global hook serves every
-// repository. It always exits 0, so a slow or unreachable server never
+// repository. It adds the branch checked out there (git_branch), which
+// links the session to the card the branch is named after. It always exits 0, so a slow or unreachable server never
 // blocks the agent; problems go to stderr.
 func cmdHook(in io.Reader, out, errOut io.Writer, args []string) error {
 	fs := flag.NewFlagSet("hook", flag.ContinueOnError)
@@ -51,6 +52,8 @@ func cmdHook(in io.Reader, out, errOut io.Writer, args []string) error {
 	if err != nil {
 		return fail("%v", err)
 	}
+	dir := eventDir(body)
+	body = withBranch(body, dir)
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, setup.HooksURL(endpoint, *client), bytes.NewReader(body))
@@ -59,8 +62,8 @@ func cmdHook(in io.Reader, out, errOut io.Writer, args []string) error {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
-	if *project == "" && *repo == "" {
-		*repo = eventRepo(body)
+	if *project == "" && *repo == "" && dir != "" {
+		*repo = setup.GitRemote(dir)
 	}
 	if *project != "" {
 		req.Header.Set("Fireguild-Project", *project)
@@ -80,8 +83,9 @@ func cmdHook(in io.Reader, out, errOut io.Writer, args []string) error {
 	return nil
 }
 
-// eventRepo is the git remote of the folder a hook event names.
-func eventRepo(body []byte) string {
+// eventDir is the folder a hook event names: cwd, or Cursor's first
+// workspace root.
+func eventDir(body []byte) string {
 	var ev struct {
 		Cwd   string   `json:"cwd"`
 		Roots []string `json:"workspace_roots"`
@@ -89,12 +93,33 @@ func eventRepo(body []byte) string {
 	if json.Unmarshal(body, &ev) != nil {
 		return ""
 	}
-	dir := ev.Cwd
-	if dir == "" && len(ev.Roots) > 0 {
-		dir = ev.Roots[0]
+	if ev.Cwd == "" && len(ev.Roots) > 0 {
+		return ev.Roots[0]
 	}
+	return ev.Cwd
+}
+
+// withBranch adds the branch checked out in dir to the event, unless the
+// event has one already or is not a JSON object.
+func withBranch(body []byte, dir string) []byte {
 	if dir == "" {
-		return ""
+		return body
 	}
-	return setup.GitRemote(dir)
+	var ev map[string]any
+	if json.Unmarshal(body, &ev) != nil || ev == nil {
+		return body
+	}
+	if _, ok := ev["git_branch"]; ok {
+		return body
+	}
+	branch := setup.GitBranch(dir)
+	if branch == "" {
+		return body
+	}
+	ev["git_branch"] = branch
+	out, err := json.Marshal(ev)
+	if err != nil {
+		return body
+	}
+	return out
 }

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/phmotad/fireguild/internal/audit"
+	"github.com/phmotad/fireguild/internal/cards"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/memory"
 )
@@ -46,17 +47,32 @@ func TestGitWebhooks(t *testing.T) {
 		res.Body.Close()
 		return res.StatusCode
 	}
-	body := `{"action":"closed","pull_request":{"number":3,"title":"Cache the catalog","body":"Cuts the p95 in half.","merged":true,
-		"html_url":"https://github.com/acme/app/pull/3","head":{"ref":"cache"},"base":{"ref":"main"},"user":{"login":"ana"}},
+	// A card the pull request's branch is named after.
+	anaP, err := f.hub.Store.Principal("acme", "ana")
+	must(t, err)
+	card, err := f.hub.Cards.Create(ctx, anaP, "", cards.Input{Project: "app", Title: "Cache the catalog", Column: "Review"})
+	must(t, err)
+	opened := `{"action":"opened","pull_request":{"number":3,"title":"Cache the catalog","body":"Cuts the p95 in half.","merged":false,
+		"html_url":"https://github.com/acme/app/pull/3","head":{"ref":"feat/` + card.Ref + `-cache"},"base":{"ref":"main"},"user":{"login":"ana"}},
 		"repository":{"html_url":"https://github.com/acme/app"}}`
+	body := strings.Replace(strings.Replace(opened, `"opened"`, `"closed"`, 1), `"merged":false`, `"merged":true`, 1)
 	if code := send("acme", "wrong", body); code != http.StatusUnauthorized {
 		t.Fatalf("wrong secret: %d", code)
 	}
 	if code := send("other", m, body); code != http.StatusNotFound {
 		t.Fatalf("org without the webhook: %d", code)
 	}
+	if code := send("acme", m, opened); code != http.StatusOK {
+		t.Fatalf("opened: %d", code)
+	}
+	if d, err := f.hub.Cards.Get(ctx, anaP, card.Ref, ""); err != nil || len(d.Links) != 2 || d.Links[0].State != "open" || d.Column != "Review" {
+		t.Fatalf("opened pull request linked: %+v %v", d, err)
+	}
 	if code := send("acme", m, body); code != http.StatusAccepted {
 		t.Fatalf("merged: %d", code)
+	}
+	if d, err := f.hub.Cards.Get(ctx, anaP, card.Ref, ""); err != nil || d.Column != "Done" || d.Links[0].State != "merged" || d.Activity[0].Client != "github" {
+		t.Fatalf("merged pull request moves the card: %+v %v", d, err)
 	}
 	if code := send("acme", m, body); code != http.StatusOK {
 		t.Fatalf("redelivery: %d", code)

@@ -63,6 +63,11 @@ func (pn *Panel) cardsPage(q *req) error {
 	if err != nil {
 		return err
 	}
+	merge, err := pn.Cards.MergeColumn(ctx, q.p, project)
+	if err != nil {
+		return err
+	}
+	data["MergeColumn"] = merge
 	var lines []string
 	for _, c := range cols {
 		line := c.Name
@@ -112,6 +117,12 @@ func (pn *Panel) cardsAction(q *req) error {
 			return q.back(back, err)
 		}
 		return q.done(back, "Cards of "+project+" are now named "+key+"-1, "+key+"-2…", "cards.key", project, map[string]any{"key": key})
+	case "merge":
+		column := q.form("column")
+		if err := pn.Cards.SetMergeColumn(ctx, q.p, project, column); err != nil {
+			return q.back(back, err)
+		}
+		return q.done(back, "Saved where merged cards go.", "cards.merge_column", project, map[string]any{"column": column})
 	}
 	return q.back(back, errors.New("unknown action"))
 }
