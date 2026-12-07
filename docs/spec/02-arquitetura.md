@@ -89,7 +89,8 @@ flowchart TB
 | Sandbox do Code Mode | Processo separado (workerd, Deno ou isolates V8) | O código do agente nunca roda no processo do hub. *Decisão em aberto* |
 | Painel | SPA (React) servida pelo próprio binário, com atualizações por SSE | Um artefato só para implantar |
 | Jobs | Fila em Postgres (`SKIP LOCKED`) | Nenhuma dependência extra |
-| Embeddings | API compatível com a da OpenAI (OpenAI, Azure OpenAI, Ollama, vLLM) | Hub leve; para não mandar texto para fora, aponte para um servidor local. *Decidido (D6)* |
+| Embeddings | API compatível com a da OpenAI (OpenAI, Azure OpenAI, Ollama, vLLM) | Hub leve; para não mandar texto para fora, aponte para um servidor local. Cada organização pode ter o seu. *Decidido (D6)* |
+| LLM (resumos, extração, contradições) | Provedores por organização: OpenAI, Claude, Gemini, OpenRouter, Ollama ou qualquer servidor compatível, com modelos em ordem de preferência por tarefa | Quem paga escolhe; custo contado por chamada, orçamento mensal, opção só local. *Decidido (D13)* |
 | Implantação | `docker compose` (hub e Postgres); Helm depois | Self-host em minutos |
 
 ## Implantação típica: uma VPS para o time

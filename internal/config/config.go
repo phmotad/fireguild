@@ -13,6 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/phmotad/fireguild/internal/forge"
+	"github.com/phmotad/fireguild/internal/llm"
 	"github.com/phmotad/fireguild/internal/memory"
 )
 
@@ -43,6 +44,10 @@ type Config struct {
 	Remotes map[string]forge.Config `yaml:"remotes"`
 	// Memory configures embeddings, redaction and search.
 	Memory memory.Config `yaml:"memory"`
+	// LLM lists model providers the server offers to every organization
+	// and the default model of each task. Organizations add their own in
+	// the panel.
+	LLM llm.Config `yaml:"llm"`
 }
 
 // DCR reports whether dynamic client registration is on.

@@ -107,6 +107,20 @@ Memory reference set (hit@5 and MRR of memory search)
       the last run. -strict fails when hit@5 or MRR got worse. Useful
       feedback given with a query adds cases on its own.
 
+Language models (per organization; owners and admins also use the panel)
+  fireguild llm presets                       openai, anthropic, gemini, openrouter, ollama, custom
+  fireguild llm add      -org o -name n -preset p [-base-url u] [-key-env VAR] [-local]
+      The key is read from $VAR (never a flag) and sealed with
+      FIREGUILD_SECRET_KEY before it is stored.
+  fireguild llm providers -org o
+  fireguild llm test     -org o -name n         lists the provider's models
+  fireguild llm remove   -org o -name n
+  fireguild llm route    -org o -task summarize|extract|contradictions
+                         -models provider:model[@in/out],...   first choice first; none clears
+  fireguild llm routes   -org o
+  fireguild llm settings -org o [-budget 50] [-local-only=true] [-embed provider:model|default] [-dimensions n]
+  fireguild llm usage    -org o                 this month's calls, tokens and cost
+
 Backup
   fireguild backup  [-out file.tar.gz]      database, skills repositories, proposals, audit
   fireguild restore -in file.tar.gz [-force]  into data_dir and an empty database_url (server stopped)
@@ -257,7 +271,8 @@ type handler func(*env) error
 
 var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "role", "team", "project",
 	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note", "out",
-	"query", "expect", "in", "weights"}
+	"query", "expect", "in", "weights",
+	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions"}
 
 func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}
@@ -273,6 +288,8 @@ func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e.bools["auto-publish"] = e.fs.Bool("auto-publish", true, "")
 	e.bools["adopt"] = e.fs.Bool("adopt", false, "")
 	e.bools["strict"] = e.fs.Bool("strict", false, "")
+	e.bools["local"] = e.fs.Bool("local", false, "")
+	e.bools["local-only"] = e.fs.Bool("local-only", false, "")
 	e.multi["repo"] = &multiFlag{}
 	e.fs.Var(e.multi["repo"], "repo", "")
 	e.fs.SetOutput(io.Discard)

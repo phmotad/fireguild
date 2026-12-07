@@ -22,10 +22,13 @@ import (
 	"github.com/phmotad/fireguild/internal/forge"
 	"github.com/phmotad/fireguild/internal/gitrepo"
 	"github.com/phmotad/fireguild/internal/identity"
+	"github.com/phmotad/fireguild/internal/llm"
 	"github.com/phmotad/fireguild/internal/memory"
 	"github.com/phmotad/fireguild/internal/oauth"
 	"github.com/phmotad/fireguild/internal/panel"
 	"github.com/phmotad/fireguild/internal/proposals"
+	"github.com/phmotad/fireguild/internal/redact"
+	"github.com/phmotad/fireguild/internal/secret"
 	"github.com/phmotad/fireguild/internal/skills"
 	"github.com/phmotad/fireguild/internal/store"
 )
@@ -54,6 +57,8 @@ type Hub struct {
 	Audit  *audit.Log
 	Logger *slog.Logger
 	Memory *memory.Service
+	// LLM holds each organization's model providers and runs their tasks.
+	LLM *llm.Service
 
 	mu   sync.Mutex
 	orgs map[string]*Org
@@ -85,8 +90,24 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 		st.Close()
 		return nil, err
 	}
+	box, err := secret.FromEnv()
+	if err != nil {
+		st.Close()
+		return nil, err
+	}
+	redactOpts := redact.Default
+	if cfg.Memory.Redact != nil {
+		redactOpts = *cfg.Memory.Redact
+	}
+	models, err := llm.New(st.DB(), cfg.LLM, llm.Options{Box: box, DefaultEmbed: emb, DefaultLocal: cfg.Memory.Embeddings.Local,
+		Redact: redactOpts, Log: logger})
+	if err != nil {
+		st.Close()
+		return nil, err
+	}
+	mem.SetEmbedders(models)
 	ctx, stop := context.WithCancel(context.Background())
-	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
+	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
 }
 
 // backfillEvery is how often chunks without vectors are embedded.
@@ -110,9 +131,8 @@ func (h *Hub) StartBackground() {
 			}
 		}
 	}()
-	if !h.Memory.Embeddings() {
-		return
-	}
+	// Organizations may choose their own embedding model, so the backfill
+	// runs even without a server default.
 	go func() {
 		t := time.NewTicker(backfillEvery)
 		defer t.Stop()
@@ -290,7 +310,7 @@ func (h *Hub) Handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	as.Register(mux)
-	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL, Memory: h.Memory, EvalPrincipal: h.EvalPrincipal,
+	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL, Memory: h.Memory, LLM: h.LLM, EvalPrincipal: h.EvalPrincipal,
 		Org: func(slug string) (panel.Runtime, error) {
 			o, err := h.Org(slug)
 			if err != nil {

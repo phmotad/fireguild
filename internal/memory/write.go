@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/phmotad/fireguild/internal/embed"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/redact"
 )
@@ -123,7 +124,7 @@ func (s *Service) Record(ctx context.Context, p identity.Principal, in Input) (R
 	}
 
 	chunks := chunk(title, body)
-	vecs, model := s.embedChunks(ctx, chunks, &res)
+	vecs, model := s.embedChunks(ctx, p.Org, chunks, &res)
 	similar := ""
 	if layer == LayerSemantic && len(vecs) > 0 {
 		if similar, err = s.findSimilar(ctx, p, sc.project, in.Kind, vecs[0], model); err != nil {
@@ -420,15 +421,16 @@ func embedText(c piece) string { return c.title + "\n\n" + c.text }
 
 // embedChunks gets the vectors for new chunks. A failure leaves them
 // without vectors; the backfill fills them in later.
-func (s *Service) embedChunks(ctx context.Context, chunks []piece, res *Result) ([][]float32, string) {
-	if s.embedder == nil {
+func (s *Service) embedChunks(ctx context.Context, org string, chunks []piece, res *Result) ([][]float32, string) {
+	emb := s.embedderFor(org)
+	if emb == nil {
 		return nil, ""
 	}
 	texts := make([]string, len(chunks))
 	for i, c := range chunks {
 		texts[i] = embedText(c)
 	}
-	vecs, err := s.embedder.Embed(ctx, texts)
+	vecs, err := emb.Embed(ctx, texts)
 	if err != nil {
 		s.log.Warn("embeddings failed; the item is stored without vectors and the backfill will retry", "err", err)
 		if res != nil {
@@ -437,7 +439,7 @@ func (s *Service) embedChunks(ctx context.Context, chunks []piece, res *Result) 
 		return nil, ""
 	}
 	s.ensureIndex(ctx, len(vecs[0]))
-	return vecs, s.embedder.Model()
+	return vecs, emb.Model()
 }
 
 func vectorLiteral(v []float32) string {
@@ -498,17 +500,50 @@ func (s *Service) ensureIndex(ctx context.Context, dims int) {
 	s.indexed[dims] = true
 }
 
-// Backfill embeds chunks that have no vector, or one from another model,
-// and returns how many it embedded. The server runs it periodically.
+// Backfill embeds chunks that have no vector, or one from another model
+// than their organization's, and returns how many it embedded. The server
+// runs it periodically. An organization whose embeddings fail is skipped
+// until the next run.
 func (s *Service) Backfill(ctx context.Context, max int) (int, error) {
-	if s.embedder == nil {
-		return 0, nil
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT org FROM memory_chunks ORDER BY org`)
+	if err != nil {
+		return 0, err
 	}
-	model := s.embedder.Model()
+	var orgs []string
+	for rows.Next() {
+		var o string
+		if err := rows.Scan(&o); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		orgs = append(orgs, o)
+	}
+	rows.Close()
+	done := 0
+	var firstErr error
+	for _, org := range orgs {
+		if done >= max {
+			break
+		}
+		emb := s.embedderFor(org)
+		if emb == nil {
+			continue
+		}
+		n, err := s.backfillOrg(ctx, org, emb, max-done)
+		done += n
+		if err != nil && firstErr == nil {
+			firstErr = fmt.Errorf("%s: %w", org, err)
+		}
+	}
+	return done, firstErr
+}
+
+func (s *Service) backfillOrg(ctx context.Context, org string, emb embed.Embedder, max int) (int, error) {
+	model := emb.Model()
 	done := 0
 	for done < max {
 		rows, err := s.db.QueryContext(ctx, `SELECT id, title, text FROM memory_chunks
-			WHERE embedding IS NULL OR model <> $1 ORDER BY id LIMIT 64`, model)
+			WHERE org = $2 AND (embedding IS NULL OR model <> $1) ORDER BY id LIMIT 64`, model, org)
 		if err != nil {
 			return done, err
 		}
@@ -530,7 +565,7 @@ func (s *Service) Backfill(ctx context.Context, max int) (int, error) {
 		if len(ids) == 0 {
 			break
 		}
-		vecs, err := s.embedder.Embed(ctx, texts)
+		vecs, err := emb.Embed(ctx, texts)
 		if err != nil {
 			return done, err
 		}

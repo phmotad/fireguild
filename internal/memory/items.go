@@ -170,7 +170,7 @@ func (s *Service) Update(ctx context.Context, p identity.Principal, id, title, b
 		return res, err
 	}
 	chunks := chunk(title, body)
-	vecs, model := s.embedChunks(ctx, chunks, &res)
+	vecs, model := s.embedChunks(ctx, cur.Org, chunks, &res)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return res, err

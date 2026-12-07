@@ -239,6 +239,7 @@ const (
 type Service struct {
 	db            *sql.DB
 	embedder      embed.Embedder
+	embedders     Embedders
 	redact        redact.Options
 	nearDuplicate float64
 	weights       Weights
@@ -283,8 +284,28 @@ func New(db *sql.DB, cfg Config, embedder embed.Embedder, log *slog.Logger) (*Se
 	return s, nil
 }
 
-// Embeddings reports whether vectors are on.
+// Embeddings reports whether the server has a default embedding model.
 func (s *Service) Embeddings() bool { return s.embedder != nil }
+
+// Embedders picks an organization's embedder; nil means no vectors.
+type Embedders interface {
+	For(org string) embed.Embedder
+}
+
+// SetEmbedders lets each organization choose its embedding model. Without
+// it every organization uses the default given to New.
+func (s *Service) SetEmbedders(e Embedders) { s.embedders = e }
+
+// embedderFor is the embedder of an organization.
+func (s *Service) embedderFor(org string) embed.Embedder {
+	if s.embedders != nil {
+		return s.embedders.For(org)
+	}
+	return s.embedder
+}
+
+// EmbeddingsFor reports whether an organization's memory has vectors.
+func (s *Service) EmbeddingsFor(org string) bool { return s.embedderFor(org) != nil }
 
 func newID() string {
 	b := make([]byte, 10)

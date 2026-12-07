@@ -266,4 +266,54 @@ CREATE TABLE memory_eval_runs (
 );
 CREATE INDEX memory_eval_runs_org ON memory_eval_runs(org, id);
 `,
+	// 6: language models per organization (docs/spec/10, D13): provider
+	// accounts with sealed keys, the models of each task in order of
+	// preference, the policy and what each call used.
+	`
+CREATE TABLE llm_providers (
+	org        TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	name       TEXT NOT NULL,
+	preset     TEXT NOT NULL,
+	kind       TEXT NOT NULL,
+	base_url   TEXT NOT NULL,
+	api_key    TEXT NOT NULL DEFAULT '',
+	key_hint   TEXT NOT NULL DEFAULT '',
+	local      BOOLEAN NOT NULL DEFAULT FALSE,
+	updated_by TEXT NOT NULL,
+	updated_at BIGINT NOT NULL,
+	PRIMARY KEY (org, name)
+);
+CREATE TABLE llm_routes (
+	org       TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	task      TEXT NOT NULL,
+	position  INT NOT NULL,
+	provider  TEXT NOT NULL,
+	model     TEXT NOT NULL,
+	price_in  DOUBLE PRECISION NOT NULL DEFAULT 0,
+	price_out DOUBLE PRECISION NOT NULL DEFAULT 0,
+	PRIMARY KEY (org, task, position)
+);
+CREATE TABLE llm_settings (
+	org              TEXT PRIMARY KEY REFERENCES orgs(slug) ON DELETE CASCADE,
+	monthly_budget   DOUBLE PRECISION NOT NULL DEFAULT 0,
+	local_only       BOOLEAN NOT NULL DEFAULT FALSE,
+	embed_provider   TEXT NOT NULL DEFAULT '',
+	embed_model      TEXT NOT NULL DEFAULT '',
+	embed_dimensions INT NOT NULL DEFAULT 0
+);
+CREATE TABLE llm_usage (
+	id            BIGSERIAL PRIMARY KEY,
+	org           TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	task          TEXT NOT NULL,
+	provider      TEXT NOT NULL,
+	model         TEXT NOT NULL,
+	input_tokens  INT NOT NULL DEFAULT 0,
+	output_tokens INT NOT NULL DEFAULT 0,
+	cost          DOUBLE PRECISION NOT NULL DEFAULT 0,
+	ok            BOOLEAN NOT NULL,
+	error         TEXT NOT NULL DEFAULT '',
+	at            BIGINT NOT NULL
+);
+CREATE INDEX llm_usage_org ON llm_usage(org, at);
+`,
 }

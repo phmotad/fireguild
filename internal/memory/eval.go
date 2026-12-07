@@ -202,8 +202,8 @@ func (s *Service) Evaluate(ctx context.Context, org string, principal func(user 
 			r.Setup.Weights.K = DefaultWeights.K
 		}
 	}
-	if s.embedder != nil {
-		r.Setup.Model = s.embedder.Model()
+	if emb := s.embedderFor(org); emb != nil {
+		r.Setup.Model = emb.Model()
 	}
 	cases, err := s.Cases(ctx, org)
 	if err != nil {

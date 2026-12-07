@@ -16,6 +16,7 @@ import (
 
 	"github.com/phmotad/fireguild/internal/audit"
 	"github.com/phmotad/fireguild/internal/identity"
+	"github.com/phmotad/fireguild/internal/llm"
 	"github.com/phmotad/fireguild/internal/memory"
 	"github.com/phmotad/fireguild/internal/proposals"
 	"github.com/phmotad/fireguild/internal/skills"
@@ -38,6 +39,8 @@ type Panel struct {
 	Org func(slug string) (Runtime, error)
 	// Memory is the team memory; nil hides the memory pages.
 	Memory *memory.Service
+	// LLM holds the organizations' model providers; nil hides the page.
+	LLM *llm.Service
 	// EvalPrincipal gives the eyes reference cases search with.
 	EvalPrincipal func(org string) func(user string) (identity.Principal, error)
 }
@@ -75,6 +78,8 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	org("GET /panel/o/{org}/memory-review", pn.memoryReview)
 	org("GET /panel/o/{org}/memory-eval", pn.memoryEval)
 	org("POST /panel/o/{org}/memory-eval", pn.memoryEvalAction)
+	org("GET /panel/o/{org}/llm", pn.llmPage)
+	org("POST /panel/o/{org}/llm", pn.llmAction)
 	org("GET /panel/o/{org}/members", pn.members)
 	org("POST /panel/o/{org}/members", pn.memberAction)
 	org("POST /panel/o/{org}/invite", pn.invite)
@@ -263,6 +268,7 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 	if q.org != "" {
 		v["Pending"] = len(q.reviewable())
 		v["MemoryOn"] = q.pn.Memory != nil
+		v["LLMOn"] = q.pn.LLM != nil
 		v["MemoryPending"] = len(q.reviewQueue())
 	}
 	return writePage(q.w, http.StatusOK, page, v)

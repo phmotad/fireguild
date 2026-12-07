@@ -161,7 +161,7 @@ func (pn *Panel) memoryEval(q *req) error {
 	if err != nil {
 		return err
 	}
-	data := map[string]any{"Cases": cases, "Runs": runs, "Embeddings": pn.Memory.Embeddings()}
+	data := map[string]any{"Cases": cases, "Runs": runs, "Embeddings": pn.Memory.EmbeddingsFor(q.org)}
 	if len(runs) > 0 {
 		data["Last"] = runs[0]
 		if len(runs) > 1 {

@@ -23,6 +23,8 @@ var funcs = template.FuncMap{
 	"pct":       func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
 	"num":       func(f float64) string { return fmt.Sprintf("%.2f", f) },
 	"delta":     func(a, b float64) string { return fmt.Sprintf("%+.2f", a-b) },
+	"money":     func(f float64) string { return fmt.Sprintf("%.2f", f) },
+	"inc":       func(i int) int { return i + 1 },
 	"plain":     func(s string) string { return strings.ReplaceAll(s, "**", "") },
 	"ranks": func(m map[string]int) string {
 		var parts []string
@@ -95,7 +97,7 @@ func toString(v any) string {
 	}
 }
 
-var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates))
+var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates + llmTemplates))
 
 // writePage renders a page with headers that keep it out of frames and caches.
 func writePage(w http.ResponseWriter, status int, name string, data map[string]any) error {
@@ -139,7 +141,7 @@ tr:last-child td{border-bottom:0}
 .badge{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--badge);font-size:12px;white-space:nowrap}
 .badge.high{background:var(--warn);color:#fff}.badge.medium{background:#b54708;color:#fff}.badge.ok{background:var(--ok);color:#fff}
 label{display:block;font-size:12px;font-weight:600;margin:10px 0 4px;color:var(--muted)}
-input[type=text],input[type=email],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text);font:inherit}
+input[type=text],input[type=email],input[type=password],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text);font:inherit}
 textarea{min-height:70px}
 .inline{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.inline>div{flex:1;min-width:140px}.inline form{display:contents}
 button{padding:8px 14px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
@@ -182,6 +184,7 @@ details summary{cursor:pointer}
 <a href="/panel/o/{{.Org}}/teams" {{if eq .Nav "teams"}}class="on" aria-current="page"{{end}}>Teams</a>
 <a href="/panel/o/{{.Org}}/members" {{if eq .Nav "members"}}class="on" aria-current="page"{{end}}>Members</a>
 <a href="/panel/o/{{.Org}}/tokens" {{if eq .Nav "tokens"}}class="on" aria-current="page"{{end}}>Tokens</a>
+{{if and .Admin .LLMOn}}<a href="/panel/o/{{.Org}}/llm" {{if eq .Nav "llm"}}class="on" aria-current="page"{{end}}>Models</a>{{end}}
 {{if .Admin}}<a href="/panel/o/{{.Org}}/audit" {{if eq .Nav "audit"}}class="on" aria-current="page"{{end}}>Audit</a>{{end}}
 </nav>{{else}}<nav aria-label="Panel"><a href="/panel/" {{if eq .Nav "home"}}class="on"{{end}}>Organizations</a>{{if .User.Superadmin}}<a href="/panel/instance" {{if eq .Nav "instance"}}class="on"{{end}}>Instance</a><a href="/panel/instance/audit">Instance audit</a>{{end}}</nav>{{end}}
 <main>

@@ -41,6 +41,13 @@ type Config struct {
 	Batch int `yaml:"batch"`
 	// Timeout bounds one request (default 30s).
 	Timeout time.Duration `yaml:"timeout"`
+	// Local marks a server that runs on the team's own machines (Ollama,
+	// vLLM): organizations that send text only to local providers can use
+	// it.
+	Local bool `yaml:"local"`
+	// APIKey is the key itself, for providers configured in the panel;
+	// it wins over APIKeyEnv and is never read from the file.
+	APIKey string `yaml:"-"`
 }
 
 // Enabled reports whether a model is configured.
@@ -72,7 +79,11 @@ func New(c Config, hc *http.Client) (Embedder, error) {
 	if hc == nil {
 		hc = &http.Client{}
 	}
-	return &client{cfg: c, key: os.Getenv(c.APIKeyEnv), url: strings.TrimRight(c.BaseURL, "/") + "/embeddings", hc: hc}, nil
+	key := c.APIKey
+	if key == "" {
+		key = os.Getenv(c.APIKeyEnv)
+	}
+	return &client{cfg: c, key: key, url: strings.TrimRight(c.BaseURL, "/") + "/embeddings", hc: hc}, nil
 }
 
 type client struct {

@@ -159,4 +159,4 @@ Os nomes seguem o código (D3). Exigem os escopos `memory:read` (leitura) e `mem
 | Diário (horário configurável) | Ler a memória de trabalho e os episódios do dia, extrair decisões, gotchas e regras candidatas | Propostas semânticas (`draft`) que vão para a curadoria |
 | Semanal | Curadoria completa (06) | Propostas de mesclar, arquivar e promover |
 
-O LLM usado na consolidação é configurável (API ou modelo local). Cada execução registra o custo. Sem LLM configurado, a ingestão, a busca e a curadoria determinística continuam funcionando, e só a extração semântica fica desligada.
+O LLM usado na consolidação é escolhido por cada organização (D13): provedor e modelos por tarefa, em ordem, com orçamento mensal e a opção de mandar texto só para modelos locais. Cada chamada registra tokens e custo, vistos no painel em Modelos. Sem LLM configurado, a ingestão, a busca e a curadoria determinística continuam funcionando, e só a extração semântica fica desligada.

@@ -78,11 +78,11 @@ func (s *Service) Search(ctx context.Context, p identity.Principal, q Query) ([]
 	if lists["text"], err = s.textList(ctx, p, q); err != nil {
 		return nil, fmt.Errorf("text search: %w", err)
 	}
-	if s.embedder != nil {
-		vecs, err := s.embedder.Embed(ctx, []string{q.Text})
+	if emb := s.embedderFor(p.Org); emb != nil {
+		vecs, err := emb.Embed(ctx, []string{q.Text})
 		if err != nil {
 			s.log.Warn("query embedding failed; searching by text and graph only", "err", err)
-		} else if lists["vector"], err = s.vectorList(ctx, p, q, vecs[0]); err != nil {
+		} else if lists["vector"], err = s.vectorList(ctx, p, q, vecs[0], emb.Model()); err != nil {
 			return nil, fmt.Errorf("vector search: %w", err)
 		}
 	}
@@ -213,9 +213,9 @@ func (s *Service) textList(ctx context.Context, p identity.Principal, q Query) (
 	return collectIDs(rows)
 }
 
-func (s *Service) vectorList(ctx context.Context, p identity.Principal, q Query, vec []float32) ([]string, error) {
+func (s *Service) vectorList(ctx context.Context, p identity.Principal, q Query, vec []float32, model string) ([]string, error) {
 	d := len(vec)
-	f := scopeFilter(p, q, []any{vectorLiteral(vec), s.embedder.Model()})
+	f := scopeFilter(p, q, []any{vectorLiteral(vec), model})
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err

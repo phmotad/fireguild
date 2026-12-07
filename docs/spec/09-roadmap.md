@@ -37,6 +37,7 @@ As ferramentas MCP têm nomes em inglês (`skills_list`, `skills_search`, `skill
 
 ## v0.3: Episódica, consolidação e curadoria
 
+- Provedores e modelos de linguagem por organização (D13). *Feito:* OpenAI, Claude, Gemini, OpenRouter, Ollama e servidores compatíveis; modelos por tarefa com fallback; chaves seladas; orçamento, só local e embeddings por organização; tela Modelos no painel e `fireguild llm`.
 - Webhooks de git, com `pr_summary` no merge.
 - Consolidação diária e curadoria semanal (06, níveis 2 a 4).
 - Validação contra o código (arquivo ou símbolo removido).

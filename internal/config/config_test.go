@@ -20,10 +20,13 @@ func TestExample(t *testing.T) {
 	var memory []string
 	in := false
 	for _, line := range strings.Split(string(b), "\n") {
-		if strings.HasPrefix(line, "# memory:") {
+		// The commented sections, each from its key to the next blank line.
+		if strings.HasPrefix(line, "# memory:") || strings.HasPrefix(line, "# llm:") {
 			in = true
+		} else if !strings.HasPrefix(line, "#") {
+			in = false
 		}
-		if in && strings.HasPrefix(line, "#") {
+		if in {
 			memory = append(memory, strings.TrimPrefix(strings.TrimPrefix(line, "#"), " "))
 		}
 	}
@@ -35,6 +38,10 @@ func TestExample(t *testing.T) {
 	if m.Embeddings.Model != "text-embedding-3-small" || m.NearDuplicate != 0.92 || m.Timezone != "America/Sao_Paulo" ||
 		m.Redact == nil || !m.Redact.CPF || m.Weights == nil || m.Weights.Graph != 0.5 {
 		t.Fatalf("parsed %+v", m)
+	}
+	l := c.LLM
+	if len(l.Providers) != 3 || l.Providers[1].Preset != "anthropic" || len(l.Tasks["summarize"]) != 2 || l.Tasks["extract"][0].PriceOut != 5 {
+		t.Fatalf("llm section: %+v", l)
 	}
 }
 

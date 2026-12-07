@@ -32,6 +32,7 @@ catalog_ttl: 5s
 #     model: text-embedding-3-small
 #     api_key_env: FIREGUILD_EMBEDDINGS_API_KEY   # the variable holding the key
 #     # dimensions: 512               # for models that can shorten vectors
+#     # local: true                   # the server runs on your machines (for local-only orgs)
 #   near_duplicate: 0.92              # similarity that holds a new item as a draft
 #   timezone: America/Sao_Paulo       # when a working-notes day starts
 #   redact:                           # secrets are always masked
@@ -40,3 +41,28 @@ catalog_ttl: 5s
 #     phones: false
 #   weights: {text: 1, vector: 1, graph: 0.5, k: 60}
 #   events_retention: 2160h           # raw hook events (90 days); session summaries stay
+
+# Language models for summaries, knowledge extraction and contradiction
+# checks. Each organization's owners and admins add their own providers and
+# models in the panel (Models) or with `fireguild llm`; what is here is the
+# server's default, shared by every organization. Keys come from variables;
+# keys added in the panel are sealed with FIREGUILD_SECRET_KEY.
+# llm:
+#   providers:
+#     - name: openrouter              # many models with one key
+#       preset: openrouter            # openai, anthropic, gemini, openrouter, ollama, custom
+#       api_key_env: OPENROUTER_API_KEY
+#     - name: claude
+#       preset: anthropic
+#       api_key_env: ANTHROPIC_API_KEY
+#     - name: ollama                  # open models (Llama, Qwen) on your server
+#       preset: ollama
+#       base_url: http://ollama:11434/v1
+#   tasks:                            # first choice first; the next answers when one fails
+#     summarize:
+#       - {provider: ollama, model: "llama3.1:8b"}
+#       - {provider: openrouter, model: meta-llama/llama-3.1-70b-instruct}
+#     extract:
+#       - {provider: claude, model: claude-haiku-5-5, price_in: 1, price_out: 5}
+#     contradictions:
+#       - {provider: claude, model: claude-haiku-5-5, price_in: 1, price_out: 5}
