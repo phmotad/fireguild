@@ -125,6 +125,11 @@ Daily consolidation (a model proposes knowledge from each day's notes, sessions 
   fireguild consolidate run  -org o [-day YYYY-MM-DD] [-force]   yesterday by default; -force runs a day again
   fireguild consolidate runs -org o
 
+Weekly curation (stale code, unused knowledge, rules to promote, merges and contradictions)
+  fireguild curate run       -org o [-force]   this week's run; -force runs it again
+  fireguild curate runs      -org o
+  fireguild curate proposals -org o            open proposals (decide them in the panel: Memory → Review)
+
 Git webhooks (merged pull requests become pr_summary memory)
   fireguild webhooks enable     -org o -provider github|gitlab|azure   prints the address and a new secret
   fireguild webhooks token      -org o -provider p [-key-env VAR]      API token to list changed files; no VAR removes it

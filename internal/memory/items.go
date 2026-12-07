@@ -3,7 +3,6 @@ package memory
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -18,27 +17,7 @@ type querier interface {
 const itemColumns = `id, org, project, team, owner, layer, kind, status, visibility, title, body, provenance, confidence, day,
 	created_by, created_at, updated_at, last_verified_at, retrieved_count, useful_count, version, superseded_by`
 
-func scanItem(sc interface{ Scan(...any) error }) (Item, error) {
-	var it Item
-	var prov []byte
-	var created, updated int64
-	var verified sql.NullInt64
-	err := sc.Scan(&it.ID, &it.Org, &it.Project, &it.Team, &it.Owner, &it.Layer, &it.Kind, &it.Status, &it.Visibility,
-		&it.Title, &it.Body, &prov, &it.Confidence, &it.Day, &it.CreatedBy, &created, &updated, &verified,
-		&it.RetrievedCount, &it.UsefulCount, &it.Version, &it.SupersededBy)
-	if err != nil {
-		return it, err
-	}
-	if len(prov) > 0 {
-		if err := json.Unmarshal(prov, &it.Provenance); err != nil {
-			return it, err
-		}
-	}
-	it.CreatedAt = fromUnix(sql.NullInt64{Int64: created, Valid: true})
-	it.UpdatedAt = fromUnix(sql.NullInt64{Int64: updated, Valid: true})
-	it.LastVerifiedAt = fromUnix(verified)
-	return it, nil
-}
+func scanItem(sc interface{ Scan(...any) error }) (Item, error) { return scanItemWith(sc) }
 
 func getItem(ctx context.Context, q querier, id string, lock bool) (Item, error) {
 	query := `SELECT ` + itemColumns + ` FROM memory_items WHERE id = $1`

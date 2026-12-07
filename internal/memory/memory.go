@@ -226,6 +226,26 @@ type Config struct {
 	// the previous day is consolidated into draft knowledge (default 3);
 	// -1 turns the daily run off.
 	ConsolidationHour *int `yaml:"consolidation_hour"`
+	// CurationWeekday is the day of the weekly curation (default monday,
+	// at ConsolidationHour, or 3 when that is off); "off" turns it off.
+	CurationWeekday string `yaml:"curation_weekday"`
+}
+
+// Weekday parses a curation weekday: ok is false for "off".
+func Weekday(name string) (day time.Weekday, ok bool, err error) {
+	switch n := strings.ToLower(strings.TrimSpace(name)); n {
+	case "":
+		return time.Monday, true, nil
+	case "off":
+		return 0, false, nil
+	default:
+		for d := time.Sunday; d <= time.Saturday; d++ {
+			if strings.ToLower(d.String()) == n {
+				return d, true, nil
+			}
+		}
+	}
+	return 0, false, fmt.Errorf("memory curation_weekday must be a day of the week (monday) or off, got %q", name)
 }
 
 // Limits of the write gate.
@@ -284,6 +304,9 @@ func New(db *sql.DB, cfg Config, embedder embed.Embedder, log *slog.Logger) (*Se
 	}
 	if h := cfg.ConsolidationHour; h != nil && (*h < -1 || *h > 23) {
 		return nil, fmt.Errorf("memory consolidation_hour must be 0 to 23, or -1 for off")
+	}
+	if _, _, err := Weekday(cfg.CurationWeekday); err != nil {
+		return nil, err
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)

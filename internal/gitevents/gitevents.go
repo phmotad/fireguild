@@ -442,6 +442,9 @@ func (s *Service) process(ctx context.Context, org string, id int64) error {
 	if res.Outcome == memory.Duplicate {
 		notes = append(notes, "the same summary already existed")
 	}
+	if err := s.mem.RecordFileChanges(ctx, org, project, m.URL, fileChanges(files)); err != nil {
+		notes = append(notes, "changed files not kept for the curation: "+err.Error())
+	}
 	// The description is in memory now (masked); the queue keeps only what
 	// lists and links need.
 	m.Body = ""
@@ -449,6 +452,23 @@ func (s *Service) process(ctx context.Context, org string, id int64) error {
 	_, err = s.db.ExecContext(ctx, `UPDATE git_deliveries SET status=$1, project=$2, item_id=$3, note=$4, error='', payload=$5, processed_at=$6 WHERE id=$7`,
 		StatusDone, project, res.Item.ID, trim(strings.Join(notes, "; "), 500), slim, s.now().Unix(), id)
 	return err
+}
+
+// fileChanges are what the weekly curation needs to find knowledge about
+// code that moved: a renamed file counts as its old name, renamed.
+func fileChanges(files []File) []memory.FileChange {
+	out := make([]memory.FileChange, 0, len(files))
+	for _, f := range files {
+		c := memory.FileChange{Path: f.Path, Change: f.Status, Lines: f.Additions + f.Deletions}
+		if f.Status == "renamed" {
+			if f.OldPath == "" {
+				continue
+			}
+			c.Path = f.OldPath
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 func trim(s string, n int) string {

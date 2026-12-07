@@ -196,6 +196,17 @@ func (s *Service) Context(ctx context.Context, p identity.Principal, project str
 			break
 		}
 	}
+	// Knowledge handed to an agent is in use: the weekly curation does not
+	// age it out (retrieved_count stays for search).
+	var used []string
+	for _, r := range append(pack.Rules, pack.Knowledge...) {
+		used = append(used, r.ID)
+	}
+	if len(used) > 0 {
+		if _, err := s.db.ExecContext(ctx, `UPDATE memory_items SET last_retrieved_at = $2 WHERE id = ANY($1)`, used, s.now().Unix()); err != nil {
+			s.log.Warn("could not mark context items as used", "err", err)
+		}
+	}
 	return pack, nil
 }
 

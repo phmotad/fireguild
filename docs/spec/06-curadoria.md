@@ -40,6 +40,17 @@ draft ──aprovação──> active ──sinal de problema──> needs_revie
 
 O curador **só propõe**. Quem aplica é a política de risco abaixo.
 
+*Implementado na v0.3 (`internal/curate`, `internal/memory/curation.go`, painel em Memória → Revisão, `fireguild curate`):*
+
+- **Quando:** uma vez por semana ISO, no dia `memory.curation_weekday` (padrão segunda-feira, `off` desliga), depois de `memory.consolidation_hour` (3h se ela estiver desligada), no fuso da memória. Owners e admins rodam à mão no painel ou com `fireguild curate run`; `-force` roda de novo a mesma semana.
+- **O que lê:** só conhecimento `active` e compartilhado (visibilidade `org` ou `team`). Itens privados nunca entram, e um grupo nunca mistura escopos (projeto, visibilidade e time iguais).
+- **Validade contra o código:** o webhook de git guarda os arquivos que cada PR mergeado removeu, renomeou (pelo nome antigo) ou alterou, com as linhas. Um item que cita um arquivo (`touches_file`) removido ou renomeado depois da última escrita ou verificação, ou alterado em 200 linhas ou mais no total, vai para `needs_review` com o PR no motivo. Sem webhook no projeto, essa verificação não acontece: não há leitura do HEAD.
+- **Envelhecimento:** confiança abaixo de 0,5 e nada em 90 dias (busca, pacote de contexto, verificação ou mudança). Fatos, armadilhas e notas de módulo são arquivados na hora (risco baixo), com "Desfazer" por 30 dias. Decisões e regras viram proposta de risco alto; se o curador descartar, só voltam depois de outros 90 dias.
+- **Promover:** um `gotcha`, `decision` ou `fact` com 3 ou mais sessões, PRs ou notas de trabalho distintas por trás (a própria origem, as duplicatas dobradas e as arestas `derived_from`) gera uma `rule` em rascunho com o mesmo texto, ligada por `derived_from`. Risco alto. A promoção para skill fica para depois.
+- **Consolidar e contradições:** pares por embedding (similaridade 0,85 ou mais no primeiro chunk) e por arquivo citado em comum viram grupos de até 6 itens, no máximo 30 grupos por rodada. Cada grupo vai numa chamada à tarefa `contradictions` (D13), que responde mesclas (só do mesmo tipo) e contradições. Uma mescla vira um item novo em rascunho, ligado por `derived_from`; aprovar ativa esse item, que substitui (`supersedes`) e arquiva os antigos. Uma contradição põe os dois em `needs_review` e os liga com `contradicts`, sem escolher quem vence. O veredito de cada par fica gravado com o hash do texto, e um grupo sem mudança não é pago de novo. Sem modelo, essa etapa é pulada e o resto roda.
+- **Registro:** cada execução guarda itens verificados, propostas, mudanças aplicadas, custo e notas. Cada proposta (aberta ou já aplicada) fica com tipo, risco, itens, rascunho e motivo. Aprovar, descartar e desfazer exigem curar todos os itens da proposta e ficam na auditoria. Quem não cura os itens não vê a proposta.
+- **Ainda não:** o diff antes e depois e a aprovação em lote (nível 4) ficam para a tela de curadoria.
+
 ## 4. Fila de revisão humana (painel)
 
 Cada proposta aparece como um **diff** (antes e depois), com as evidências e os itens afetados.

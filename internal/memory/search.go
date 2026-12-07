@@ -142,7 +142,7 @@ func (s *Service) Search(ctx context.Context, p identity.Principal, q Query) ([]
 	if q.NoCount {
 		return hits, nil
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE memory_items SET retrieved_count = retrieved_count + 1 WHERE id = ANY($1)`, ids); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE memory_items SET retrieved_count = retrieved_count + 1, last_retrieved_at = $2 WHERE id = ANY($1)`, ids, s.now().Unix()); err != nil {
 		s.log.Warn("could not count retrievals", "err", err)
 	}
 	return hits, nil

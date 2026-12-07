@@ -373,4 +373,62 @@ CREATE TABLE consolidation_runs (
 	PRIMARY KEY (org, day)
 );
 `,
+	`
+ALTER TABLE memory_items ADD COLUMN last_retrieved_at BIGINT NOT NULL DEFAULT 0;
+
+CREATE TABLE repo_file_changes (
+	org     TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	project TEXT NOT NULL,
+	path    TEXT NOT NULL,
+	change  TEXT NOT NULL,
+	lines   INT NOT NULL DEFAULT 0,
+	pr_url  TEXT NOT NULL DEFAULT '',
+	at      BIGINT NOT NULL
+);
+CREATE INDEX repo_file_changes_path ON repo_file_changes(org, project, path, at);
+
+CREATE TABLE curation_runs (
+	org         TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	week        TEXT NOT NULL,
+	status      TEXT NOT NULL,
+	checked     INT NOT NULL DEFAULT 0,
+	proposals   INT NOT NULL DEFAULT 0,
+	applied     INT NOT NULL DEFAULT 0,
+	cost        DOUBLE PRECISION NOT NULL DEFAULT 0,
+	note        TEXT NOT NULL DEFAULT '',
+	error       TEXT NOT NULL DEFAULT '',
+	started_by  TEXT NOT NULL DEFAULT '',
+	started_at  BIGINT NOT NULL,
+	finished_at BIGINT NOT NULL DEFAULT 0,
+	PRIMARY KEY (org, week)
+);
+
+CREATE TABLE curation_proposals (
+	id         BIGSERIAL PRIMARY KEY,
+	org        TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	week       TEXT NOT NULL,
+	kind       TEXT NOT NULL,
+	risk       TEXT NOT NULL,
+	status     TEXT NOT NULL,
+	project    TEXT NOT NULL DEFAULT '',
+	items      TEXT[] NOT NULL,
+	draft      TEXT NOT NULL DEFAULT '',
+	reason     TEXT NOT NULL DEFAULT '',
+	created_at BIGINT NOT NULL,
+	decided_by TEXT NOT NULL DEFAULT '',
+	decided_at BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX curation_proposals_open ON curation_proposals(org, status, created_at);
+
+CREATE TABLE curation_pairs (
+	org       TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	a         TEXT NOT NULL,
+	b         TEXT NOT NULL,
+	hash_a    TEXT NOT NULL,
+	hash_b    TEXT NOT NULL,
+	verdict   TEXT NOT NULL,
+	judged_at BIGINT NOT NULL,
+	PRIMARY KEY (org, a, b)
+);
+`,
 }

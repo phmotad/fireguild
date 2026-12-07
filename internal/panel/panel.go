@@ -16,6 +16,7 @@ import (
 
 	"github.com/phmotad/fireguild/internal/audit"
 	"github.com/phmotad/fireguild/internal/consolidate"
+	"github.com/phmotad/fireguild/internal/curate"
 	"github.com/phmotad/fireguild/internal/gitevents"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/llm"
@@ -47,6 +48,8 @@ type Panel struct {
 	Git *gitevents.Service
 	// Consolidation proposes knowledge each day; nil hides its controls.
 	Consolidation *consolidate.Service
+	// Curation reviews the knowledge each week; nil hides its controls.
+	Curation *curate.Service
 	// EvalPrincipal gives the eyes reference cases search with.
 	EvalPrincipal func(org string) func(user string) (identity.Principal, error)
 }
@@ -279,7 +282,7 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 		v["MemoryOn"] = q.pn.Memory != nil
 		v["LLMOn"] = q.pn.LLM != nil
 		v["GitOn"] = q.pn.Git != nil
-		v["MemoryPending"] = len(q.reviewQueue()) + len(q.suggestions())
+		v["MemoryPending"] = len(q.reviewQueue()) + len(q.suggestions()) + len(q.curation())
 	}
 	return writePage(q.w, http.StatusOK, page, v)
 }

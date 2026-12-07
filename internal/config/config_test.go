@@ -36,7 +36,7 @@ func TestExample(t *testing.T) {
 	}
 	m := c.Memory
 	if m.Embeddings.Model != "text-embedding-3-small" || m.NearDuplicate != 0.92 || m.Timezone != "America/Sao_Paulo" ||
-		m.Redact == nil || !m.Redact.CPF || m.Weights == nil || m.Weights.Graph != 0.5 || m.ConsolidationHour == nil || *m.ConsolidationHour != 3 {
+		m.Redact == nil || !m.Redact.CPF || m.Weights == nil || m.Weights.Graph != 0.5 || m.ConsolidationHour == nil || *m.ConsolidationHour != 3 || m.CurationWeekday != "monday" {
 		t.Fatalf("parsed %+v", m)
 	}
 	l := c.LLM

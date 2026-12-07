@@ -88,6 +88,25 @@ const memoryTemplates = `
 <div><label for="cd">Day</label><input id="cd" name="day" type="text" value="{{$d.Yesterday}}" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"></div>
 <div style="flex:2"><label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:28px 0 0"><input type="checkbox" name="force"> Run again if it already ran</label></div>
 <button class="primary" type="submit">Run now</button></form>{{end}}
+{{if $d.CurationOn}}<h2>Weekly curation</h2>
+<p class="muted">{{if $d.Schedule}}{{$d.Schedule}} (memory time zone){{else}}The weekly run is off on this server (memory.curation_weekday: off){{end}}: the curation flags knowledge about files that merged pull requests removed or changed a lot, archives what nobody used in 90 days with low confidence, proposes rules from knowledge seen in 3 or more sessions or pull requests, and asks a model (task <em>contradictions</em> in Models) to merge items that repeat and flag items that disagree. It only proposes: merges, rules and archiving decisions wait for you.</p>
+{{if $d.Curation}}<table><tr><th>Proposal</th><th>Risk</th><th>Items</th><th>Proposed</th><th></th></tr>
+{{range $d.Curation}}<tr><td><strong>{{.Kind}}</strong><br><span class="muted">{{.Reason}}</span></td><td><span class="badge{{if eq .Risk "high"}} high{{end}}">{{.Risk}}</span></td>
+<td>{{range .Refs}}<a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a> <span class="badge {{statusClass .Status}}">{{.Status}}</span><br>{{end}}</td>
+<td>{{with .DraftItem}}<a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Kind}}: {{.Title}}</a>{{else}}<span class="muted">—</span>{{end}}</td>
+<td style="white-space:nowrap"><form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="approve"><input type="hidden" name="id" value="{{.ID}}"><button class="small primary" type="submit">Approve</button></form>
+<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="dismiss"><input type="hidden" name="id" value="{{.ID}}"><button class="small" type="submit">Dismiss</button></form></td></tr>{{end}}</table>
+{{else}}<div class="card muted">No curation proposal waits for you.</div>{{end}}
+{{if $d.Changed}}<h3>Changed by the curation</h3><table><tr><th>Change</th><th>Items</th><th>When</th><th></th></tr>
+{{range $d.Changed}}<tr><td><strong>{{.Kind}}</strong><br><span class="muted">{{.Reason}}</span></td>
+<td>{{range .Refs}}<a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a> <span class="badge {{statusClass .Status}}">{{.Status}}</span><br>{{end}}</td><td style="white-space:nowrap">{{date .CreatedAt}}{{if ne .DecidedBy "curation"}}<br><span class="muted">approved by {{.DecidedBy}}</span>{{end}}</td>
+<td>{{if .Undo}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="undo"><input type="hidden" name="id" value="{{.ID}}"><button class="small" type="submit">Undo</button></form>{{end}}</td></tr>{{end}}</table>{{end}}
+{{if $.Admin}}{{if $d.CurationRuns}}<table><tr><th>Week</th><th>Status</th><th>Checked</th><th>Proposed</th><th>Applied</th><th>Cost</th><th>Note</th></tr>
+{{range $d.CurationRuns}}<tr><td>{{.Week}}</td><td><span class="badge{{if eq .Status "done"}} ok{{else if eq .Status "failed"}} high{{end}}">{{.Status}}</span></td><td>{{.Checked}}</td><td>{{.Proposals}}</td><td>{{.Applied}}</td><td>US$ {{money .Cost}}</td>
+<td class="muted">{{.Note}}{{if .Error}} {{.Error}}{{end}}{{if .StartedBy}} (asked by {{.StartedBy}}){{end}}</td></tr>{{end}}</table>{{end}}
+<form method="post" class="card inline">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="curate">
+<div style="flex:2"><label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:28px 0 0"><input type="checkbox" name="force"> Run again if it already ran this week</label></div>
+<button class="primary" type="submit">Curate now</button></form>{{end}}{{end}}
 {{template "foot"}}{{end}}
 
 {{define "memory-eval"}}{{template "head" .}}{{$d := .D}}

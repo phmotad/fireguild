@@ -36,6 +36,7 @@ catalog_ttl: 5s
 #   near_duplicate: 0.92              # similarity that holds a new item as a draft
 #   timezone: America/Sao_Paulo       # when a working-notes day starts
 #   consolidation_hour: 3             # after this local hour, yesterday becomes draft knowledge; -1 off
+#   curation_weekday: monday          # weekly curation (stale code, unused items, merges, contradictions); off to turn it off
 #   redact:                           # secrets are always masked
 #     cpf: true
 #     emails: false

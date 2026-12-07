@@ -71,7 +71,8 @@ func setup(t *testing.T) *env {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/pulls/42/files"):
 			io.WriteString(w, `[{"filename":"pay/client.go","status":"modified","additions":30,"deletions":4,"patch":"@@ -1 +1 @@\n+retry(backoff)"},
-				{"filename":"pay/client_test.go","status":"added","additions":50,"deletions":0}]`)
+				{"filename":"pay/client_test.go","status":"added","additions":50,"deletions":0},
+				{"filename":"pay/gateway.go","previous_filename":"pay/old_gateway.go","status":"renamed"}]`)
 		case strings.HasSuffix(r.URL.Path, "/merge_requests/7/diffs"):
 			io.WriteString(w, `[{"old_path":"db/migrate.sql","new_path":"db/migrate.sql","new_file":true,"diff":"+CREATE TABLE x;\n+CREATE INDEX y;"}]`)
 		case strings.HasSuffix(r.URL.Path, "/pullRequests/9/iterations"):
@@ -176,11 +177,25 @@ func TestGitHubMerge(t *testing.T) {
 	if it.Item.Kind != "pr_summary" || it.Item.Layer != "episodic" || it.Item.Project != "site" || it.Item.Status != "active" ||
 		it.Item.Title != "site#42: Retry payments" || !strings.Contains(it.Item.Body, "Adds retries") ||
 		!strings.Contains(it.Item.Body, "`eng-123-retry` → `main`") || !strings.Contains(it.Item.Body, "2 files, +80 −4") ||
-		pv.CardID != "ENG-123" || pv.PRURL != "https://github.com/acme/site/pull/42" || len(pv.Files) != 2 || pv.CommitSHA == "" {
+		pv.CardID != "ENG-123" || pv.PRURL != "https://github.com/acme/site/pull/42" || len(pv.Files) != 3 || pv.CommitSHA == "" {
 		t.Fatalf("item: %+v", it.Item)
 	}
 	if len(it.Edges) == 0 {
 		t.Fatalf("no links to files, PR or card: %+v", it.Edges)
+	}
+	// The curation learns which files moved: a rename under its old name,
+	// nothing for added files.
+	var changes []string
+	rows, err := e.st.DB().Query(`SELECT path || ':' || change || ':' || lines FROM repo_file_changes WHERE org = 'acme' AND project = 'site' ORDER BY path`)
+	must(t, err)
+	for rows.Next() {
+		var c string
+		must(t, rows.Scan(&c))
+		changes = append(changes, c)
+	}
+	rows.Close()
+	if strings.Join(changes, " ") != "pay/client.go:modified:34 pay/old_gateway.go:renamed:0" {
+		t.Fatalf("file changes: %v", changes)
 	}
 }
 

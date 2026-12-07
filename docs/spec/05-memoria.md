@@ -179,6 +179,6 @@ Os nomes seguem o código (D3). Exigem os escopos `memory:read` (leitura) e `mem
 | PR mergeado | Resumir o diff e a descrição, ligar a card e arquivos | `pr_summary` (episódico, `active`) |
 | Fim de sessão | Resumir a sessão a partir dos eventos | `session` (episódico, `active`) |
 | Diário (horário configurável) | Ler a memória de trabalho e os episódios do dia, extrair decisões, gotchas e regras candidatas | Propostas semânticas (`draft`) que vão para a curadoria |
-| Semanal | Curadoria completa (06) | Propostas de mesclar, arquivar e promover |
+| Semanal | Curadoria (06, nível 3): código que mudou, envelhecimento, promoção, mesclas e contradições | Propostas de mesclar, arquivar e promover, e itens em `needs_review` |
 
 O LLM usado na consolidação é escolhido por cada organização (D13): provedor e modelos por tarefa, em ordem, com orçamento mensal e a opção de mandar texto só para modelos locais. Cada chamada registra tokens e custo, vistos no painel em Modelos. Sem LLM configurado, a ingestão, a busca e a curadoria determinística continuam funcionando, e só a extração semântica fica desligada.

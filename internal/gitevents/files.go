@@ -19,7 +19,8 @@ var normalizeRepo = store.NormalizeRepo
 // File is one changed file of a merged pull request.
 type File struct {
 	Path      string `json:"path"`
-	Status    string `json:"status,omitempty"` // added, modified, removed, renamed
+	OldPath   string `json:"old_path,omitempty"` // before a rename
+	Status    string `json:"status,omitempty"`   // added, modified, removed, renamed
 	Additions int    `json:"additions,omitempty"`
 	Deletions int    `json:"deletions,omitempty"`
 	Patch     string `json:"-"`
@@ -69,6 +70,7 @@ func (s *Service) files(ctx context.Context, m MergedPR, token string) ([]File, 
 	case GitHub:
 		var out []struct {
 			Filename  string `json:"filename"`
+			Previous  string `json:"previous_filename"`
 			Status    string `json:"status"`
 			Additions int    `json:"additions"`
 			Deletions int    `json:"deletions"`
@@ -79,7 +81,7 @@ func (s *Service) files(ctx context.Context, m MergedPR, token string) ([]File, 
 		}
 		files := make([]File, 0, len(out))
 		for _, f := range out {
-			files = append(files, File{Path: f.Filename, Status: f.Status, Additions: f.Additions, Deletions: f.Deletions, Patch: f.Patch})
+			files = append(files, File{Path: f.Filename, OldPath: f.Previous, Status: f.Status, Additions: f.Additions, Deletions: f.Deletions, Patch: f.Patch})
 		}
 		return files, nil
 	case GitLab:
@@ -106,7 +108,11 @@ func (s *Service) files(ctx context.Context, m MergedPR, token string) ([]File, 
 				st = "renamed"
 			}
 			add, del := countLines(f.Diff)
-			files = append(files, File{Path: firstNonEmpty(f.NewPath, f.OldPath), Status: st, Additions: add, Deletions: del, Patch: f.Diff})
+			old := ""
+			if f.Renamed {
+				old = f.OldPath
+			}
+			files = append(files, File{Path: firstNonEmpty(f.NewPath, f.OldPath), OldPath: old, Status: st, Additions: add, Deletions: del, Patch: f.Diff})
 		}
 		return files, nil
 	case Azure:
@@ -125,8 +131,9 @@ func (s *Service) files(ctx context.Context, m MergedPR, token string) ([]File, 
 		base, _, _ := strings.Cut(m.FilesAPI, "?")
 		var ch struct {
 			Entries []struct {
-				Type string `json:"changeType"`
-				Item struct {
+				Type     string `json:"changeType"`
+				Original string `json:"originalPath"`
+				Item     struct {
 					Path     string `json:"path"`
 					IsFolder bool   `json:"isFolder"`
 				} `json:"item"`
@@ -141,7 +148,7 @@ func (s *Service) files(ctx context.Context, m MergedPR, token string) ([]File, 
 				continue
 			}
 			st := map[string]string{"add": "added", "delete": "removed", "rename": "renamed"}[strings.Split(e.Type, ",")[0]]
-			files = append(files, File{Path: strings.TrimPrefix(e.Item.Path, "/"), Status: firstNonEmpty(st, "modified")})
+			files = append(files, File{Path: strings.TrimPrefix(e.Item.Path, "/"), OldPath: strings.TrimPrefix(e.Original, "/"), Status: firstNonEmpty(st, "modified")})
 		}
 		return files, nil
 	}
