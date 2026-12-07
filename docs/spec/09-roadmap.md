@@ -38,6 +38,7 @@ As ferramentas MCP têm nomes em inglês (`skills_list`, `skills_search`, `skill
 ## v0.3: Episódica, consolidação e curadoria
 
 - Provedores e modelos de linguagem por organização (D13). *Feito:* OpenAI, Claude, Gemini, OpenRouter, Ollama e servidores compatíveis; modelos por tarefa com fallback; chaves seladas; orçamento, só local e embeddings por organização; tela Modelos no painel e `fireguild llm`.
+- Distribuição: imagem pública multi-arquitetura em `ghcr.io/phmotad/fireguild` (CI publica `edge` a cada push no `main` e a versão a cada tag), binários do CLI nas releases, compose de deploy com a imagem e Ollama opcional, guia de self-host. *Feito, falta o primeiro push ao GitHub.*
 - Webhooks de git, com `pr_summary` no merge.
 - Consolidação diária e curadoria semanal (06, níveis 2 a 4).
 - Validação contra o código (arquivo ou símbolo removido).

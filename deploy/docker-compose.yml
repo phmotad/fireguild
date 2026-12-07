@@ -1,16 +1,31 @@
-# Production-style deploy on a VPS: Caddy terminates TLS, FireGuild and
-# Postgres stay private. Copy .env.example to .env and fill it in first.
-# Administer with: docker compose exec fireguild fireguild <command>
+# FireGuild on your own server, from the public image.
+#
+#   cp .env.example .env      # fill in the domain and the two secrets
+#   docker compose up -d
+#   docker compose exec fireguild fireguild init -user you -name "Your Name"
+#
+# Caddy gets a TLS certificate for FIREGUILD_DOMAIN by itself (ports 80 and
+# 443 open, DNS pointing here). FireGuild and Postgres stay private.
+# Open models on this server: docker compose --profile ollama up -d
+# Build from source instead of pulling: docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 services:
   fireguild:
-    build: ..
+    image: ghcr.io/phmotad/fireguild:${FIREGUILD_VERSION:-latest}
     restart: unless-stopped
     environment:
-      FIREGUILD_PUBLIC_URL: https://${FIREGUILD_DOMAIN}
+      FIREGUILD_PUBLIC_URL: https://${FIREGUILD_DOMAIN:?set FIREGUILD_DOMAIN in .env}
       FIREGUILD_TRUST_PROXY: "true"
       FIREGUILD_DATABASE_URL: postgres://fireguild:${POSTGRES_PASSWORD}@postgres:5432/fireguild?sslmode=disable
+      FIREGUILD_SECRET_KEY: ${FIREGUILD_SECRET_KEY:?set FIREGUILD_SECRET_KEY in .env}
+      # Keys of the server's default providers (llm: in fireguild.yaml), if any.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      FIREGUILD_EMBEDDINGS_API_KEY: ${FIREGUILD_EMBEDDINGS_API_KEY:-}
     volumes:
       - fireguild-data:/srv/data
+      # Optional server configuration (memory, default models, git remotes):
+      # - ./fireguild.yaml:/srv/fireguild.yaml:ro
     expose: ["8080"]
     depends_on:
       postgres:
@@ -42,7 +57,19 @@ services:
       - caddy-data:/data
     depends_on: [fireguild]
 
+  # Open models (Llama, Qwen, Mistral) on this server. In the panel, add a
+  # provider "Ollama" with the address http://ollama:11434/v1, then pull the
+  # models: docker compose exec ollama ollama pull llama3.1:8b
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ollama]
+    restart: unless-stopped
+    volumes:
+      - ollama-data:/root/.ollama
+    expose: ["11434"]
+
 volumes:
   fireguild-data:
   postgres-data:
   caddy-data:
+  ollama-data:

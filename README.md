@@ -4,9 +4,23 @@
 
 Projeto open source pessoal. Ele não pertence a nenhuma empresa nem é derivado de produto de empresa.
 
-> Estado: especificação (rascunho de 06/12/2026). Ainda não há código. Licença: [MIT](LICENSE). Servidor em Go.
+> Estado: v0.3 em desenvolvimento (skills, memória do time, painel e modelos de linguagem funcionando). Licença: [MIT](LICENSE). Servidor em Go, imagem pública em `ghcr.io/phmotad/fireguild`.
 >
-> Esta especificação está em português, como documento de trabalho. O código e a documentação pública serão em inglês, com README também em pt-BR (ver D3).
+> A documentação está em português, como documento de trabalho. O código é em inglês, e a documentação pública terá versão em inglês (ver D3).
+
+**Por que existe, para que serve e o que resolve:** [docs/por-que-fireguild.md](docs/por-que-fireguild.md). **Subir no seu servidor:** [docs/self-host.md](docs/self-host.md).
+
+## Subindo em 5 comandos
+
+```sh
+mkdir fireguild && cd fireguild
+for f in docker-compose.yml Caddyfile .env.example; do curl -fsSLO https://raw.githubusercontent.com/phmotad/fireguild/main/deploy/$f; done
+cp .env.example .env            # domínio, senha do Postgres e chave mestra (openssl rand -hex 32)
+docker compose up -d            # FireGuild + Postgres/pgvector + Caddy com HTTPS
+docker compose exec fireguild fireguild init -user voce -name "Seu Nome"
+```
+
+Depois, `docker compose exec fireguild fireguild users invite -user voce` gera o link para definir a senha e entrar no painel. Modelos abertos no próprio servidor: `docker compose --profile ollama up -d`. O passo a passo completo, com backup, atualização e problemas comuns, está em [docs/self-host.md](docs/self-host.md).
 
 ## Problema
 
@@ -44,7 +58,7 @@ Um servidor que a organização hospeda (self-host) ou contrata como serviço:
 
 ## Onde roda
 
-O FireGuild é um **servidor**. A organização sobe numa VPS ou num servidor próprio (`docker compose up`: hub + Postgres), e o time inteiro conecta pela URL dele. Cada pessoa autentica com a própria conta, e todos os agentes falam com o mesmo endpoint.
+O FireGuild é um **servidor**. A organização sobe numa VPS ou num servidor próprio (`docker compose up` com a imagem pública: hub + Postgres + Caddy), e o time inteiro conecta pela URL dele. Cada pessoa autentica com a própria conta, e todos os agentes falam com o mesmo endpoint.
 
 ## Memória completa no próprio hub
 
@@ -74,9 +88,9 @@ Os agentes usam a memória pelas ferramentas `session_context`, `memory_search`,
 
 No painel, **Memória** mostra o que o time sabe, com busca, histórico, feedback e a fila de revisão de quem cura. A qualidade da busca é medida por um **conjunto de referência**: perguntas reais e os itens que deveriam responder, que entram sozinhas quando alguém marca um item como útil para uma pergunta. `fireguild eval run -org acme` mede hit@5 e MRR e compara com a rodada anterior (detalhes em [06](docs/spec/06-curadoria.md)).
 
-### Primeiros passos
+### Primeiros passos (compilando)
 
-O hub precisa de um Postgres 17 com `pgvector`. Para testar na sua máquina:
+Para desenvolver ou testar sem Docker para o hub, ele precisa de um Postgres 17 com `pgvector`:
 
 ```sh
 docker run -d --name fireguild-pg -p 127.0.0.1:5432:5432 \
@@ -98,7 +112,7 @@ go build -o fireguild ./cmd/fireguild
 ./fireguild serve                                    # painel em http://localhost:8080/panel/
 ```
 
-Atrás de um proxy, defina `public_url` (ou `FIREGUILD_PUBLIC_URL=https://guild.exemplo.com`) para o issuer e o recurso do OAuth saírem com o endereço público. `fireguild help` lista todos os comandos. Numa VPS, use [deploy/](deploy) (Caddy com TLS automático, FireGuild e Postgres) e administre com `docker compose exec fireguild fireguild <comando>`.
+Atrás de um proxy, defina `public_url` (ou `FIREGUILD_PUBLIC_URL=https://guild.exemplo.com`) para o issuer e o recurso do OAuth saírem com o endereço público. `fireguild help` lista todos os comandos. Numa VPS, use [deploy/](deploy) com a imagem pública (guia em [docs/self-host.md](docs/self-host.md)) e administre com `docker compose exec fireguild fireguild <comando>`.
 
 ### Conectando um agente
 

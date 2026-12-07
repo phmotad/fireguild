@@ -1,0 +1,140 @@
+# Subindo o FireGuild no seu servidor
+
+Este guia sobe o FireGuild numa VPS ou num servidor próprio com a imagem pública `ghcr.io/phmotad/fireguild`, Postgres com pgvector e Caddy com HTTPS automático. Não é preciso compilar nada.
+
+## O que você precisa
+
+- Um servidor Linux com Docker e o plugin Compose (`docker compose version`). Para um time pequeno, 2 vCPU e 4 GB de RAM bastam. Com modelos locais (Ollama), conte com 8 GB ou mais e, de preferência, GPU.
+- Um domínio ou subdomínio (por exemplo `guild.suaempresa.com`) apontando para o IP do servidor.
+- As portas 80 e 443 abertas (o Caddy usa a 80 para obter o certificado).
+
+## 1. Baixe os arquivos de deploy
+
+Você só precisa da pasta [deploy/](../deploy):
+
+```sh
+mkdir fireguild && cd fireguild
+for f in docker-compose.yml Caddyfile .env.example; do
+  curl -fsSLO https://raw.githubusercontent.com/phmotad/fireguild/main/deploy/$f
+done
+cp .env.example .env
+```
+
+(Ou clone o repositório e entre em `deploy/`.)
+
+## 2. Preencha o `.env`
+
+```sh
+FIREGUILD_DOMAIN=guild.suaempresa.com
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+FIREGUILD_SECRET_KEY=$(openssl rand -hex 32)
+FIREGUILD_VERSION=latest
+```
+
+Gere os dois segredos com o `openssl` e cole os valores no arquivo. O compose se recusa a subir sem eles.
+
+- **`POSTGRES_PASSWORD`**: senha do banco, usada pelos dois containers. O banco não é exposto para fora.
+- **`FIREGUILD_SECRET_KEY`**: chave mestra que sela as chaves de API que as organizações cadastram no painel (AES-256-GCM). **Guarde uma cópia fora do servidor e longe dos backups.** Sem ela, as chaves gravadas não abrem e precisam ser cadastradas de novo.
+- **`FIREGUILD_VERSION`**: `latest` é a última versão publicada, `edge` acompanha o branch `main`, e `0.3.0` fixa uma versão. Em produção, prefira fixar.
+
+## 3. Suba
+
+```sh
+docker compose up -d
+docker compose ps                      # os três serviços "running" / "healthy"
+docker compose logs -f fireguild       # "fireguild listening"
+```
+
+Abra `https://guild.suaempresa.com/healthz`: a resposta deve ser `ok`.
+
+## 4. Crie o primeiro administrador
+
+```sh
+docker compose exec fireguild fireguild init -user paulo -name "Paulo Silva"
+docker compose exec fireguild fireguild users invite -user paulo
+```
+
+O segundo comando imprime um link de uso único. Abra-o, defina a sua senha e entre no painel em `https://guild.suaempresa.com/panel/`.
+
+Como superadmin, no painel você cria a organização, convida as pessoas, monta times e projetos e cria tokens. Tudo também existe na CLI: `docker compose exec fireguild fireguild help`.
+
+## 5. Conecte os agentes do time
+
+Cada pessoa instala o binário `fireguild` na própria máquina (baixe da [página de releases](https://github.com/phmotad/fireguild/releases) ou rode `go install github.com/phmotad/fireguild/cmd/fireguild@latest`) e, dentro do repositório do projeto:
+
+```sh
+fireguild setup -server https://guild.suaempresa.com
+```
+
+Isso configura Claude Code e Cursor (use `-clients codex` ou `-clients hermes` para os outros, e `-hooks` para os hooks do Claude Code). Nenhum token vai para arquivo: o agente faz login pelo navegador no primeiro uso.
+
+Sem o binário, configure o cliente MCP à mão: endpoint `https://guild.suaempresa.com/mcp`, com OAuth.
+
+## 6. Modelos de linguagem (opcional)
+
+Sem nenhum modelo configurado, skills, memória e busca por texto já funcionam. Os modelos entram para resumos, extração de conhecimento e busca por vetores.
+
+No painel, em **Modelos** (owners e admins da organização):
+
+1. Adicione um provedor: OpenAI, Anthropic (Claude), Gemini, OpenRouter, Ollama ou qualquer servidor compatível com a API da OpenAI. A chave fica selada com a `FIREGUILD_SECRET_KEY`.
+2. Clique em **Testar** para ver os modelos que ele oferece.
+3. Escolha os modelos de cada tarefa, em ordem de preferência.
+4. Em **Política**, defina o orçamento mensal, se o texto só pode ir para modelos locais e o modelo de embeddings da organização.
+
+### Modelos abertos no próprio servidor
+
+```sh
+docker compose --profile ollama up -d
+docker compose exec ollama ollama pull llama3.1:8b
+docker compose exec ollama ollama pull nomic-embed-text
+```
+
+No painel, adicione o provedor **Ollama** com o endereço `http://ollama:11434/v1`. O texto nunca sai do servidor.
+
+## Configuração avançada
+
+Para memória (fuso, redação de CPF e e-mail, pesos da busca), modelos padrão compartilhados por todas as organizações e repositórios de skills no GitHub, GitLab ou Azure Repos, crie um `fireguild.yaml` ao lado do compose a partir de [examples/fireguild.yaml](../examples/fireguild.yaml) e descomente esta linha do `docker-compose.yml`:
+
+```yaml
+      - ./fireguild.yaml:/srv/fireguild.yaml:ro
+```
+
+Chaves de provedores definidos no arquivo vêm de variáveis, que você coloca no `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` e as outras listadas no `.env.example`).
+
+## Backup
+
+```sh
+docker compose exec fireguild fireguild backup -out /srv/data/backups/fireguild-$(date +%F).tar.gz
+docker compose cp fireguild:/srv/data/backups/fireguild-$(date +%F).tar.gz ./
+```
+
+O arquivo leva o banco, os repositórios de skills, as propostas e a auditoria. Copie-o para fora do servidor e trate-o como segredo (tem hashes de senhas e tokens e as chaves seladas). Agende com o `cron` do servidor.
+
+Para restaurar num servidor novo: suba só o Postgres (`docker compose up -d postgres`), copie o arquivo para dentro do volume e rode `docker compose run --rm fireguild restore -in /srv/data/backups/<arquivo>`. A restauração só escreve num banco vazio. Use a mesma `FIREGUILD_SECRET_KEY` do servidor antigo.
+
+## Atualizando
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+As migrações do banco rodam sozinhas na partida. Faça um backup antes de trocar de versão, e leia as notas da release.
+
+## Compilando a imagem você mesmo
+
+```sh
+git clone https://github.com/phmotad/fireguild && cd fireguild/deploy
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+## Problemas comuns
+
+| Sintoma | Causa provável |
+|---|---|
+| `set FIREGUILD_SECRET_KEY in .env` ao subir | O `.env` não foi preenchido ou não está na mesma pasta do compose |
+| O FireGuild reinicia em loop com erro da chave mestra | A `FIREGUILD_SECRET_KEY` tem menos de 16 caracteres |
+| Certificado não é emitido | O DNS ainda não aponta para o servidor, ou a porta 80 está fechada |
+| O agente não completa o login | O endereço público difere de `FIREGUILD_DOMAIN`; o OAuth usa esse endereço |
+| `pull access denied` na imagem | O pacote ainda não foi publicado ou está privado; use o build local acima |
+| Modelos: "no master key" no painel | O container subiu sem `FIREGUILD_SECRET_KEY` |
