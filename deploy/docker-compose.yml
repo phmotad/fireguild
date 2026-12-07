@@ -68,6 +68,27 @@ services:
       - ollama-data:/root/.ollama
     expose: ["11434"]
 
+  # A local (stdio) MCP server, here the filesystem server reading ./shared,
+  # served to the hub by fireguild bridge: docker compose --profile bridge up -d
+  # In the panel, add an MCP connector with the address http://files:8790/mcp
+  # and, as the organization credential, FILES_BRIDGE_TOKEN. The hub starts
+  # no processes: this container is the server's sandbox.
+  files:
+    build:
+      context: ./bridge
+    profiles: [bridge]
+    restart: unless-stopped
+    command: ["npx", "-y", "@modelcontextprotocol/server-filesystem", "/data"]
+    environment:
+      FIREGUILD_BRIDGE_TOKEN: ${FILES_BRIDGE_TOKEN:-}
+    volumes:
+      - ./shared:/data:ro
+    read_only: true
+    tmpfs: ["/home/node", "/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    expose: ["8790"]
+
 volumes:
   fireguild-data:
   postgres-data:

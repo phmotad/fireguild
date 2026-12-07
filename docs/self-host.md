@@ -128,6 +128,14 @@ Com muitas ferramentas, crie **perfis** na tela Conectores (por exemplo `dev` co
 
 Para uma API HTTP sem servidor MCP, escolha **HTTP API (OpenAPI)** e informe o endereço do documento OpenAPI 3 ou cole o documento. Cada operação vira uma ferramenta, e as chamadas vão só para o endereço base (o primeiro `servers` do documento, ou o que você informar). Pela linha de comando: `fireguild connectors add -org acme -name status -kind openapi -spec openapi.yaml -base-url https://api.exemplo.com/v1`.
 
+Para um servidor MCP local, que roda por linha de comando (stdio), use a ponte. O `docker-compose.yml` traz um exemplo com o servidor de arquivos lendo `./shared`:
+
+1. No `.env`, defina `FILES_BRIDGE_TOKEN` com `openssl rand -hex 32`.
+2. `docker compose --profile bridge up -d`
+3. Em **Conectores**, adicione um MCP com o endereço `http://files:8790/mcp` e, como conta da organização, o mesmo token.
+
+Para outro servidor, troque o `command` do serviço `files` (e a imagem base em `deploy/bridge/Dockerfile`, se ele não for Node). O hub nunca inicia processos: o container da ponte é o isolamento do servidor.
+
 Os agentes veem as ferramentas como `tracker__nome` na próxima sessão. Cada chamada aparece na página do conector. Pela linha de comando: `fireguild connectors add -org acme -name tracker -url https://... -key-env TRACKER_TOKEN`, depois `connectors enable` e `connectors grant`. Com `-auth user` (OAuth) ou `-auth user_key`, cada pessoa conecta a conta no painel; `connectors accounts` lista quem conectou.
 
 ## Configuração avançada

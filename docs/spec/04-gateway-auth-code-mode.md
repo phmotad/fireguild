@@ -103,6 +103,16 @@ Um único endpoint MCP que agrega as ferramentas da organização.
 | Perfis | Conjuntos nomeados de ferramentas (`conector__ferramenta` ou `conector__*`), cadastrados por `owner` e `admin`. A sessão escolhe o perfil com o header `Fireguild-Profile` (ou `?profile=`; `fireguild setup -profile` escreve o header) e lista só as ferramentas dele. Sem perfil, lista todas as concedidas até 40. Um perfil nunca concede nada |
 | Busca | Quando a sessão não lista todas as ferramentas concedidas, ganha `tools_search(query)`, que ordena as ferramentas concedidas por palavras no nome, no título e na descrição, devolve o esquema de cada uma e as acrescenta à lista da sessão (o cliente recebe `tools/list_changed`), e `tools_call(name, arguments)` para clientes que não atualizam a lista |
 
+### Como a v0.4 implementa (fatia 5)
+
+| Peça | Detalhe |
+|---|---|
+| Ponte | `fireguild bridge -- <comando>` inicia o servidor MCP local (stdio) e serve as ferramentas dele em `http://<listen>/mcp`. No hub, ele é um conector MCP comum: o endereço da ponte e, como credencial da organização, o token da ponte. O hub não inicia processos nem recebe o socket do Docker |
+| Token | A ponte exige um token de pelo menos 16 caracteres, lido de `FIREGUILD_BRIDGE_TOKEN` (ou da variável de `-token-env`), comparado em tempo constante. Sem token só em endereço de loopback, com `-insecure-no-token` |
+| Processo | Um processo serve todas as sessões. Se ele sai, a chamada em andamento volta como erro (sem repetir, porque pode ter rodado) e o próximo pedido o inicia de novo, no máximo cinco vezes por minuto. A saída de erro dele vai para o log da ponte. `/healthz` diz se ele está de pé |
+| Ferramentas | A ponte repassa as ferramentas e as relê quando o servidor avisa que mudaram ou quando ele reinicia. Prompts e recursos não passam. No hub valem as regras de sempre: ferramentas novas desligadas, retenção se mudarem, política e concessões |
+| Ambiente | O servidor recebe o ambiente da ponte sem as variáveis `FIREGUILD_*` (chave mestra, banco) e sem o token. O isolamento é de quem opera: o `docker-compose.yml` traz o perfil `bridge` com um container só leitura, sem capabilities, com `no-new-privileges` e a pasta montada só para leitura |
+
 ## Code Mode
 
 O agente escreve **código** que chama as ferramentas, em vez de pedir uma ferramenta por vez. Os dados intermediários ficam no sandbox, e só o resultado volta para o modelo, o que economiza tokens quando há muitas ferramentas ou muitos dados. É o padrão descrito pela Cloudflare (Code Mode) e pela Anthropic (code execution with MCP).

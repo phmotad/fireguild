@@ -46,6 +46,15 @@ Developer machine
       Adds FireGuild to your agents. Without -token-env the agent signs in
       in the browser (OAuth) on first use. Tokens are never written to files.
 
+Local MCP servers (beside the hub, usually in their own container)
+  fireguild bridge [-listen 127.0.0.1:8790] [-token-env FIREGUILD_BRIDGE_TOKEN] [-dir d]
+                   -- <command> [args...]
+      Runs a stdio MCP server and serves its tools at http://<listen>/mcp. Register
+      that address as an MCP connector with the token as the organization
+      credential. The server gets the bridge's environment without FIREGUILD_*
+      variables; it restarts on the next call when it exits.
+      -insecure-no-token accepts requests without the token, on loopback only.
+
 Accounts (instance)
   fireguild users add      -user <id> [-name n] [-email e] [-superadmin]
   fireguild users invite   -user <id> [-ttl 7d]                 link to set the password
@@ -207,6 +216,8 @@ func run(args []string, out io.Writer) error {
 		return admin(out, "init", rest, cmdInit)
 	case "setup":
 		return cmdSetup(out, rest)
+	case "bridge":
+		return cmdBridge(out, rest)
 	case "hook":
 		return cmdHook(os.Stdin, out, os.Stderr, rest)
 	case "backup":

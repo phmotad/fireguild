@@ -54,7 +54,7 @@ Sai em fatias, como a v0.3:
 | 2 | Credencial de cada pessoa: OAuth com o servidor MCP remoto ("Conectar minha conta") ou chave pessoal, guardada selada e renovada pelo hub | Feita |
 | 3 | Conectores OpenAPI: as operações escolhidas viram ferramentas | Feita |
 | 4 | Política por ferramenta (permitida, com aprovação, bloqueada), perfis de ferramentas e `tools_search` | Feita |
-| 5 | MCP local (stdio) pelo `fireguild bridge`, que roda ao lado do hub e o expõe por HTTP | |
+| 5 | MCP local (stdio) pelo `fireguild bridge`, que roda ao lado do hub e o expõe por HTTP | Feita |
 | 6 | Code Mode: protótipo para decidir o runtime (D7), `code_run` e definições TypeScript | |
 | 7 | Hooks de Cursor e Codex | |
 
