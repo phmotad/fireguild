@@ -91,6 +91,8 @@ docker compose exec ollama ollama pull nomic-embed-text
 
 No painel, adicione o provedor **Ollama** com o endereço `http://ollama:11434/v1`. O texto nunca sai do servidor.
 
+Com um modelo na tarefa **extract**, a consolidação diária passa a propor conhecimento a partir das notas, sessões e PRs do dia anterior (depois das 3h no fuso da memória; mude com `memory.consolidation_hour`). As propostas aparecem em Memória → Revisão.
+
 ## Webhooks de git (opcional)
 
 Para que cada PR mergeado vire memória do projeto:

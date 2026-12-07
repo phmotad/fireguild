@@ -74,7 +74,7 @@ const (
 // user, entity.
 var relations = []string{
 	"supersedes", "contradicts", "confirms", "touches_file", "from_commit",
-	"about_card", "from_pr", "authored_by", "mentions_entity", "depends_on", "near_duplicate_of",
+	"about_card", "from_pr", "authored_by", "mentions_entity", "depends_on", "near_duplicate_of", "derived_from",
 }
 
 // ValidRelation reports whether rel is a known relation.
@@ -222,6 +222,10 @@ type Config struct {
 	// EventsRetention is how long raw hook events are kept (default 90
 	// days); session summaries stay.
 	EventsRetention time.Duration `yaml:"events_retention"`
+	// ConsolidationHour is the local hour (0-23, in Timezone) after which
+	// the previous day is consolidated into draft knowledge (default 3);
+	// -1 turns the daily run off.
+	ConsolidationHour *int `yaml:"consolidation_hour"`
 }
 
 // Limits of the write gate.
@@ -277,6 +281,9 @@ func New(db *sql.DB, cfg Config, embedder embed.Embedder, log *slog.Logger) (*Se
 			return nil, fmt.Errorf("memory timezone: %w", err)
 		}
 		s.loc = loc
+	}
+	if h := cfg.ConsolidationHour; h != nil && (*h < -1 || *h > 23) {
+		return nil, fmt.Errorf("memory consolidation_hour must be 0 to 23, or -1 for off")
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)

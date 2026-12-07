@@ -27,6 +27,11 @@ type Input struct {
 	Body       string
 	Provenance Provenance
 	Confidence float64 // default 0.5
+	// Draft keeps the item a draft whatever its evidence: proposals of the
+	// consolidation wait for a person.
+	Draft bool
+	// DerivedFrom are the items it was extracted from (derived_from edges).
+	DerivedFrom []string
 }
 
 // Outcome says what the write gate did.
@@ -112,7 +117,10 @@ func (s *Service) Record(ctx context.Context, p identity.Principal, in Input) (R
 	}
 
 	status := StatusActive
-	if layer == LayerSemantic {
+	if in.Draft {
+		status = StatusDraft
+	}
+	if layer == LayerSemantic && !in.Draft {
 		switch {
 		case !prov.HasEvidence():
 			status = StatusDraft
@@ -158,6 +166,11 @@ func (s *Service) Record(ctx context.Context, p identity.Principal, in Input) (R
 	}
 	if err := provenanceEdges(ctx, tx, it, now.Unix()); err != nil {
 		return res, err
+	}
+	for _, src := range in.DerivedFrom {
+		if err := addEdge(ctx, tx, it.Org, NodeMemory, it.ID, "derived_from", NodeMemory, src, p.UserID, now.Unix()); err != nil {
+			return res, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return res, err

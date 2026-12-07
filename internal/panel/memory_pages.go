@@ -51,6 +51,10 @@ const memoryTemplates = `
 <form class="card" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="feedback">
 <label for="fc">What is wrong or outdated? A curator reads this.</label><textarea id="fc" name="comment" required></textarea>
 <div class="inline" style="margin-top:10px"><button type="submit" name="signal" value="outdated">Outdated</button><button type="submit" name="signal" value="wrong" class="danger">Wrong</button></div></form></div>{{end}}
+{{if $d.CanShare}}<h2>Share</h2><form class="card inline" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="share">
+<div style="flex:3"><p style="margin:0">Only you see this item. Sharing it shows it to {{if $it.Project}}everyone who sees project {{$it.Project}}{{else}}the organization{{end}}{{if $d.Teams}} or to one of your teams{{end}}; as a draft, it waits for a curator's approval.</p></div>
+{{if $d.Teams}}<div><label for="st">With</label><select id="st" name="team"><option value="">{{if $it.Project}}the project{{else}}the organization{{end}}</option>{{range $d.Teams}}<option value="{{.}}">team {{.}}</option>{{end}}</select></div>{{end}}
+<button class="primary" type="submit">Share</button></form>{{end}}
 {{if $d.CanCurate}}<h2>Curate</h2><form class="card inline" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="status">
 <div><label for="cs">Status</label><select id="cs" name="status">{{range $d.Statuses}}<option{{if eq . $it.Status}} selected{{end}}>{{.}}</option>{{end}}</select></div>
 <div style="flex:3"><label for="cr">Reason (kept in the history)</label><input id="cr" name="reason" type="text" required></div><button class="primary" type="submit">Save</button></form>
@@ -70,6 +74,20 @@ const memoryTemplates = `
 {{if $d.Rows}}<table><tr><th>Item</th><th>Kind</th><th>Project</th><th>Status</th><th>Author</th><th>Updated</th></tr>
 {{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a></td><td>{{.Kind}}</td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td><td><span class="badge {{statusClass .Status}}">{{.Status}}</span></td><td>{{.Provenance.Actor}}</td><td style="white-space:nowrap">{{date .UpdatedAt}}</td></tr>{{end}}</table>
 {{else}}<div class="card muted">Nothing waits for you.</div>{{end}}
+{{if $d.Mine}}<h2>Suggested from your notes</h2><p class="muted">The daily consolidation read your working notes and sessions and found these. Only you see them: share the ones worth keeping, so the curators can approve them, and archive the rest.</p>
+<table><tr><th>Item</th><th>Kind</th><th>Project</th><th>Found</th><th></th></tr>
+{{range $d.Mine}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a></td><td>{{.Kind}}</td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td><td style="white-space:nowrap">{{date .CreatedAt}}</td>
+<td style="white-space:nowrap"><form method="post" action="/panel/o/{{$.Org}}/memory/{{.ID}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="share"><button class="small" type="submit">Share</button></form>
+<form method="post" action="/panel/o/{{$.Org}}/memory/{{.ID}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="status"><input type="hidden" name="status" value="archived"><input type="hidden" name="reason" value="not worth keeping"><button class="small danger" type="submit">Archive</button></form></td></tr>{{end}}</table>{{end}}
+{{if $d.ConsolidationOn}}<h2>Daily consolidation</h2>
+<p class="muted">{{if lt $d.Hour 0}}The daily run is off on this server (memory.consolidation_hour: -1).{{else}}Every day after {{$d.Hour}}:00 (memory time zone), a model (task <em>extract</em> in Models) reads the previous day's notes, sessions and merged pull requests and proposes decisions, gotchas, rules and facts as drafts. What comes from a person's private notes is shown to that person first.{{end}}</p>
+{{if $d.Runs}}<table><tr><th>Day</th><th>Status</th><th>Read</th><th>Proposals</th><th>Cost</th><th>Note</th></tr>
+{{range $d.Runs}}<tr><td>{{.Day}}</td><td><span class="badge{{if eq .Status "done"}} ok{{else if eq .Status "failed"}} high{{end}}">{{.Status}}</span></td><td>{{.Sources}} items, {{.Batches}} batches</td><td>{{.Proposals}}</td><td>US$ {{money .Cost}}</td>
+<td class="muted">{{.Note}}{{if .Error}} {{.Error}}{{end}}{{if .StartedBy}} (asked by {{.StartedBy}}){{end}}</td></tr>{{end}}</table>{{end}}
+<form method="post" class="card inline">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="consolidate">
+<div><label for="cd">Day</label><input id="cd" name="day" type="text" value="{{$d.Yesterday}}" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"></div>
+<div style="flex:2"><label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:28px 0 0"><input type="checkbox" name="force"> Run again if it already ran</label></div>
+<button class="primary" type="submit">Run now</button></form>{{end}}
 {{template "foot"}}{{end}}
 
 {{define "memory-eval"}}{{template "head" .}}{{$d := .D}}

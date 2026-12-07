@@ -35,6 +35,7 @@ catalog_ttl: 5s
 #     # local: true                   # the server runs on your machines (for local-only orgs)
 #   near_duplicate: 0.92              # similarity that holds a new item as a draft
 #   timezone: America/Sao_Paulo       # when a working-notes day starts
+#   consolidation_hour: 3             # after this local hour, yesterday becomes draft knowledge; -1 off
 #   redact:                           # secrets are always masked
 #     cpf: true
 #     emails: false

@@ -121,6 +121,10 @@ Language models (per organization; owners and admins also use the panel)
   fireguild llm settings -org o [-budget 50] [-local-only=true] [-embed provider:model|default] [-dimensions n]
   fireguild llm usage    -org o                 this month's calls, tokens and cost
 
+Daily consolidation (a model proposes knowledge from each day's notes, sessions and PRs)
+  fireguild consolidate run  -org o [-day YYYY-MM-DD] [-force]   yesterday by default; -force runs a day again
+  fireguild consolidate runs -org o
+
 Git webhooks (merged pull requests become pr_summary memory)
   fireguild webhooks enable     -org o -provider github|gitlab|azure   prints the address and a new secret
   fireguild webhooks token      -org o -provider p [-key-env VAR]      API token to list changed files; no VAR removes it
@@ -280,7 +284,7 @@ type handler func(*env) error
 var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "role", "team", "project",
 	"description", "visibility", "default-role", "add", "remove", "subject", "scopes", "ttl", "id", "status", "note", "out",
 	"query", "expect", "in", "weights",
-	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions", "provider"}
+	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions", "provider", "day"}
 
 func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}
@@ -298,6 +302,7 @@ func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e.bools["strict"] = e.fs.Bool("strict", false, "")
 	e.bools["local"] = e.fs.Bool("local", false, "")
 	e.bools["local-only"] = e.fs.Bool("local-only", false, "")
+	e.bools["force"] = e.fs.Bool("force", false, "")
 	e.multi["repo"] = &multiFlag{}
 	e.fs.Var(e.multi["repo"], "repo", "")
 	e.fs.SetOutput(io.Discard)

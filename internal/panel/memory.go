@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"sort"
@@ -83,7 +84,8 @@ func (q *req) reviewQueue() []memory.Item {
 	}
 	var out []memory.Item
 	for _, it := range items {
-		if memory.CanCurate(q.p, it) && it.Layer != memory.LayerWorking {
+		// A private item waits for its owner to share it, not for a curator.
+		if memory.CanCurate(q.p, it) && it.Layer != memory.LayerWorking && it.Visibility != memory.VisibilityPrivate {
 			out = append(out, it)
 		}
 	}
@@ -94,7 +96,68 @@ func (pn *Panel) memoryReview(q *req) error {
 	if err := q.memoryOn(); err != nil {
 		return err
 	}
-	return q.render("memory-review", "Memory review", "memory-review", map[string]any{"Rows": q.reviewQueue()})
+	data := map[string]any{"Rows": q.reviewQueue(), "Mine": q.suggestions(), "Teams": q.p.TeamNames()}
+	if pn.Consolidation != nil && q.admin() {
+		runs, err := pn.Consolidation.Runs(q.r.Context(), q.org, 7)
+		if err != nil {
+			return err
+		}
+		data["Runs"], data["Hour"], data["Yesterday"] = runs, pn.Consolidation.Hour(), pn.Consolidation.Yesterday()
+		data["ConsolidationOn"] = true
+	}
+	return q.render("memory-review", "Memory review", "memory-review", data)
+}
+
+// suggestions are the person's private drafts: what the daily consolidation
+// found in their own notes and sessions, for them to share or discard.
+func (q *req) suggestions() []memory.Item {
+	if q.pn.Memory == nil {
+		return nil
+	}
+	items, err := q.pn.Memory.List(q.r.Context(), q.p, memory.Filter{Statuses: []string{memory.StatusDraft}, Limit: 200})
+	if err != nil {
+		return nil
+	}
+	var out []memory.Item
+	for _, it := range items {
+		if it.Visibility == memory.VisibilityPrivate && it.Owner == q.user.ID && it.Layer == memory.LayerSemantic {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// memoryReviewAction runs a consolidation now (admins) or acts on one of
+// the person's suggestions.
+func (pn *Panel) memoryReviewAction(q *req) error {
+	if err := q.memoryOn(); err != nil {
+		return err
+	}
+	back := "/panel/o/" + q.org + "/memory-review"
+	switch q.form("action") {
+	case "consolidate":
+		if pn.Consolidation == nil || !q.admin() {
+			return errForbidden
+		}
+		day := q.form("day")
+		if day == "" {
+			day = pn.Consolidation.Yesterday()
+		}
+		force := q.form("force") == "on"
+		if err := q.record("memory.consolidate", day, map[string]any{"force": force}); err != nil {
+			return err
+		}
+		// Model calls can take minutes: the run goes on after the answer.
+		run, err := pn.Consolidation.Claim(q.r.Context(), q.org, day, q.user.ID, force)
+		if err != nil {
+			return q.back(back, err)
+		}
+		go pn.Consolidation.Finish(context.Background(), run)
+		q.flash("ok:Consolidation of " + day + " started. Reload to see the result.")
+		http.Redirect(q.w, q.r, back, http.StatusSeeOther)
+		return nil
+	}
+	return q.back(back, errBadForm)
 }
 
 func (pn *Panel) memoryShow(q *req) error {
@@ -111,6 +174,8 @@ func (pn *Panel) memoryShow(q *req) error {
 	}
 	return q.render("memory-item", d.Item.Title, "memory", map[string]any{
 		"D": d, "CanCurate": memory.CanCurate(q.p, d.Item), "Own": d.Item.CreatedBy == q.user.ID,
+		"CanShare": d.Item.Visibility == memory.VisibilityPrivate && d.Item.Owner == q.user.ID && d.Item.Layer != memory.LayerWorking,
+		"Teams":    q.p.TeamNames(),
 		"Statuses": []string{memory.StatusActive, memory.StatusNeedsReview, memory.StatusArchived},
 	})
 }
@@ -135,6 +200,15 @@ func (pn *Panel) memoryAction(q *req) error {
 			return nil
 		}
 		return q.done(back, "Flagged for review.", "memory.flag", id, map[string]any{"signal": signal, "status": it.Status})
+	case "share":
+		vis, team := memory.VisibilityOrg, ""
+		if t := q.form("team"); t != "" {
+			vis, team = memory.VisibilityTeam, t
+		}
+		if _, err := pn.Memory.Share(ctx, q.p, id, vis, team); err != nil {
+			return q.back(back, err)
+		}
+		return q.done(back, "Shared: the curators of its scope review it now.", "memory.share", id, map[string]any{"visibility": vis, "team": team})
 	case "status":
 		status := q.form("status")
 		if _, err := pn.Memory.SetStatus(ctx, q.p, id, status, q.form("reason")); err != nil {

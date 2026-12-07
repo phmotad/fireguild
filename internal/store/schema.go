@@ -354,4 +354,23 @@ CREATE TABLE git_deliveries (
 CREATE INDEX git_deliveries_queue ON git_deliveries(status, next_at);
 CREATE INDEX git_deliveries_org ON git_deliveries(org, received_at);
 `,
+	// 8: the daily consolidation of each organization's memory, one run
+	// per local day (docs/spec/05-memoria.md, consolidation).
+	`
+CREATE TABLE consolidation_runs (
+	org         TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,
+	day         TEXT NOT NULL,
+	status      TEXT NOT NULL,
+	sources     INT NOT NULL DEFAULT 0,
+	batches     INT NOT NULL DEFAULT 0,
+	proposals   INT NOT NULL DEFAULT 0,
+	cost        DOUBLE PRECISION NOT NULL DEFAULT 0,
+	note        TEXT NOT NULL DEFAULT '',
+	error       TEXT NOT NULL DEFAULT '',
+	started_by  TEXT NOT NULL DEFAULT '',
+	started_at  BIGINT NOT NULL,
+	finished_at BIGINT NOT NULL DEFAULT 0,
+	PRIMARY KEY (org, day)
+);
+`,
 }

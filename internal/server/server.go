@@ -18,6 +18,7 @@ import (
 
 	"github.com/phmotad/fireguild/internal/audit"
 	"github.com/phmotad/fireguild/internal/config"
+	"github.com/phmotad/fireguild/internal/consolidate"
 	"github.com/phmotad/fireguild/internal/embed"
 	"github.com/phmotad/fireguild/internal/forge"
 	"github.com/phmotad/fireguild/internal/gitevents"
@@ -62,6 +63,8 @@ type Hub struct {
 	LLM *llm.Service
 	// Git turns merged pull requests into memory.
 	Git *gitevents.Service
+	// Consolidation proposes knowledge from each day's notes and episodes.
+	Consolidation *consolidate.Service
 
 	mu   sync.Mutex
 	orgs map[string]*Org
@@ -117,8 +120,14 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 			}
 			return p, err
 		}})
+	hour := 3
+	if cfg.Memory.ConsolidationHour != nil {
+		hour = *cfg.Memory.ConsolidationHour
+	}
+	cons := consolidate.New(st.DB(), consolidate.Options{Memory: mem, LLM: models, Principal: st.Principal, Hour: hour, Log: logger})
 	ctx, stop := context.WithCancel(context.Background())
-	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, Git: git, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
+	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, Git: git, Consolidation: cons,
+		orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
 }
 
 // backfillEvery is how often chunks without vectors are embedded.
@@ -127,11 +136,13 @@ const backfillEvery = time.Minute
 // StartBackground starts the work a running server does besides answering
 // requests: embedding memory written while the embeddings API was down, or
 // before the model changed; summarizing merged pull requests from git
-// webhooks; summarizing sessions whose agent never said
+// webhooks; proposing knowledge from yesterday's notes and episodes;
+// summarizing sessions whose agent never said
 // they ended; pruning old hook events. Remote sync starts with each
 // organization.
 func (h *Hub) StartBackground() {
 	go h.Git.Run(h.ctx)
+	go h.Consolidation.Loop(h.ctx)
 	go func() {
 		t := time.NewTicker(10 * time.Minute)
 		defer t.Stop()
@@ -323,7 +334,7 @@ func (h *Hub) Handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	as.Register(mux)
-	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL, Memory: h.Memory, LLM: h.LLM, Git: h.Git, EvalPrincipal: h.EvalPrincipal,
+	pn := &panel.Panel{Store: h.Store, Audit: h.Audit, PublicURL: h.Config.PublicURL, Memory: h.Memory, LLM: h.LLM, Git: h.Git, Consolidation: h.Consolidation, EvalPrincipal: h.EvalPrincipal,
 		Org: func(slug string) (panel.Runtime, error) {
 			o, err := h.Org(slug)
 			if err != nil {

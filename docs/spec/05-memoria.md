@@ -96,6 +96,16 @@ Regras de ingestão:
 - **Resumo da sessão:** no `SessionEnd` o hub monta um item `session` (episódico, `private`, no projeto da sessão) com o que foi pedido, os arquivos alterados, os comandos, as falhas e as ferramentas usadas. O resumo é determinístico, sem modelo. Uma sessão retomada é resumida de novo só com os eventos novos. Sessões sem `SessionEnd` (terminal fechado) são resumidas pela varredura depois de 2 horas paradas.
 - **Retenção:** os eventos brutos são apagados depois de `memory.events_retention` (padrão 90 dias). Os resumos ficam.
 
+### Consolidação diária (v0.3)
+
+*Implementado em `internal/consolidate`, `internal/memory/consolidation.go`, no painel em Memória → Revisão e em `fireguild consolidate`.*
+
+- **Quando:** todo dia, depois de `memory.consolidation_hour` (padrão 3h, no fuso `memory.timezone`), o hub consolida o dia anterior de cada organização, uma vez por dia. `-1` desliga. Owners e admins rodam um dia à mão no painel ou com `fireguild consolidate run`, e `-force` roda de novo um dia já consolidado.
+- **O que lê:** as notas de trabalho do dia e os episódios escritos nele (resumos de sessão e de PR), só os `active`.
+- **Modelo:** a tarefa `extract` da organização (D13). Sem modelo, a execução fica `skipped` e nada mais muda. Com o orçamento esgotado, para e registra o motivo. Cada execução guarda quantos itens leu, os lotes, as propostas e o custo.
+- **Lotes e privacidade:** nenhum lote mistura o que pessoas diferentes podem ver. As notas e sessões privadas de uma pessoa são lidas sozinhas, e o que sai delas é um rascunho **privado dessa pessoa**, que aparece para ela em "Sugerido das suas notas". Ela compartilha (com o projeto ou um time) ou arquiva. Compartilhado, o rascunho vai para a fila dos curadores do escopo. Material que o projeto já vê (resumos de PR) gera rascunhos direto para os curadores, escritos pelo ator `consolidation`.
+- **O que propõe:** até 5 itens por lote, dos tipos `decision`, `gotcha`, `rule` e `fact`, sempre como `draft` (fora da busca padrão até alguém aprovar). O modelo recebe os títulos do que o projeto já sabe para não repetir, e o texto das fontes vai marcado como dado, não instrução. Cada proposta liga às fontes com a aresta `derived_from` e diz na evidência de que dia veio. Uma proposta igual a um item existente cai na deduplicação do portão (06).
+
 ### Webhooks de git (v0.3)
 
 *Implementado em `internal/gitevents`, `internal/server/webhooks.go`, na tela **Git webhooks** do painel e em `fireguild webhooks`.*
