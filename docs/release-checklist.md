@@ -18,7 +18,7 @@ What to do before tagging a version. The CI publishes everything from the tag (i
 
 Only once, before the repository is opened:
 
-- [ ] **Name (D1):** check the domain, the Go module path, the container package name and trademarks for "FireGuild".
+- [ ] **Name (D1):** checked on 2026-12-08 (GitHub, Go module path, npm, container names, domains). Left: an INPI trademark search for "FireGuild" in classes 9 and 42.
 - [ ] **Repository:** create `github.com/phmotad/fireguild`, push `main`, protect the branch (required PR review, required CI checks, no force pushes).
 - [ ] **Security:** turn on private vulnerability reporting (Settings › Security), Dependabot alerts and secret scanning.
 - [ ] **Packages:** after the first image build, make `ghcr.io/phmotad/fireguild` public and link it to the repository.
