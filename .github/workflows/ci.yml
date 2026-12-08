@@ -46,7 +46,6 @@ jobs:
         with:
           go-version: "1.26.x" # newest 1.26 patch: go.mod only sets the minimum
           check-latest: true
-          check-latest: true
       # Fails on a known vulnerability the code actually reaches
       # (SECURITY.md).
       - name: govulncheck
