@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -12,8 +11,7 @@ import (
 )
 
 func cmdSetup(out io.Writer, args []string) error {
-	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs := newFlags("setup")
 	server := fs.String("server", os.Getenv("FIREGUILD_SERVER"), "FireGuild address, for example https://guild.example.com")
 	clients := fs.String("clients", "claude-code,cursor", "comma-separated: "+strings.Join(setup.Clients(), ", "))
 	dir := fs.String("dir", ".", "project folder (where .mcp.json and .cursor/ live)")

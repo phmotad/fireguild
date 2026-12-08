@@ -1,0 +1,3399 @@
+{
+  "card_create": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "assignee": {
+          "description": "a member, or me",
+          "type": "string"
+        },
+        "body": {
+          "description": "details and acceptance criteria, markdown",
+          "type": "string"
+        },
+        "column": {
+          "description": "column name or id; default the first column",
+          "type": "string"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "project": {
+          "description": "project slug; default the session's project",
+          "type": "string"
+        },
+        "title": {
+          "description": "what is to be done, in a line",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "archived": {
+          "type": "boolean"
+        },
+        "assignee": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "column_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "external_id": {
+          "type": "string"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "number": {
+          "type": "integer"
+        },
+        "project": {
+          "type": "string"
+        },
+        "ref": {
+          "description": "the card's id, like APP-12",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "updated_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "project",
+        "number",
+        "title",
+        "column",
+        "column_id",
+        "created_by",
+        "created_at",
+        "updated_by",
+        "updated_at"
+      ],
+      "type": "object"
+    }
+  },
+  "card_get": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "description": "the card, like APP-12 (or #12 in the session's project)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "activity": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "actor": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "client": {
+                "type": "string"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "actor",
+              "action",
+              "at"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "assignee": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "column_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "external_id": {
+          "type": "string"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "links": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "key",
+              "created_at",
+              "updated_at"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "number": {
+          "type": "integer"
+        },
+        "project": {
+          "type": "string"
+        },
+        "ref": {
+          "description": "the card's id, like APP-12",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "updated_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "project",
+        "number",
+        "title",
+        "column",
+        "column_id",
+        "created_by",
+        "created_at",
+        "updated_by",
+        "updated_at",
+        "links",
+        "activity"
+      ],
+      "type": "object"
+    }
+  },
+  "card_update": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "archived": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "assignee": {
+          "description": "a member, me, or empty to unassign",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "body": {
+          "description": "the whole new body",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "column": {
+          "description": "move to this column (name or id)",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "labels": {
+          "description": "the whole new list",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "ref": {
+          "description": "the card, like APP-12",
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "archived": {
+          "type": "boolean"
+        },
+        "assignee": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "column_id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "external_id": {
+          "type": "string"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "number": {
+          "type": "integer"
+        },
+        "project": {
+          "type": "string"
+        },
+        "ref": {
+          "description": "the card's id, like APP-12",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "updated_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "project",
+        "number",
+        "title",
+        "column",
+        "column_id",
+        "created_by",
+        "created_at",
+        "updated_by",
+        "updated_at"
+      ],
+      "type": "object"
+    }
+  },
+  "cards_list": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "archived": {
+          "description": "list the archived cards instead",
+          "type": "boolean"
+        },
+        "assignee": {
+          "description": "a member, me, or none",
+          "type": "string"
+        },
+        "column": {
+          "description": "only this column (name or id)",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "limit": {
+          "description": "at most this many (default 50, up to 200)",
+          "type": "integer"
+        },
+        "open": {
+          "description": "leave out the cards in done columns",
+          "type": "boolean"
+        },
+        "project": {
+          "description": "project slug; default the session's project; all for every project you can read",
+          "type": "string"
+        },
+        "text": {
+          "description": "words in the title or body",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "cards": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "archived": {
+                "type": "boolean"
+              },
+              "assignee": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "column_id": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "created_by": {
+                "type": "string"
+              },
+              "done": {
+                "type": "boolean"
+              },
+              "external_id": {
+                "type": "string"
+              },
+              "labels": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "number": {
+                "type": "integer"
+              },
+              "project": {
+                "type": "string"
+              },
+              "ref": {
+                "description": "the card's id, like APP-12",
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "updated_by": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ref",
+              "project",
+              "number",
+              "title",
+              "column",
+              "column_id",
+              "created_by",
+              "created_at",
+              "updated_by",
+              "updated_at"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "columns": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "cards": {
+                "type": "integer"
+              },
+              "done": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "position": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "position",
+              "cards"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "cards"
+      ],
+      "type": "object"
+    }
+  },
+  "code_run": {
+    "input": {
+      "properties": {
+        "code": {
+          "description": "TypeScript or JavaScript: the body of an async function; await tools.\u003cname\u003e(args) and return the result you need",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "type": "object"
+    }
+  },
+  "memory_curate": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "status": {
+          "description": "active (approve a draft or a reviewed item), needs_review or archived",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "day": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_verified_at": {
+          "type": "string"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "org": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "provenance": {
+          "additionalProperties": false,
+          "properties": {
+            "actor": {
+              "type": "string"
+            },
+            "at": {
+              "type": "integer"
+            },
+            "card_id": {
+              "type": "string"
+            },
+            "client": {
+              "type": "string"
+            },
+            "commit_sha": {
+              "type": "string"
+            },
+            "evidence": {
+              "type": "string"
+            },
+            "files": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "pr_url": {
+              "type": "string"
+            },
+            "session_id": {
+              "type": "string"
+            },
+            "source_url": {
+              "type": "string"
+            },
+            "sources": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "actor": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "integer"
+                  },
+                  "card_id": {
+                    "type": "string"
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "commit_sha": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "files": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "pr_url": {
+                    "type": "string"
+                  },
+                  "session_id": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "retrieved_count": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "superseded_by": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "useful_count": {
+          "type": "integer"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "visibility": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "org",
+        "layer",
+        "kind",
+        "status",
+        "visibility",
+        "title",
+        "body",
+        "provenance",
+        "confidence",
+        "created_by",
+        "created_at",
+        "updated_at",
+        "retrieved_count",
+        "useful_count",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "memory_feedback": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "comment": {
+          "description": "required for wrong and outdated: what is wrong, and what is right if you know",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "query": {
+          "description": "the question you were answering, which helps measure search",
+          "type": "string"
+        },
+        "signal": {
+          "description": "useful, wrong or outdated",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "signal"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "day": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "last_verified_at": {
+          "type": "string"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "org": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "provenance": {
+          "additionalProperties": false,
+          "properties": {
+            "actor": {
+              "type": "string"
+            },
+            "at": {
+              "type": "integer"
+            },
+            "card_id": {
+              "type": "string"
+            },
+            "client": {
+              "type": "string"
+            },
+            "commit_sha": {
+              "type": "string"
+            },
+            "evidence": {
+              "type": "string"
+            },
+            "files": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "pr_url": {
+              "type": "string"
+            },
+            "session_id": {
+              "type": "string"
+            },
+            "source_url": {
+              "type": "string"
+            },
+            "sources": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "actor": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "integer"
+                  },
+                  "card_id": {
+                    "type": "string"
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "commit_sha": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "files": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "pr_url": {
+                    "type": "string"
+                  },
+                  "session_id": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "retrieved_count": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "superseded_by": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "useful_count": {
+          "type": "integer"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "visibility": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "org",
+        "layer",
+        "kind",
+        "status",
+        "visibility",
+        "title",
+        "body",
+        "provenance",
+        "confidence",
+        "created_by",
+        "created_at",
+        "updated_at",
+        "retrieved_count",
+        "useful_count",
+        "version"
+      ],
+      "type": "object"
+    }
+  },
+  "memory_read": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "memory item id (mem_...)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "edges": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "created_at": {
+                "type": "string"
+              },
+              "created_by": {
+                "type": "string"
+              },
+              "dst_id": {
+                "type": "string"
+              },
+              "dst_type": {
+                "type": "string"
+              },
+              "rel": {
+                "type": "string"
+              },
+              "src_id": {
+                "type": "string"
+              },
+              "src_type": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "src_type",
+              "src_id",
+              "rel",
+              "dst_type",
+              "dst_id",
+              "created_by",
+              "created_at"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "item": {
+          "additionalProperties": false,
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": "number"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "created_by": {
+              "type": "string"
+            },
+            "day": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "last_verified_at": {
+              "type": "string"
+            },
+            "layer": {
+              "type": "string"
+            },
+            "org": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "project": {
+              "type": "string"
+            },
+            "provenance": {
+              "additionalProperties": false,
+              "properties": {
+                "actor": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "integer"
+                },
+                "card_id": {
+                  "type": "string"
+                },
+                "client": {
+                  "type": "string"
+                },
+                "commit_sha": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "files": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "pr_url": {
+                  "type": "string"
+                },
+                "session_id": {
+                  "type": "string"
+                },
+                "source_url": {
+                  "type": "string"
+                },
+                "sources": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "actor": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "integer"
+                      },
+                      "card_id": {
+                        "type": "string"
+                      },
+                      "client": {
+                        "type": "string"
+                      },
+                      "commit_sha": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "type": "string"
+                      },
+                      "files": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": [
+                          "null",
+                          "array"
+                        ]
+                      },
+                      "pr_url": {
+                        "type": "string"
+                      },
+                      "session_id": {
+                        "type": "string"
+                      },
+                      "source_url": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            "retrieved_count": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            },
+            "superseded_by": {
+              "type": "string"
+            },
+            "team": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updated_at": {
+              "type": "string"
+            },
+            "useful_count": {
+              "type": "integer"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "visibility": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "org",
+            "layer",
+            "kind",
+            "status",
+            "visibility",
+            "title",
+            "body",
+            "provenance",
+            "confidence",
+            "created_by",
+            "created_at",
+            "updated_at",
+            "retrieved_count",
+            "useful_count",
+            "version"
+          ],
+          "type": "object"
+        },
+        "versions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "changed_at": {
+                "type": "string"
+              },
+              "changed_by": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "version",
+              "title",
+              "body",
+              "status",
+              "changed_by",
+              "changed_at"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "item",
+        "versions",
+        "edges"
+      ],
+      "type": "object"
+    }
+  },
+  "memory_record": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "description": "markdown: what, why and when it applies; one idea per item",
+          "type": "string"
+        },
+        "card_id": {
+          "type": "string"
+        },
+        "commit_sha": {
+          "type": "string"
+        },
+        "confidence": {
+          "description": "0 to 1, default 0.5",
+          "type": "number"
+        },
+        "evidence": {
+          "description": "why this is true, when there is no commit, PR, card or URL to point at",
+          "type": "string"
+        },
+        "files": {
+          "description": "repository paths the item is about",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "kind": {
+          "description": "decision, gotcha, rule, fact or module_note",
+          "type": "string"
+        },
+        "pr_url": {
+          "type": "string"
+        },
+        "private": {
+          "description": "keep it to yourself",
+          "type": "boolean"
+        },
+        "project": {
+          "description": "project slug; default the session's project; use org for the whole organization",
+          "type": "string"
+        },
+        "source_url": {
+          "type": "string"
+        },
+        "supersedes": {
+          "description": "id of an item this one replaces; it is archived",
+          "type": "string"
+        },
+        "team": {
+          "description": "team slug, to share with that team only",
+          "type": "string"
+        },
+        "title": {
+          "description": "one line that says the point",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "body"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "additionalProperties": false,
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": "number"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "created_by": {
+              "type": "string"
+            },
+            "day": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "last_verified_at": {
+              "type": "string"
+            },
+            "layer": {
+              "type": "string"
+            },
+            "org": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "project": {
+              "type": "string"
+            },
+            "provenance": {
+              "additionalProperties": false,
+              "properties": {
+                "actor": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "integer"
+                },
+                "card_id": {
+                  "type": "string"
+                },
+                "client": {
+                  "type": "string"
+                },
+                "commit_sha": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "files": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "pr_url": {
+                  "type": "string"
+                },
+                "session_id": {
+                  "type": "string"
+                },
+                "source_url": {
+                  "type": "string"
+                },
+                "sources": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "actor": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "integer"
+                      },
+                      "card_id": {
+                        "type": "string"
+                      },
+                      "client": {
+                        "type": "string"
+                      },
+                      "commit_sha": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "type": "string"
+                      },
+                      "files": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": [
+                          "null",
+                          "array"
+                        ]
+                      },
+                      "pr_url": {
+                        "type": "string"
+                      },
+                      "session_id": {
+                        "type": "string"
+                      },
+                      "source_url": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            "retrieved_count": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            },
+            "superseded_by": {
+              "type": "string"
+            },
+            "team": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updated_at": {
+              "type": "string"
+            },
+            "useful_count": {
+              "type": "integer"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "visibility": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "org",
+            "layer",
+            "kind",
+            "status",
+            "visibility",
+            "title",
+            "body",
+            "provenance",
+            "confidence",
+            "created_by",
+            "created_at",
+            "updated_at",
+            "retrieved_count",
+            "useful_count",
+            "version"
+          ],
+          "type": "object"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "redacted": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "kind": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "count"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "similar_to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "outcome"
+      ],
+      "type": "object"
+    }
+  },
+  "memory_search": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "drafts": {
+          "description": "also return drafts, which are not reviewed yet",
+          "type": "boolean"
+        },
+        "kinds": {
+          "description": "only these kinds: decision, gotcha, rule, fact, module_note, session, pr_summary, note",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "limit": {
+          "description": "maximum results, default 10, at most 50",
+          "type": "integer"
+        },
+        "project": {
+          "description": "only this project; default all you can see",
+          "type": "string"
+        },
+        "query": {
+          "description": "what you are looking for: words, names, card ids, error messages or a question",
+          "type": "string"
+        },
+        "since": {
+          "description": "only items changed since this date (YYYY-MM-DD)",
+          "type": "string"
+        },
+        "working_notes": {
+          "description": "search your working notes only",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "results": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "confidence": {
+                "type": "number"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "layer": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string"
+              },
+              "ranks": {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              "score": {
+                "type": "number"
+              },
+              "snippet": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "warning": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "kind",
+              "layer",
+              "status",
+              "snippet",
+              "updated_at",
+              "confidence",
+              "score",
+              "ranks"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "results"
+      ],
+      "type": "object"
+    }
+  },
+  "memory_update": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "reason": {
+          "description": "what changed and why; kept in the history",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "body",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "additionalProperties": false,
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": "number"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "created_by": {
+              "type": "string"
+            },
+            "day": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "last_verified_at": {
+              "type": "string"
+            },
+            "layer": {
+              "type": "string"
+            },
+            "org": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "project": {
+              "type": "string"
+            },
+            "provenance": {
+              "additionalProperties": false,
+              "properties": {
+                "actor": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "integer"
+                },
+                "card_id": {
+                  "type": "string"
+                },
+                "client": {
+                  "type": "string"
+                },
+                "commit_sha": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "files": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "pr_url": {
+                  "type": "string"
+                },
+                "session_id": {
+                  "type": "string"
+                },
+                "source_url": {
+                  "type": "string"
+                },
+                "sources": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "actor": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "integer"
+                      },
+                      "card_id": {
+                        "type": "string"
+                      },
+                      "client": {
+                        "type": "string"
+                      },
+                      "commit_sha": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "type": "string"
+                      },
+                      "files": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": [
+                          "null",
+                          "array"
+                        ]
+                      },
+                      "pr_url": {
+                        "type": "string"
+                      },
+                      "session_id": {
+                        "type": "string"
+                      },
+                      "source_url": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            "retrieved_count": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            },
+            "superseded_by": {
+              "type": "string"
+            },
+            "team": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updated_at": {
+              "type": "string"
+            },
+            "useful_count": {
+              "type": "integer"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "visibility": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "org",
+            "layer",
+            "kind",
+            "status",
+            "visibility",
+            "title",
+            "body",
+            "provenance",
+            "confidence",
+            "created_by",
+            "created_at",
+            "updated_at",
+            "retrieved_count",
+            "useful_count",
+            "version"
+          ],
+          "type": "object"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "redacted": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "kind": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "count"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "similar_to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "outcome"
+      ],
+      "type": "object"
+    }
+  },
+  "projects_list": {
+    "input": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "projects": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "current": {
+                "description": "this is the session's project",
+                "type": "boolean"
+              },
+              "description": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "repos": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "role": {
+                "description": "your role: reader, contributor or maintainer",
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "visibility": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "slug",
+              "role",
+              "visibility",
+              "repos"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "projects"
+      ],
+      "type": "object"
+    }
+  },
+  "session_context": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "description": "approximate size in tokens, default 2000",
+          "type": "integer"
+        },
+        "project": {
+          "description": "project slug; default the session's project",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "knowledge": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "warning": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "title",
+              "text"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "markdown": {
+          "description": "the same pack as text",
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "required_skills": {
+          "description": "skills everyone must follow; read them with skills_read",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "uri": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "uri"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "rules": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "warning": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "title",
+              "text"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "working": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "warning": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "title",
+              "text"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "rules",
+        "working",
+        "knowledge",
+        "required_skills",
+        "markdown"
+      ],
+      "type": "object"
+    }
+  },
+  "skills_list": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "filter": {
+          "description": "only skills whose name or description contains this text",
+          "type": "string"
+        },
+        "layer": {
+          "description": "only skills from this layer: org, team:\u003cslug\u003e, project:\u003cslug\u003e or user:\u003cid\u003e",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "skills": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "blocked": {
+                "description": "more specific overrides ignored because this skill is required",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "description": {
+                "type": "string"
+              },
+              "digest": {
+                "type": "string"
+              },
+              "files": {
+                "type": "integer"
+              },
+              "layer": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "shadows": {
+                "description": "less specific layers this skill overrides",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "uri": {
+                "description": "skill:// URI of SKILL.md; pass it to skills_read",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "layer",
+              "uri",
+              "digest",
+              "files"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "skills"
+      ],
+      "type": "object"
+    }
+  },
+  "skills_proposals": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "description": "pending, published or rejected; default pending",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "proposals": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "author": {
+                "type": "string"
+              },
+              "branch": {
+                "type": "string"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "decided_at": {
+                "type": "string"
+              },
+              "decided_by": {
+                "type": "string"
+              },
+              "files": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "layer": {
+                "type": "string"
+              },
+              "merge_requested_by": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "org": {
+                "type": "string"
+              },
+              "pr": {
+                "type": "integer"
+              },
+              "pr_url": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "risk": {
+                "type": "string"
+              },
+              "skill": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "org",
+              "author",
+              "layer",
+              "skill",
+              "risk",
+              "status",
+              "branch",
+              "commit",
+              "files",
+              "created_at"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "proposals"
+      ],
+      "type": "object"
+    }
+  },
+  "skills_propose": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "description": "every file of the skill, including SKILL.md with name and description in its frontmatter; replaces the whole skill",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "description": "UTF-8 file content",
+                "type": "string"
+              },
+              "path": {
+                "description": "path relative to the skill directory, for example SKILL.md or references/guide.md",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "layer": {
+          "description": "org, team:\u003cslug\u003e, project:\u003cslug\u003e or user:\u003cyour id\u003e",
+          "type": "string"
+        },
+        "name": {
+          "description": "skill name: lowercase letters, digits and hyphens; must match the frontmatter name",
+          "type": "string"
+        },
+        "reason": {
+          "description": "why this skill is needed or what changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "layer",
+        "files"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "decided_at": {
+          "type": "string"
+        },
+        "decided_by": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "merge_requested_by": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "org": {
+          "type": "string"
+        },
+        "pr": {
+          "type": "integer"
+        },
+        "pr_url": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "risk": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "org",
+        "author",
+        "layer",
+        "skill",
+        "risk",
+        "status",
+        "branch",
+        "commit",
+        "files",
+        "created_at"
+      ],
+      "type": "object"
+    }
+  },
+  "skills_read": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "uri": {
+          "description": "skill:// URI from skills_list, skills_search or a manifest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "base64": {
+          "description": "file content for binary files",
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "manifest": {
+          "description": "all files of the skill, returned with SKILL.md",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "digest": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer"
+              },
+              "uri": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "uri",
+              "digest",
+              "size"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "mimeType": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri",
+        "mimeType",
+        "digest",
+        "size"
+      ],
+      "type": "object"
+    }
+  },
+  "skills_review": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "description": "approve or reject",
+          "type": "string"
+        },
+        "id": {
+          "description": "proposal id",
+          "type": "string"
+        },
+        "note": {
+          "description": "why; recorded with the decision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "decision"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "decided_at": {
+          "type": "string"
+        },
+        "decided_by": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "merge_requested_by": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "org": {
+          "type": "string"
+        },
+        "pr": {
+          "type": "integer"
+        },
+        "pr_url": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "risk": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "org",
+        "author",
+        "layer",
+        "skill",
+        "risk",
+        "status",
+        "branch",
+        "commit",
+        "files",
+        "created_at"
+      ],
+      "type": "object"
+    }
+  },
+  "skills_search": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "maximum results, default 5",
+          "type": "integer"
+        },
+        "query": {
+          "description": "what the task is about",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "results": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "blocked": {
+                "description": "more specific overrides ignored because this skill is required",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "description": {
+                "type": "string"
+              },
+              "digest": {
+                "type": "string"
+              },
+              "files": {
+                "type": "integer"
+              },
+              "layer": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "score": {
+                "type": "number"
+              },
+              "shadows": {
+                "description": "less specific layers this skill overrides",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "uri": {
+                "description": "skill:// URI of SKILL.md; pass it to skills_read",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "layer",
+              "uri",
+              "digest",
+              "files",
+              "score"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "results"
+      ],
+      "type": "object"
+    }
+  },
+  "tools_call": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "additionalProperties": true,
+          "description": "the tool's arguments",
+          "type": "object"
+        },
+        "name": {
+          "description": "the tool, connector__tool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "tools_search": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "at most this many tools (default 8, up to 20)",
+          "type": "integer"
+        },
+        "query": {
+          "description": "what you want to do, in a few words",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "tools": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "asks_approval": {
+                "type": "boolean"
+              },
+              "description": {
+                "type": "string"
+              },
+              "input_schema": true,
+              "name": {
+                "type": "string"
+              },
+              "read_only": {
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "typescript": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "input_schema"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "tools"
+      ],
+      "type": "object"
+    }
+  },
+  "whoami": {
+    "input": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "expires": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "org": {
+          "type": "string"
+        },
+        "pinned_project": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "projects": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "role": {
+          "type": "string"
+        },
+        "scopes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "superadmin": {
+          "type": "boolean"
+        },
+        "teams": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "token_id": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "org",
+        "user",
+        "kind",
+        "role",
+        "scopes"
+      ],
+      "type": "object"
+    }
+  },
+  "working_note_append": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "description": "default the session's project",
+          "type": "string"
+        },
+        "text": {
+          "description": "a short entry: what you did, found or will do next",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "additionalProperties": false,
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": "number"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "created_by": {
+              "type": "string"
+            },
+            "day": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "last_verified_at": {
+              "type": "string"
+            },
+            "layer": {
+              "type": "string"
+            },
+            "org": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "project": {
+              "type": "string"
+            },
+            "provenance": {
+              "additionalProperties": false,
+              "properties": {
+                "actor": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "integer"
+                },
+                "card_id": {
+                  "type": "string"
+                },
+                "client": {
+                  "type": "string"
+                },
+                "commit_sha": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "files": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "pr_url": {
+                  "type": "string"
+                },
+                "session_id": {
+                  "type": "string"
+                },
+                "source_url": {
+                  "type": "string"
+                },
+                "sources": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "actor": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "integer"
+                      },
+                      "card_id": {
+                        "type": "string"
+                      },
+                      "client": {
+                        "type": "string"
+                      },
+                      "commit_sha": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "type": "string"
+                      },
+                      "files": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": [
+                          "null",
+                          "array"
+                        ]
+                      },
+                      "pr_url": {
+                        "type": "string"
+                      },
+                      "session_id": {
+                        "type": "string"
+                      },
+                      "source_url": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            "retrieved_count": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string"
+            },
+            "superseded_by": {
+              "type": "string"
+            },
+            "team": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updated_at": {
+              "type": "string"
+            },
+            "useful_count": {
+              "type": "integer"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "visibility": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "org",
+            "layer",
+            "kind",
+            "status",
+            "visibility",
+            "title",
+            "body",
+            "provenance",
+            "confidence",
+            "created_by",
+            "created_at",
+            "updated_at",
+            "retrieved_count",
+            "useful_count",
+            "version"
+          ],
+          "type": "object"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "redacted": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "kind": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "count"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "similar_to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "outcome"
+      ],
+      "type": "object"
+    }
+  },
+  "working_note_read": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "days": {
+          "description": "how many days back, default 2",
+          "type": "integer"
+        },
+        "project": {
+          "description": "default the session's project; all for every project",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": "number"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "created_by": {
+                "type": "string"
+              },
+              "day": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "last_verified_at": {
+                "type": "string"
+              },
+              "layer": {
+                "type": "string"
+              },
+              "org": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string"
+              },
+              "provenance": {
+                "additionalProperties": false,
+                "properties": {
+                  "actor": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "integer"
+                  },
+                  "card_id": {
+                    "type": "string"
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "commit_sha": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "files": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "pr_url": {
+                    "type": "string"
+                  },
+                  "session_id": {
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "type": "string"
+                  },
+                  "sources": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "actor": {
+                          "type": "string"
+                        },
+                        "at": {
+                          "type": "integer"
+                        },
+                        "card_id": {
+                          "type": "string"
+                        },
+                        "client": {
+                          "type": "string"
+                        },
+                        "commit_sha": {
+                          "type": "string"
+                        },
+                        "evidence": {
+                          "type": "string"
+                        },
+                        "files": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": [
+                            "null",
+                            "array"
+                          ]
+                        },
+                        "pr_url": {
+                          "type": "string"
+                        },
+                        "session_id": {
+                          "type": "string"
+                        },
+                        "source_url": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "retrieved_count": {
+                "type": "integer"
+              },
+              "status": {
+                "type": "string"
+              },
+              "superseded_by": {
+                "type": "string"
+              },
+              "team": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "useful_count": {
+                "type": "integer"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "visibility": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "org",
+              "layer",
+              "kind",
+              "status",
+              "visibility",
+              "title",
+              "body",
+              "provenance",
+              "confidence",
+              "created_by",
+              "created_at",
+              "updated_at",
+              "retrieved_count",
+              "useful_count",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "notes"
+      ],
+      "type": "object"
+    }
+  }
+}

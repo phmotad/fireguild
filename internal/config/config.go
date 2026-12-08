@@ -54,13 +54,13 @@ type Config struct {
 	CodeMode CodeMode `yaml:"code_mode"`
 }
 
-// DCR reports whether dynamic client registration is on.
 // CodeMode configures code_run.
 type CodeMode struct {
 	Enabled bool            `yaml:"enabled"`
 	Limits  codemode.Limits `yaml:"limits"`
 }
 
+// DCR reports whether dynamic client registration is on.
 func (c *Config) DCR() bool {
 	return c.DynamicClientRegistration == nil || *c.DynamicClientRegistration
 }

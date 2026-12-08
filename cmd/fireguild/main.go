@@ -279,7 +279,8 @@ func defaultConfig() string {
 }
 
 func serve(args []string) error {
-	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	fs := newFlags("serve")
+	fs.SetOutput(os.Stderr)
 	cfgPath := fs.String("config", defaultConfig(), "config file")
 	skipBackup := fs.Bool("skip-backup", false, "migrate without the backup taken before (for those who back up another way)")
 	if err := fs.Parse(args); err != nil {
@@ -400,7 +401,9 @@ var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "r
 	"url", "title", "header", "tools", "limit", "auth", "client-id", "client-secret-env", "kind", "spec", "policy", "profile",
 	"card", "column", "assignee", "labels", "body", "text", "key", "columns", "confirm"}
 
-func admin(out io.Writer, cmd string, args []string, h handler) error {
+// newEnv declares the flags every admin command shares. They are API
+// (docs/versioning.md): cmd/fireguild/testdata/contract/flags.json.
+func newEnv(out io.Writer, cmd string) *env {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}
 	e.fs = flag.NewFlagSet(cmd, flag.ContinueOnError)
 	for _, n := range stringFlags {
@@ -421,6 +424,11 @@ func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e.bools["force"] = e.fs.Bool("force", false, "")
 	e.multi["repo"] = &multiFlag{}
 	e.fs.Var(e.multi["repo"], "repo", "")
+	return e
+}
+
+func admin(out io.Writer, cmd string, args []string, h handler) error {
+	e := newEnv(out, cmd)
 	e.fs.SetOutput(io.Discard)
 	if err := e.fs.Parse(args); err != nil {
 		return fmt.Errorf("%s: %w", cmd, err)
@@ -1037,8 +1045,7 @@ func backupBeforeMigrate(cfg *config.Config, skip bool, say func(msg string, arg
 }
 
 func cmdMigrate(out io.Writer, args []string) error {
-	fs := flag.NewFlagSet("migrate", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs := newFlags("migrate")
 	cfgPath := fs.String("config", defaultConfig(), "")
 	check := fs.Bool("check", false, "")
 	skipBackup := fs.Bool("skip-backup", false, "")
@@ -1093,8 +1100,7 @@ func cmdMigrate(out io.Writer, args []string) error {
 }
 
 func cmdRestore(out io.Writer, args []string) error {
-	fs := flag.NewFlagSet("restore", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs := newFlags("restore")
 	cfgPath := fs.String("config", defaultConfig(), "")
 	in := fs.String("in", "", "")
 	force := fs.Bool("force", false, "")
@@ -1123,4 +1129,15 @@ func cmdRestore(out io.Writer, args []string) error {
 	fmt.Fprintf(out, "Restored the backup of %s (FireGuild %s) into %s: %d files, organizations %s.\nStart the server with fireguild serve.\n",
 		m.CreatedAt.Format(time.RFC3339), m.Version, cfg.DataDir, m.Files, strings.Join(m.Orgs, ", "))
 	return nil
+}
+
+// flagSets holds the last flag set of each command that has its own, for
+// the contract test (docs/versioning.md: flags are API).
+var flagSets = map[string]*flag.FlagSet{}
+
+func newFlags(cmd string) *flag.FlagSet {
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	flagSets[cmd] = fs
+	return fs
 }

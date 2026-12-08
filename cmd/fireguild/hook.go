@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,8 +23,7 @@ import (
 // links the session to the card the branch is named after. It always exits 0, so a slow or unreachable server never
 // blocks the agent; problems go to stderr.
 func cmdHook(in io.Reader, out, errOut io.Writer, args []string) error {
-	fs := flag.NewFlagSet("hook", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs := newFlags("hook")
 	server := fs.String("server", os.Getenv("FIREGUILD_SERVER"), "FireGuild address")
 	client := fs.String("client", "claude-code", "agent name")
 	project := fs.String("project", "", "project slug")

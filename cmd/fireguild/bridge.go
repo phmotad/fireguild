@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -28,8 +27,7 @@ func cmdBridge(out io.Writer, args []string) error {
 		return errors.New("bridge: give the local server's command after --, like: fireguild bridge -- npx -y @modelcontextprotocol/server-filesystem /data")
 	}
 	command := args[i+1:]
-	fs := flag.NewFlagSet("bridge", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs := newFlags("bridge")
 	listen := fs.String("listen", "127.0.0.1:8790", "address to listen on")
 	tokenEnv := fs.String("token-env", "FIREGUILD_BRIDGE_TOKEN", "environment variable holding the token the hub sends")
 	noToken := fs.Bool("insecure-no-token", false, "accept requests without a token (loopback addresses only)")
