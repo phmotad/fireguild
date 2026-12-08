@@ -79,6 +79,10 @@ What already works becomes reliable to run and to upgrade, and what the security
 | 7 | Delivery: Helm chart, releases and image signed with cosign keyless with SBOM (D17), and the operations guides (upgrading, backup and restore, rotating `FIREGUILD_SECRET_KEY`, monitoring) and security guide (hardening, what each role sees) | Done: chart in `deploy/helm/fireguild`, image and `SHA256SUMS` signed in CI with SBOM, `fireguild secrets rekey`, [operations](../operations.md) and [security](../security.md) guides |
 | 8 | 1.0.0: final review of the specs (and the translation promised in D3), release checklist and the tag. Publishing the repository and the tag is up to the author | Done: specs and docs in English, README also in Portuguese ([README.pt-BR.md](../../README.pt-BR.md)), [release checklist](../release-checklist.md) |
 
+## v1.1: Portuguese
+
+The panel, the sign-in pages and the CLI in Brazilian Portuguese, with the language chosen by the browser (or the locale, for the CLI) and switched per person in the panel; guides and specs in Portuguese under `docs/pt-BR`. Names that must match the CLI and the docs (roles, kinds, tools, commands) stay in English.
+
 ## After 1.0
 
 - Several instances on one database (D15).

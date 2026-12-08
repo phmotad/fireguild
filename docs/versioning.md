@@ -30,7 +30,7 @@ In a tool result, an **extra** field may start coming in a minor version. Consum
 - The panel: pages, HTML, CSS and the `/panel/*` routes. They change as the screens improve. To automate, use the CLI or the MCP tools.
 - The Go packages in `internal/`. FireGuild is not a library.
 - The Postgres schema. It changes through migrations, which `serve` applies after a backup (`fireguild migrate -check` shows what will run). Do not write to the database from outside.
-- Texts: tool descriptions, error messages and the sentences the CLI prints. Commands that print JSON (`users list`, `cards show`…) follow the rule for results: they only gain fields. That part has no test freezing it yet.
+- Texts, in any language: tool descriptions, error messages and the sentences the CLI prints (`FIREGUILD_LANG` changes them, never the output scripts read). Commands that print JSON (`users list`, `cards show`…) follow the rule for results: they only gain fields. That part has no test freezing it yet.
 - The `fireguild sandbox` command, which the hub itself uses for Code Mode.
 - Connectors: the `connector__tool` tools come from third-party servers and change with them.
 

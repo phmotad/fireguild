@@ -1,6 +1,6 @@
 # FireGuild
 
-**English** · [Português](README.pt-BR.md)
+**English** · [Português](README.pt-BR.md) (guides and specs in Portuguese: [docs/pt-BR](docs/pt-BR))
 
 **One MCP endpoint per organization: shared skills, team memory and the agents' work visible to the team.**
 

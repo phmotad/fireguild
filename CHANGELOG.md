@@ -10,6 +10,7 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 - The panel and the sign-in, consent and invite pages speak Brazilian Portuguese. The language follows the browser (`Accept-Language`); each person can switch it in the panel's sidebar, and the choice is kept in a cookie. Names that must match the CLI and the docs (roles, kinds, tools, commands) stay in English.
 - The CLI's help and messages in Brazilian Portuguese, chosen by `FIREGUILD_LANG` (`en` or `pt-BR`) or the system locale (`LANG=pt_BR.UTF-8`). Output that scripts read (ids, tables, JSON) does not change with the language.
+- Guides and specs in Portuguese under [`docs/pt-BR`](docs/pt-BR), linked from `README.pt-BR.md`.
 - `internal/i18n`: translations live in `internal/i18n/catalog/pt-BR.txt`, one line per text. Tests fail when a text of the panel or the sign-in pages has no translation.
 
 ## [1.0.0] - 2026-12-08
