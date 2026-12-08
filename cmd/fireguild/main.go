@@ -207,6 +207,12 @@ Export (everything an organization has, to leave or to keep)
       repository as a git bundle and the proposals. Never credentials,
       tokens, or memory private to one person.
 
+Upgrading
+  fireguild migrate -check                  what this build would change in the database
+  fireguild migrate [-skip-backup]          back up, check the backup restores, then migrate
+      fireguild serve does the same when it starts (also -skip-backup). One
+      server per database: a second one on the same database refuses to start.
+
 Backup
   fireguild backup  [-out file.tar.gz]      database, skills repositories, proposals, audit
   fireguild restore -in file.tar.gz [-force]  into data_dir and an empty database_url (server stopped)
@@ -251,6 +257,8 @@ func run(args []string, out io.Writer) error {
 		return admin(out, "export", rest, cmdExport)
 	case "restore":
 		return cmdRestore(out, rest)
+	case "migrate":
+		return cmdMigrate(out, rest)
 	}
 	if len(rest) == 0 {
 		return fmt.Errorf("%s needs a subcommand; see fireguild help", cmd)
@@ -273,12 +281,21 @@ func defaultConfig() string {
 func serve(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	cfgPath := fs.String("config", defaultConfig(), "config file")
+	skipBackup := fs.Bool("skip-backup", false, "migrate without the backup taken before (for those who back up another way)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {
+		return err
+	}
+	lock, err := store.LockInstance(cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err := backupBeforeMigrate(cfg, *skipBackup, func(msg string, args ...any) { logger.Info(msg, args...) }); err != nil {
 		return err
 	}
 	hub, err := server.New(cfg, logger)
@@ -307,6 +324,12 @@ func serve(args []string) error {
 
 	select {
 	case err := <-errc:
+		return err
+	case err := <-lock.Lost():
+		logger.Error("stopping: this server lost its database to another", "err", err)
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		srv.Shutdown(shutdown)
 		return err
 	case <-ctx.Done():
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -987,6 +1010,85 @@ func cmdExport(e *env) error {
 	e.record(org, "org.export", out, map[string]any{"rows": rows, "memory": m.Memory, "audit": m.Audit})
 	fmt.Fprintf(e.out, "Export of %s written to %s: %d rows in %d tables, %d memory items, %d audit events.\nIt holds the organization's personal data: keep it private.\n",
 		org, out, rows, len(m.Tables), m.Memory, m.Audit)
+	return nil
+}
+
+// backupBeforeMigrate backs up and checks the instance when this build
+// would migrate its database (docs/self-host.md, Atualizando).
+func backupBeforeMigrate(cfg *config.Config, skip bool, say func(msg string, args ...any)) error {
+	if skip {
+		if _, pending, err := store.Pending(cfg.DatabaseURL); err == nil && len(pending) > 0 {
+			say("migrating without a backup first (-skip-backup)", "migrations", len(pending))
+		}
+		return nil
+	}
+	up, err := backup.BeforeMigrate(cfg, server.Version)
+	if err != nil {
+		return fmt.Errorf("%w\nNothing was migrated. Fix it, or start with -skip-backup if you back up another way", err)
+	}
+	if up == nil {
+		return nil
+	}
+	say("backed up before migrating", "path", up.Path, "from_schema", up.From, "to_schema", up.To, "restored_and_migrated_a_copy", up.Restored)
+	if up.Note != "" {
+		say(up.Note)
+	}
+	return nil
+}
+
+func cmdMigrate(out io.Writer, args []string) error {
+	fs := flag.NewFlagSet("migrate", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	cfgPath := fs.String("config", defaultConfig(), "")
+	check := fs.Bool("check", false, "")
+	skipBackup := fs.Bool("skip-backup", false, "")
+	if err := fs.Parse(args); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	cfg, err := config.Load(*cfgPath)
+	if err != nil {
+		return err
+	}
+	current, pending, err := store.Pending(cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	if *check {
+		if len(pending) == 0 {
+			fmt.Fprintf(out, "The database is at schema %d, as this build: nothing to migrate.\n", current)
+			return nil
+		}
+		if current == 0 {
+			fmt.Fprintf(out, "The database is new: the server creates schema %d when it starts.\n", store.LatestSchema())
+			return nil
+		}
+		fmt.Fprintf(out, "The database is at schema %d; this build migrates it to %d:\n", current, store.LatestSchema())
+		for _, m := range pending {
+			fmt.Fprintf(out, "  %d:\n", m.Number)
+			for _, c := range m.Changes {
+				fmt.Fprintf(out, "    %s\n", c)
+			}
+		}
+		fmt.Fprintln(out, "Row-level security is then applied again to every table with an org column.")
+		fmt.Fprintln(out, "Before migrating, fireguild serve or fireguild migrate backs up into data_dir/backups and checks the backup restores.")
+		return nil
+	}
+	lock, err := store.LockInstance(cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("%w (the server migrates on its own when it starts)", err)
+	}
+	defer lock.Close()
+	if err := backupBeforeMigrate(cfg, *skipBackup, func(msg string, args ...any) {
+		fmt.Fprintln(out, append([]any{msg}, args...)...)
+	}); err != nil {
+		return err
+	}
+	st, err := store.Open(cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	fmt.Fprintf(out, "The database is at schema %d.\n", store.LatestSchema())
 	return nil
 }
 

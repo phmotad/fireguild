@@ -228,7 +228,25 @@ docker compose pull
 docker compose up -d
 ```
 
-As migrações do banco rodam sozinhas na partida. Faça um backup antes de trocar de versão, e leia as notas da release.
+Leia as notas da release. Para ver antes o que a versão nova muda no banco:
+
+```sh
+docker compose run --rm fireguild fireguild migrate -check
+```
+
+Quando a versão nova precisa migrar o banco, o `serve` faz isto na partida, antes de mexer em qualquer coisa:
+
+1. Grava um backup completo em `data/backups/before-schema-<n>-<data>.tar.gz`.
+2. Restaura esse backup num banco descartável ao lado do seu, roda nele as migrações novas e apaga a cópia.
+3. Só então migra o banco de verdade.
+
+Se o backup ou o teste falhar, o hub não sobe e nada é migrado. O log diz o motivo.
+
+- Se o usuário do banco não puder criar bancos (comum em Postgres gerenciado), o hub lê o backup inteiro mas não o restaura, e avisa no log.
+- Se você já faz backup por fora, suba com `fireguild serve -skip-backup`.
+- Os backups ficam em `data/backups`: apague os antigos quando não precisar mais deles.
+
+Um banco serve um hub só. Um segundo `fireguild serve` no mesmo banco recusa subir ("another FireGuild server is running on this database"). Pare o antigo antes, o que o `docker compose up -d` já faz ao trocar o container. O `fireguild migrate` também espera o servidor parar.
 
 ## Compilando a imagem você mesmo
 

@@ -76,11 +76,17 @@ const (
 
 // Create writes an archive of the instance to out.
 func Create(cfg *config.Config, st *store.Store, version string, out io.Writer) (Manifest, error) {
-	m := Manifest{Format: Format, Version: version, CreatedAt: time.Now().UTC().Truncate(time.Second)}
-	var err error
-	if m.Schema, err = st.SchemaVersion(); err != nil {
-		return m, err
+	schema, err := st.SchemaVersion()
+	if err != nil {
+		return Manifest{Version: version}, err
 	}
+	return create(cfg, schema, version, out)
+}
+
+// create archives the instance, whose database is at schema.
+func create(cfg *config.Config, schema int, version string, out io.Writer) (Manifest, error) {
+	m := Manifest{Format: Format, Version: version, CreatedAt: time.Now().UTC().Truncate(time.Second), Schema: schema}
+	var err error
 	tmp, err := os.MkdirTemp("", "fireguild-backup-*")
 	if err != nil {
 		return m, err
