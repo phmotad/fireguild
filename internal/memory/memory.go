@@ -1,6 +1,6 @@
 // Package memory is the team memory: working notes, episodes and the
 // semantic knowledge (decisions, gotchas, rules, facts) described in
-// docs/spec/05-memoria.md, with the write gate of docs/spec/06-curadoria.md
+// docs/spec/05-memory.md, with the write gate of docs/spec/06-curation.md
 // (level 1) and hybrid search (text + vector + graph, fused with RRF).
 //
 // Everything lives in Postgres: items with versions, chunks with a tsvector
@@ -194,7 +194,7 @@ func forbidden(format string, args ...any) error {
 }
 
 // Weights tune the fusion of the ranked lists (RRF). The reference set
-// (docs/spec/06-curadoria.md) decides the values.
+// (docs/spec/06-curation.md) decides the values.
 type Weights struct {
 	Text   float64 `yaml:"text"`
 	Vector float64 `yaml:"vector"`

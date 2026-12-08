@@ -61,7 +61,7 @@ type Result struct {
 }
 
 // Record stores an episodic or semantic item through the write gate
-// (docs/spec/06-curadoria.md, level 1):
+// (docs/spec/06-curation.md, level 1):
 //
 //   - secrets and configured personal data are masked; when masking would
 //     leave little of the text, the item is rejected;

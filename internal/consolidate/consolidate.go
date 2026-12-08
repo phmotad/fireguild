@@ -1,5 +1,5 @@
 // Package consolidate runs the daily consolidation of team memory
-// (docs/spec/05-memoria.md): after the day ends, a model reads what each
+// (docs/spec/05-memory.md): after the day ends, a model reads what each
 // project's people and agents wrote that day (working notes, session and
 // pull request summaries) and proposes the knowledge worth keeping:
 // decisions, gotchas, rules and facts. Proposals are drafts, out of search

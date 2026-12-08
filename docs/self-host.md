@@ -1,16 +1,16 @@
-# Subindo o FireGuild no seu servidor
+# Running FireGuild on your server
 
-Este guia sobe o FireGuild numa VPS ou num servidor próprio com a imagem pública `ghcr.io/phmotad/fireguild`, Postgres com pgvector e Caddy com HTTPS automático. Não é preciso compilar nada.
+This guide runs FireGuild on a VPS or your own server with the public image `ghcr.io/phmotad/fireguild`, Postgres with pgvector and Caddy with automatic HTTPS. Nothing needs to be compiled. For Kubernetes (Helm), signature checks, upgrades and key rotation, see [operations](operations.md); for hardening, the [security guide](security.md).
 
-## O que você precisa
+## What you need
 
-- Um servidor Linux com Docker e o plugin Compose (`docker compose version`). Para um time pequeno, 2 vCPU e 4 GB de RAM bastam. Com modelos locais (Ollama), conte com 8 GB ou mais e, de preferência, GPU.
-- Um domínio ou subdomínio (por exemplo `guild.suaempresa.com`) apontando para o IP do servidor.
-- As portas 80 e 443 abertas (o Caddy usa a 80 para obter o certificado).
+- A Linux server with Docker and the Compose plugin (`docker compose version`). For a small team, 2 vCPU and 4 GB of RAM are enough. With local models (Ollama), count on 8 GB or more and, ideally, a GPU.
+- A domain or subdomain (for example `guild.yourcompany.com`) pointing at the server's IP.
+- Ports 80 and 443 open (Caddy uses 80 to get the certificate).
 
-## 1. Baixe os arquivos de deploy
+## 1. Download the deploy files
 
-Você só precisa da pasta [deploy/](../deploy):
+You only need the [deploy/](../deploy) folder:
 
 ```sh
 mkdir fireguild && cd fireguild
@@ -20,68 +20,68 @@ done
 cp .env.example .env
 ```
 
-(Ou clone o repositório e entre em `deploy/`.)
+(Or clone the repository and go into `deploy/`.)
 
-## 2. Preencha o `.env`
+## 2. Fill in `.env`
 
 ```sh
-FIREGUILD_DOMAIN=guild.suaempresa.com
+FIREGUILD_DOMAIN=guild.yourcompany.com
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 FIREGUILD_SECRET_KEY=$(openssl rand -hex 32)
-FIREGUILD_VERSION=latest
+FIREGUILD_VERSION=1.0.0
 ```
 
-Gere os dois segredos com o `openssl` e cole os valores no arquivo. O compose se recusa a subir sem eles.
+Generate both secrets with `openssl` and paste the values into the file. The compose file refuses to start without them.
 
-- **`POSTGRES_PASSWORD`**: senha do banco, usada pelos dois containers. O banco não é exposto para fora.
-- **`FIREGUILD_SECRET_KEY`**: chave mestra que sela as chaves de API que as organizações cadastram no painel (AES-256-GCM). **Guarde uma cópia fora do servidor e longe dos backups.** Sem ela, as chaves gravadas não abrem e precisam ser cadastradas de novo.
-- **`FIREGUILD_VERSION`**: `latest` é a última versão publicada, `edge` acompanha o branch `main`, e `0.3.0` fixa uma versão. Em produção, prefira fixar.
+- **`POSTGRES_PASSWORD`**: the database password, used by both containers. The database is not exposed outside.
+- **`FIREGUILD_SECRET_KEY`**: the master key that seals the API keys, webhook secrets and connector credentials the organizations store (AES-256-GCM). **Keep a copy off the server and away from the backups.** Without it, the stored keys do not open and must be entered again. To rotate it, see [operations](operations.md#rotating-fireguild_secret_key).
+- **`FIREGUILD_VERSION`**: `latest` is the last published version, `edge` follows the `main` branch, and `1.0.0` pins a version. In production, pin it.
 
-## 3. Suba
+## 3. Start it
 
 ```sh
 docker compose up -d
-docker compose ps                      # os três serviços "running" / "healthy"
+docker compose ps                      # the three services "running" / "healthy"
 docker compose logs -f fireguild       # "fireguild listening"
 ```
 
-Abra `https://guild.suaempresa.com/healthz`: a resposta deve ser `ok`.
+Open `https://guild.yourcompany.com/healthz`: the answer should be `ok`.
 
-## 4. Crie o primeiro administrador
+## 4. Create the first administrator
 
 ```sh
 docker compose exec fireguild fireguild init -user paulo -name "Paulo Silva"
 docker compose exec fireguild fireguild users invite -user paulo
 ```
 
-O segundo comando imprime um link de uso único. Abra-o, defina a sua senha e entre no painel em `https://guild.suaempresa.com/panel/`.
+The second command prints a single-use link. Open it, set your password and sign in to the panel at `https://guild.yourcompany.com/panel/`.
 
-Como superadmin, no painel você cria a organização, convida as pessoas, monta times e projetos e cria tokens. Tudo também existe na CLI: `docker compose exec fireguild fireguild help`.
+As superadmin, in the panel you create the organization, invite people, set up teams and projects and create tokens. Everything also exists in the CLI: `docker compose exec fireguild fireguild help`.
 
-## 5. Conecte os agentes do time
+## 5. Connect the team's agents
 
-Cada pessoa instala o binário `fireguild` na própria máquina (baixe da [página de releases](https://github.com/phmotad/fireguild/releases) ou rode `go install github.com/phmotad/fireguild/cmd/fireguild@latest`) e, dentro do repositório do projeto:
+Each person installs the `fireguild` binary on their own machine (download it from the [releases page](https://github.com/phmotad/fireguild/releases) or run `go install github.com/phmotad/fireguild/cmd/fireguild@latest`) and, inside the project's repository:
 
 ```sh
-fireguild setup -server https://guild.suaempresa.com
+fireguild setup -server https://guild.yourcompany.com
 ```
 
-Isso configura Claude Code e Cursor (use `-clients codex` ou `-clients hermes` para os outros, e `-hooks` para os hooks de Claude Code, Cursor e Codex, que gravam as sessões na memória). Nenhum token vai para arquivo: o agente faz login pelo navegador no primeiro uso.
+That sets up Claude Code and Cursor (use `-clients codex` or `-clients hermes` for the others, and `-hooks` for the Claude Code, Cursor and Codex hooks, which record sessions into memory). No token goes into a file: the agent signs in through the browser on first use.
 
-Sem o binário, configure o cliente MCP à mão: endpoint `https://guild.suaempresa.com/mcp`, com OAuth.
+Without the binary, set up the MCP client by hand: endpoint `https://guild.yourcompany.com/mcp`, with OAuth.
 
-## 6. Modelos de linguagem (opcional)
+## 6. Language models (optional)
 
-Sem nenhum modelo configurado, skills, memória e busca por texto já funcionam. Os modelos entram para resumos, extração de conhecimento e busca por vetores.
+With no model configured, skills, memory and text search already work. Models come in for summaries, knowledge extraction and vector search.
 
-No painel, em **Modelos** (owners e admins da organização):
+In the panel, under **Models** (organization owners and admins):
 
-1. Adicione um provedor: OpenAI, Anthropic (Claude), Gemini, OpenRouter, Ollama ou qualquer servidor compatível com a API da OpenAI. A chave fica selada com a `FIREGUILD_SECRET_KEY`.
-2. Clique em **Testar** para ver os modelos que ele oferece.
-3. Escolha os modelos de cada tarefa, em ordem de preferência.
-4. Em **Política**, defina o orçamento mensal, se o texto só pode ir para modelos locais e o modelo de embeddings da organização.
+1. Add a provider: OpenAI, Anthropic (Claude), Gemini, OpenRouter, Ollama or any server compatible with OpenAI's API. The key is sealed with `FIREGUILD_SECRET_KEY`.
+2. Click **Test** to see the models it offers.
+3. Pick the models for each task, in order of preference.
+4. Under **Policy**, set the monthly budget, whether text may only go to local models, and the organization's embedding model.
 
-### Modelos abertos no próprio servidor
+### Open models on the same server
 
 ```sh
 docker compose --profile ollama up -d
@@ -89,132 +89,132 @@ docker compose exec ollama ollama pull llama3.1:8b
 docker compose exec ollama ollama pull nomic-embed-text
 ```
 
-No painel, adicione o provedor **Ollama** com o endereço `http://ollama:11434/v1`. O texto nunca sai do servidor.
+In the panel, add the **Ollama** provider with the address `http://ollama:11434/v1`. The text never leaves the server.
 
-Com um modelo na tarefa **extract**, a consolidação diária passa a propor conhecimento a partir das notas, sessões e PRs do dia anterior (depois das 3h no fuso da memória; mude com `memory.consolidation_hour`). As propostas aparecem em Memória → Revisão.
+With a model on the **extract** task, daily consolidation starts proposing knowledge from the previous day's notes, sessions and PRs (after 3 a.m. in memory's time zone; change it with `memory.consolidation_hour`). The proposals show up in Memory → Review.
 
-Toda segunda-feira (mude com `memory.curation_weekday`), a curadoria semanal revisa o conhecimento. Com um modelo na tarefa **contradictions**, ela também propõe mesclas e aponta contradições; sem modelo, faz só as verificações sem LLM (código que mudou, itens sem uso, regras a promover). Ligue os webhooks de git para que ela saiba quais arquivos mudaram. As propostas ficam em Memória → Curadoria.
+Every Monday (change it with `memory.curation_weekday`), weekly curation reviews the knowledge. With a model on the **contradictions** task, it also proposes merges and points out contradictions; without a model it only runs the checks that need none (code that changed, unused items, rules to promote). Turn on git webhooks so it knows which files changed. The proposals are in Memory → Curation.
 
-## Webhooks de git (opcional)
+## Git webhooks (optional)
 
-Para que cada PR mergeado vire memória do projeto:
+So each merged PR becomes project memory:
 
-1. Em **Projetos**, confira que o repositório está ligado ao projeto (`https://github.com/acme/site`, por exemplo).
-2. Em **Git webhooks**, clique em **Turn on** no provedor. A página mostra o endereço (`https://guild.suaempresa.com/webhooks/<org>/github`) e o segredo, **uma vez só**.
-3. No provedor, crie o webhook com esse endereço e esse segredo:
-   - **GitHub:** Settings › Webhooks, tipo `application/json`, evento *Pull requests*.
-   - **GitLab:** Settings › Webhooks, o segredo como *Secret token*, gatilho *Merge request events*.
-   - **Azure DevOps:** Project settings › Service hooks › Web Hooks, eventos *Pull request created* e *Pull request updated* (qualquer mudança), autenticação básica com o segredo como senha.
-4. Opcional: um token de API somente leitura, para o resumo listar os arquivos alterados e ler o diff.
+1. Under **Projects**, check the repository is linked to the project (`https://github.com/acme/site`, for example).
+2. Under **Git webhooks**, click **Turn on** for the provider. The page shows the address (`https://guild.yourcompany.com/webhooks/<org>/github`) and the secret, **only once**.
+3. On the provider, create the webhook with that address and secret:
+   - **GitHub:** Settings › Webhooks, type `application/json`, event *Pull requests*.
+   - **GitLab:** Settings › Webhooks, the secret as *Secret token*, trigger *Merge request events*.
+   - **Azure DevOps:** Project settings › Service hooks › Web Hooks, events *Pull request created* and *Pull request updated* (any change), basic authentication with the secret as the password.
+4. Optional: a read-only API token, so the summary can list the changed files and read the diff.
 
-Os merges recebidos aparecem na mesma tela, com o status e um link para o resumo.
+Received merges show up on the same screen, with their status and a link to the summary.
 
 ## Cards
 
-Cada projeto tem os próprios cards, sem precisar de outro sistema. Abra **Cards** no painel: o projeto começa com as colunas Backlog, To do, In progress, Review e Done, e os cards se chamam pela chave do projeto (`APP-1`, `APP-2`…). Em **Board settings**, maintainers e admins mudam as colunas e, enquanto não houver cards, a chave. Os agentes usam os cards pelas ferramentas MCP; tokens criados antes desta versão não têm os escopos `cards:read` e `cards:write` e precisam ser recriados (as sessões por OAuth recebem na próxima autorização).
+Each project has its own cards, with no other system needed. Open **Cards** in the panel: the project starts with the columns Backlog, To do, In progress, Review and Done, and cards are named after the project's key (`APP-1`, `APP-2`…). In **Board settings**, maintainers and admins change the columns and, while there are no cards, the key. Agents use cards through the MCP tools (scopes `cards:read` and `cards:write`).
 
-Para os cards se ligarem sozinhos, nomeie branches e PRs com o id do card (`feat/APP-12-retry`, ou `Closes APP-12` na descrição do PR). Com o webhook de git ligado (veja acima), o card mostra o PR aberto e, no merge, vai para a coluna "feito" (mude em **Board settings**). No GitHub e no GitLab o webhook já manda tudo; no Azure DevOps, assine também "Pull request created" e deixe o "Pull request updated" para qualquer mudança. Os hooks de sessão (`fireguild setup -hooks`) mandam a branch: o agente sabe em qual card está e é avisado quando a branch não tem card.
+For cards to link on their own, name branches and PRs with the card id (`feat/APP-12-retry`, or `Closes APP-12` in the PR's description). With the git webhook on (see above), the card shows the open PR and, on merge, moves to the "done" column (change it in **Board settings**). The session hooks (`fireguild setup -hooks`) send the branch: the agent knows which card it is on and is warned when the branch has no card.
 
-O board de Cards se atualiza sozinho por SSE (`/panel/o/<org>/cards/live`). Atrás de um proxy, deixe a resposta sem buffer (o hub já manda `X-Accel-Buffering: no` para o nginx) e com tempo de leitura acima de 30 s; o hub manda uma batida a cada 25 s.
+The Cards board updates itself over SSE (`/panel/o/<org>/cards/live`). Behind a proxy, leave the response unbuffered (the hub already sends `X-Accel-Buffering: no` for nginx) and with a read timeout above 30 s; the hub sends a heartbeat every 25 s.
 
-## Sessões
+## Sessions
 
-A tela **Sessions** mostra o que os agentes fizeram, a partir dos hooks: prompts, ferramentas e arquivos, com segredos já mascarados. Por padrão quem vê o projeto vê a linha do tempo inteira (D14). Na mesma tela, os admins mudam o padrão da organização para `summary` (sem prompts nem comandos) ou `private` (só a pessoa e os admins), e os maintainers de cada projeto podem escolher outro. Cada pessoa confere em "Mine, as others see them" o que o time vê das suas sessões.
+The **Sessions** screen shows what the agents did, from the hooks: prompts, tools and files, with secrets already masked. By default whoever sees the project sees the whole timeline (D14). On the same screen, admins change the organization's default to `summary` (no prompts or commands) or `private` (only the person and the admins), and each project's maintainers can pick another. Each person checks under "Mine, as others see them" what the team sees of their sessions.
 
-Em **People**, a página de cada pessoa mostra a semana dela: cards em que agiu (ela ou os agentes dela), PRs desses cards, sessões e memória escrita, sempre com o que quem olha pode ver. Não há ranking nem contagem comparando pessoas.
+Under **People**, each person's page shows their week: cards they acted on (they or their agents), PRs on those cards, sessions and memory written, always limited to what the viewer can see. There is no ranking and no count comparing people.
 
-## Conectores (opcional)
+## Connectors (optional)
 
-Para que os agentes do time usem outros sistemas pelo hub (o MCP do seu tracker, do monitoramento, da documentação):
+So the team's agents can use other systems through the hub (your tracker's MCP server, monitoring, documentation):
 
-1. Em **Conectores**, informe um nome curto (`tracker`), o endereço MCP do sistema e a credencial:
-   - **Cada pessoa entra (OAuth):** o hub descobre o login do sistema e cada pessoa clica em "Conectar minha conta". Se o sistema não aceitar registro automático, cadastre lá um app OAuth com o endereço de retorno `https://<seu hub>/panel/connectors/callback` e informe o client ID em "Cliente OAuth".
-   - **Cada pessoa dá uma chave:** cada um cola a própria chave na tela Conectores.
-   - **Conta da organização:** o header (`Authorization`, `X-API-Key`) e o token. Só um owner define essa credencial.
+1. Under **Connectors**, give a short name (`tracker`), the system's MCP address and the credential:
+   - **Each person signs in (OAuth):** the hub discovers the system's sign-in and each person clicks "Connect my account". If the system does not accept automatic registration, register an OAuth app there with the redirect address `https://<your hub>/panel/connectors/callback` and enter the client ID under "OAuth client".
+   - **Each person gives a key:** each one pastes their own key on the Connectors screen.
+   - **Organization account:** the header (`Authorization`, `X-API-Key`) and the token. Only an owner sets this credential.
 
-   Credenciais exigem `FIREGUILD_SECRET_KEY` no `.env`, e o OAuth exige `FIREGUILD_PUBLIC_URL` (ou `public_url`) com o endereço do hub.
-2. Na página do conector, ligue as ferramentas que os agentes podem chamar. Comece pelas que só leem.
-3. Conceda o conector a um projeto, a um time ou a uma pessoa.
+   Credentials need `FIREGUILD_SECRET_KEY` in `.env`, and OAuth needs `FIREGUILD_PUBLIC_URL` (or `public_url`) with the hub's address.
+2. On the connector's page, turn on the tools agents may call. Start with the read-only ones.
+3. Grant the connector to a project, a team or a person.
 
-Na página do conector, cada ferramenta fica **Off**, **On** ou **On, asks first**. Com "asks first", cada chamada espera o OK da pessoa: no próprio cliente, quando ele sabe perguntar, ou na tela Conectores, em "Waiting for your approval". Ferramentas que podem escrever começam assim.
+On the connector's page, each tool is **Off**, **On** or **On, asks first**. With "asks first", each call waits for the person's OK: in the client itself, when it knows how to ask, or on the Connectors screen, under "Waiting for your approval". Tools that can write start that way.
 
-Com muitas ferramentas, crie **perfis** na tela Conectores (por exemplo `dev` com `tracker__*`) e configure os agentes com `fireguild setup -profile dev`. A sessão lista só as do perfil, e o agente acha as outras com `tools_search`.
+With many tools, create **profiles** on the Connectors screen (for example `dev` with `tracker__*`) and set up agents with `fireguild setup -profile dev`. The session lists only the profile's tools, and the agent finds the others with `tools_search`.
 
-Para uma API HTTP sem servidor MCP, escolha **HTTP API (OpenAPI)** e informe o endereço do documento OpenAPI 3 ou cole o documento. Cada operação vira uma ferramenta, e as chamadas vão só para o endereço base (o primeiro `servers` do documento, ou o que você informar). Pela linha de comando: `fireguild connectors add -org acme -name status -kind openapi -spec openapi.yaml -base-url https://api.exemplo.com/v1`.
+For an HTTP API without an MCP server, pick **HTTP API (OpenAPI)** and give the address of the OpenAPI 3 document or paste it. Each operation becomes a tool, and calls only go to the base address (the document's first `servers` entry, or the one you give). From the command line: `fireguild connectors add -org acme -name status -kind openapi -spec openapi.yaml -base-url https://api.example.com/v1`.
 
-Para um servidor MCP local, que roda por linha de comando (stdio), use a ponte. O `docker-compose.yml` traz um exemplo com o servidor de arquivos lendo `./shared`:
+For a local MCP server that runs from the command line (stdio), use the bridge. `docker-compose.yml` has an example with the files server reading `./shared`:
 
-1. No `.env`, defina `FILES_BRIDGE_TOKEN` com `openssl rand -hex 32`.
+1. In `.env`, set `FILES_BRIDGE_TOKEN` with `openssl rand -hex 32`.
 2. `docker compose --profile bridge up -d`
-3. Em **Conectores**, adicione um MCP com o endereço `http://files:8790/mcp` e, como conta da organização, o mesmo token.
+3. Under **Connectors**, add an MCP connector with the address `http://files:8790/mcp` and, as the organization account, the same token.
 
-Para outro servidor, troque o `command` do serviço `files` (e a imagem base em `deploy/bridge/Dockerfile`, se ele não for Node). O hub nunca inicia processos: o container da ponte é o isolamento do servidor.
+For another server, change the `files` service's `command` (and the base image in `deploy/bridge/Dockerfile`, if it is not Node). The hub never starts processes: the bridge's container is the server's isolation.
 
-**Code Mode** (desligado por padrão): com `FIREGUILD_CODE_MODE=true` no `.env`, os agentes ganham `code_run`, que roda TypeScript chamando as ferramentas concedidas num processo isolado, sem arquivos, rede ou variáveis, com limites de 30 s, 128 MB e 100 chamadas (mude em `code_mode.limits` no `fireguild.yaml`). Ferramentas "asks first" não rodam em código. Admins veem cada execução, com o código, em **Conectores**, em "Code runs".
+**Code Mode** (off by default): with `FIREGUILD_CODE_MODE=true` in `.env`, agents get `code_run`, which runs TypeScript calling the granted tools in an isolated process, without files, network or variables, with limits of 30 s, 128 MB and 100 calls (change them under `code_mode.limits` in `fireguild.yaml`). "Asks first" tools do not run from code. Admins see each run, with its code, under **Connectors**, in "Code runs".
 
-Os agentes veem as ferramentas como `tracker__nome` na próxima sessão. Cada chamada aparece na página do conector. Pela linha de comando: `fireguild connectors add -org acme -name tracker -url https://... -key-env TRACKER_TOKEN`, depois `connectors enable` e `connectors grant`. Com `-auth user` (OAuth) ou `-auth user_key`, cada pessoa conecta a conta no painel; `connectors accounts` lista quem conectou.
+Agents see the tools as `tracker__name` in their next session. Each call shows up on the connector's page. From the command line: `fireguild connectors add -org acme -name tracker -url https://... -key-env TRACKER_TOKEN`, then `connectors enable` and `connectors grant`. With `-auth user` (OAuth) or `-auth user_key`, each person connects their account in the panel; `connectors accounts` lists who connected.
 
-## Configuração avançada
+## Advanced configuration
 
-Para memória (fuso, redação de CPF e e-mail, pesos da busca), modelos padrão compartilhados por todas as organizações e repositórios de skills no GitHub, GitLab ou Azure Repos, crie um `fireguild.yaml` ao lado do compose a partir de [examples/fireguild.yaml](../examples/fireguild.yaml) e descomente esta linha do `docker-compose.yml`:
+For memory (time zone, CPF and email redaction, search weights), default models shared by every organization, and skills repositories on GitHub, GitLab or Azure Repos, create a `fireguild.yaml` next to the compose file from [examples/fireguild.yaml](../examples/fireguild.yaml) and uncomment this line in `docker-compose.yml`:
 
 ```yaml
       - ./fireguild.yaml:/srv/fireguild.yaml:ro
 ```
 
-Chaves de provedores definidos no arquivo vêm de variáveis, que você coloca no `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` e as outras listadas no `.env.example`).
+Keys for providers defined in the file come from variables, which you put in `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and the others listed in `.env.example`).
 
-### Postgres gerenciado
+### Managed Postgres
 
-O hub isola as organizações também no banco, com Row-Level Security. Ao subir, ele escreve no log como isso está valendo (`row-level security on: …`).
+The hub also isolates organizations in the database, with Row-Level Security. On startup it logs how that is in effect (`row-level security on: …`).
 
-- Com o Postgres do compose, o usuário é superusuário. O hub cria sozinho o papel `fireguild_app` e roda as consultas com ele. Não há nada a fazer.
-- Num Postgres gerenciado (RDS, Cloud SQL, Azure), use um usuário dono do banco que **não** tenha `BYPASSRLS`, e crie antes a extensão `vector` com o usuário administrador (`CREATE EXTENSION vector;`). Se o usuário tiver `BYPASSRLS`, o hub não sobe e explica o motivo.
+- With the compose file's Postgres, the user is a superuser. The hub creates the `fireguild_app` role on its own and runs queries with it. Nothing to do.
+- On a managed Postgres (RDS, Cloud SQL, Azure), use a user that owns the database and does **not** have `BYPASSRLS`, and create the `vector` extension beforehand with the administrator user (`CREATE EXTENSION vector;`). If the user has `BYPASSRLS`, the hub does not start and explains why.
 
-## Exportar e apagar dados (LGPD)
+## Exporting and erasing data (LGPD, GDPR)
 
-Para levar tudo de uma organização (sair do FireGuild, guardar ou auditar), rode no servidor:
+To take everything of an organization with you (leaving FireGuild, archiving or auditing), run on the server:
 
 ```sh
 docker compose exec fireguild fireguild export -org acme -out /srv/data/backups/acme.tar.gz
 ```
 
-O arquivo traz:
+The file has:
 
-- cada tabela da organização em JSON Lines;
-- a memória em markdown;
-- os eventos de auditoria;
-- o repositório de skills com o histórico (`git clone skills.bundle`);
-- os registros de propostas.
+- each of the organization's tables in JSON Lines;
+- memory in markdown;
+- the audit events;
+- the skills repository with its history (`git clone skills.bundle`);
+- the proposal records.
 
-Ficam de fora tokens, credenciais (de conectores, modelos e webhooks) e a memória privada de cada pessoa: a exportação leva o que um admin da organização vê. Mesmo assim, o arquivo tem dados pessoais do time: guarde-o como guardaria o backup.
+Tokens, credentials (of connectors, models and webhooks) and each person's private memory are left out: the export carries what an organization admin sees. Even so, the file holds the team's personal data: keep it as you would a backup.
 
-Quando uma pessoa pede a exclusão dos dados dela:
+When a person asks for their data to be erased:
 
 ```sh
 docker compose exec fireguild fireguild users erase -user ana -confirm ana
 ```
 
-É definitivo, e a exclusão fica registrada na auditoria.
+It is final, and the erasure is recorded in the audit log.
 
-- **O que é apagado:**
-  - a conta, os vínculos e os tokens;
-  - os eventos brutos das sessões (com os prompts);
-  - as notas de trabalho, os resumos de sessão e a memória privada dela;
-  - os feedbacks, as credenciais de conectores, as aprovações e as execuções de código;
-  - as skills pessoais, que saem do `main` do repositório.
-- **O que fica com um pseudônimo aleatório** (`erased-…`), por ser trabalho do time: decisões e fatos compartilhados, cards, execuções e chamadas.
-- **O que fica como estava:**
-  - o texto que ela escreveu dentro de itens compartilhados; edite o item se ele citar a pessoa;
-  - o histórico do git das skills; reescrever o histórico, se o pedido exigir, é manual (`git filter-repo`);
-  - os eventos antigos da auditoria, mantidos como registro legal.
-- **O que impede a exclusão:** o comando recusa apagar o último dono de uma organização ou o último superadmin.
+- **What is deleted:**
+  - the account, memberships and tokens;
+  - the raw session events (with the prompts);
+  - their working notes, session summaries and private memory;
+  - feedback, connector credentials, approvals and code runs;
+  - personal skills, which leave the repository's `main`.
+- **What gets a random pseudonym** (`erased-…`), as team work: shared decisions and facts, cards, runs and calls.
+- **What stays as it was:**
+  - text they wrote inside shared items; edit the item if it mentions the person;
+  - the skills' git history; rewriting history, if the request requires it, is manual (`git filter-repo`);
+  - old audit events, kept as a legal record.
+- **What blocks erasure:** the command refuses to delete an organization's last owner or the last superadmin.
 
-## Monitoramento
+## Monitoring
 
-- `GET /healthz` responde `ok` enquanto o processo vive. É o que o `HEALTHCHECK` da imagem usa.
-- `GET /readyz` responde `ready` quando o banco responde, e `503` quando não. Use no balanceador ou no `readinessProbe` do Kubernetes, para não mandar tráfego a um hub sem banco.
-- `GET /metrics` fica desligado por padrão. Ligue com `metrics: {enabled: true}` no `fireguild.yaml` ou `FIREGUILD_METRICS=true`, e defina `FIREGUILD_METRICS_TOKEN` com um token aleatório de pelo menos 16 caracteres (`openssl rand -hex 24`). Sem o token, o hub não sobe. O Prometheus manda o token como bearer:
+- `GET /healthz` answers `ok` while the process is alive. It is what the image's `HEALTHCHECK` uses.
+- `GET /readyz` answers `ready` when the database answers, and `503` when it does not. Use it in the load balancer or Kubernetes' `readinessProbe`, so traffic does not go to a hub without a database.
+- `GET /metrics` is off by default. Turn it on with `metrics: {enabled: true}` in `fireguild.yaml` or `FIREGUILD_METRICS=true`, and set `FIREGUILD_METRICS_TOKEN` to a random token of at least 16 characters (`openssl rand -hex 24`). Without the token the hub does not start. Prometheus sends the token as a bearer:
 
 ```yaml
 scrape_configs:
@@ -226,18 +226,18 @@ scrape_configs:
       - targets: ["guild.example.com"]
 ```
 
-As métricas não falam de pessoas, só contam; o rótulo mais fino é a organização (decisão D18):
+Metrics say nothing about people, they only count; the finest label is the organization (decision D18):
 
-| Métrica | O que mede |
+| Metric | What it measures |
 |---|---|
-| `fireguild_http_requests_total{route,code}` e `fireguild_http_request_duration_seconds{route}` | Requisições por rota (o padrão, como `GET /panel/o/{org}/cards`) e classe de status (`2xx`, `5xx`) |
-| `fireguild_gateway_calls_total{org,connector,status}` e `fireguild_gateway_call_duration_seconds{org,connector}` | Chamadas às ferramentas dos conectores: `ok`, `tool_error`, `failed`, `denied`, `no_account`, `needs_approval`, `declined` |
-| `fireguild_code_runs_total{result}` e `fireguild_code_run_duration_seconds` | Execuções do Code Mode: `ok`, `error`, `failed`, `busy` |
-| `fireguild_queue_depth{queue,org,state}` | O que espera nas filas: `git_deliveries` (`pending`, `failed`) e `embeddings` (`pending`) |
-| `fireguild_hook_events_total{org,event}` | Eventos de hook recebidos dos agentes |
-| `fireguild_build_info{version}`, `process_start_time_seconds`, `go_goroutines`, `go_memstats_heap_alloc_bytes` | Versão e saúde do processo |
+| `fireguild_http_requests_total{route,code}` and `fireguild_http_request_duration_seconds{route}` | Requests by route (the pattern, like `GET /panel/o/{org}/cards`) and status class (`2xx`, `5xx`) |
+| `fireguild_gateway_calls_total{org,connector,status}` and `fireguild_gateway_call_duration_seconds{org,connector}` | Calls to connector tools: `ok`, `tool_error`, `failed`, `denied`, `no_account`, `needs_approval`, `declined` |
+| `fireguild_code_runs_total{result}` and `fireguild_code_run_duration_seconds` | Code Mode runs: `ok`, `error`, `failed`, `busy` |
+| `fireguild_queue_depth{queue,org,state}` | What waits in the queues: `git_deliveries` (`pending`, `failed`) and `embeddings` (`pending`) |
+| `fireguild_hook_events_total{org,event}` | Hook events received from agents |
+| `fireguild_build_info{version}`, `process_start_time_seconds`, `go_goroutines`, `go_memstats_heap_alloc_bytes` | Version and process health |
 
-Alertas que valem a pena: `5xx` subindo em `fireguild_http_requests_total`; `fireguild_queue_depth{state="failed"}` acima de zero (webhooks que desistiram, veja a tela Git webhooks); `embeddings` crescendo sem parar (o provedor de embeddings está fora); `busy` no Code Mode (aumente o limite de execuções simultâneas ou a máquina).
+Alerts worth having: `5xx` rising in `fireguild_http_requests_total`; `fireguild_queue_depth{state="failed"}` above zero (webhooks that gave up, see the Git webhooks screen); `embeddings` growing without stopping (the embedding provider is down); `busy` in Code Mode (raise the concurrent run limit or the machine).
 
 ## Backup
 
@@ -246,53 +246,53 @@ docker compose exec fireguild fireguild backup -out /srv/data/backups/fireguild-
 docker compose cp fireguild:/srv/data/backups/fireguild-$(date +%F).tar.gz ./
 ```
 
-O arquivo leva o banco, os repositórios de skills, as propostas e a auditoria. Copie-o para fora do servidor e trate-o como segredo (tem hashes de senhas e tokens e as chaves seladas). Agende com o `cron` do servidor.
+The file carries the database, the skills repositories, the proposals and the audit log. Copy it off the server and treat it as a secret (it has password and token hashes and the sealed keys). Schedule it with the server's `cron`.
 
-Para restaurar num servidor novo: suba só o Postgres (`docker compose up -d postgres`), copie o arquivo para dentro do volume e rode `docker compose run --rm fireguild restore -in /srv/data/backups/<arquivo>`. A restauração só escreve num banco vazio. Use a mesma `FIREGUILD_SECRET_KEY` do servidor antigo.
+To restore on a new server: start only Postgres (`docker compose up -d postgres`), copy the file into the volume and run `docker compose run --rm fireguild restore -in /srv/data/backups/<file>`. Restoring only writes to an empty database. Use the same `FIREGUILD_SECRET_KEY` as the old server.
 
-## Atualizando
+## Upgrading
 
 ```sh
 docker compose pull
 docker compose up -d
 ```
 
-Leia as notas da release. Para ver antes o que a versão nova muda no banco:
+Read the release notes. To see beforehand what the new version changes in the database:
 
 ```sh
 docker compose run --rm fireguild fireguild migrate -check
 ```
 
-Quando a versão nova precisa migrar o banco, o `serve` faz isto na partida, antes de mexer em qualquer coisa:
+When the new version needs to migrate the database, `serve` does this on startup, before touching anything:
 
-1. Grava um backup completo em `data/backups/before-schema-<n>-<data>.tar.gz`.
-2. Restaura esse backup num banco descartável ao lado do seu, roda nele as migrações novas e apaga a cópia.
-3. Só então migra o banco de verdade.
+1. Writes a full backup to `data/backups/before-schema-<n>-<date>.tar.gz`.
+2. Restores that backup into a throwaway database next to yours, runs the new migrations on it and deletes the copy.
+3. Only then migrates the real database.
 
-Se o backup ou o teste falhar, o hub não sobe e nada é migrado. O log diz o motivo.
+If the backup or the test fails, the hub does not start and nothing is migrated. The log says why.
 
-- Se o usuário do banco não puder criar bancos (comum em Postgres gerenciado), o hub lê o backup inteiro mas não o restaura, e avisa no log.
-- Se você já faz backup por fora, suba com `fireguild serve -skip-backup`.
-- Os backups ficam em `data/backups`: apague os antigos quando não precisar mais deles.
+- If the database user cannot create databases (common on managed Postgres), the hub reads the whole backup but does not restore it, and says so in the log.
+- If you already back up elsewhere, start with `fireguild serve -skip-backup`.
+- Backups stay in `data/backups`: delete old ones when you no longer need them.
 
-Um banco serve um hub só. Um segundo `fireguild serve` no mesmo banco recusa subir ("another FireGuild server is running on this database"). Pare o antigo antes, o que o `docker compose up -d` já faz ao trocar o container. O `fireguild migrate` também espera o servidor parar.
+One database serves one hub. A second `fireguild serve` on the same database refuses to start ("another FireGuild server is running on this database"). Stop the old one first, which `docker compose up -d` already does when it replaces the container. `fireguild migrate` also waits for the server to stop.
 
-## Compilando a imagem você mesmo
+## Building the image yourself
 
 ```sh
 git clone https://github.com/phmotad/fireguild && cd fireguild/deploy
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
-## Problemas comuns
+## Common problems
 
-| Sintoma | Causa provável |
+| Symptom | Likely cause |
 |---|---|
-| `set FIREGUILD_SECRET_KEY in .env` ao subir | O `.env` não foi preenchido ou não está na mesma pasta do compose |
-| O FireGuild reinicia em loop com erro da chave mestra | A `FIREGUILD_SECRET_KEY` tem menos de 16 caracteres |
-| Certificado não é emitido | O DNS ainda não aponta para o servidor, ou a porta 80 está fechada |
-| O agente não completa o login | O endereço público difere de `FIREGUILD_DOMAIN`; o OAuth usa esse endereço |
-| "Too many failed attempts" no login | A conta errou a senha 5 vezes seguidas (ou o endereço, 20): a espera começa em 1 minuto e dobra até 1 hora. Espere o tempo indicado; a auditoria mostra de onde vieram as tentativas |
-| Todo mundo bloqueado ao mesmo tempo | O hub está atrás de um proxy sem `FIREGUILD_TRUST_PROXY=true` e vê o endereço do proxy para todos. O compose já liga essa opção |
-| `pull access denied` na imagem | O pacote ainda não foi publicado ou está privado; use o build local acima |
-| Modelos: "no master key" no painel | O container subiu sem `FIREGUILD_SECRET_KEY` |
+| `set FIREGUILD_SECRET_KEY in .env` on startup | `.env` was not filled in or is not in the same folder as the compose file |
+| FireGuild restarts in a loop with a master key error | `FIREGUILD_SECRET_KEY` has fewer than 16 characters |
+| The certificate is not issued | DNS does not point at the server yet, or port 80 is closed |
+| The agent does not finish signing in | The public address differs from `FIREGUILD_DOMAIN`; OAuth uses that address |
+| "Too many failed attempts" at sign-in | The account got the password wrong 5 times in a row (or the address, 20): the wait starts at 1 minute and doubles up to 1 hour. Wait the time shown; the audit log shows where the attempts came from |
+| Everyone locked out at once | The hub is behind a proxy without `FIREGUILD_TRUST_PROXY=true` and sees the proxy's address for everyone. The compose file already turns it on |
+| `pull access denied` on the image | The package has not been published yet or is private; use the local build above |
+| Models: "no master key" in the panel | The container started without `FIREGUILD_SECRET_KEY` |

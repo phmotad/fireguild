@@ -1,6 +1,6 @@
 // Package identity defines who is calling and what they may do: roles,
 // scopes and the effective access of a principal in one organization.
-// The model is described in docs/spec/11-projetos-e-permissoes.md.
+// The model is described in docs/spec/11-projects-and-permissions.md.
 //
 // Tokens are opaque bearer tokens stored as SHA-256 hashes. OAuth 2.1 will
 // issue tokens with the same scopes; the TokenVerifier contract stays.

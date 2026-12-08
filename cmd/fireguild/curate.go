@@ -8,7 +8,7 @@ import (
 )
 
 // The weekly curation: stale code, unused knowledge, rules to promote,
-// merges and contradictions (docs/spec/06-curadoria.md, level 3).
+// merges and contradictions (docs/spec/06-curation.md, level 3).
 func init() {
 	commands["curate run"] = func(e *env) error {
 		if err := e.need("org"); err != nil {

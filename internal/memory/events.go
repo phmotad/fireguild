@@ -162,7 +162,7 @@ type storedEvent struct {
 // which commands ran. A resumed session gets another item for what came
 // after the last summary; nil means there was nothing new.
 // The summary is built from the events, without an LLM; consolidation
-// with an LLM comes later (docs/spec/05-memoria.md).
+// with an LLM comes later (docs/spec/05-memory.md).
 func (s *Service) SummarizeSession(ctx context.Context, p identity.Principal, sessionID string) (*Result, error) {
 	ctx = tenant.Org(ctx, p.Org)
 	rows, err := s.db.QueryContext(ctx, `SELECT type, client, project, payload, ts FROM memory_events

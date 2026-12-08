@@ -1,90 +1,89 @@
 # 09: Roadmap
 
-Uma versão de cada vez, cada uma utilizável por si só. Antes de abrir o repositório, a ideia é usar o hub num time real por 2 a 3 meses.
+One version at a time, each usable on its own.
 
-## v0.1: Hub de skills
+## v0.1: Skills hub
 
-**Entrega:** um servidor numa VPS que serve as skills da organização a qualquer cliente MCP, com propostas revisadas.
+**Delivers:** a server on a VPS that serves the organization's skills to any MCP client, with reviewed proposals.
 
-A v0.1 sai em fatias, cada uma testada de ponta a ponta:
-
-| Fatia | Conteúdo | Estado |
+| Slice | Content | State |
 |---|---|---|
-| 1 | Endpoint MCP, skills em camadas num repositório git, busca, propostas como branch, tokens estáticos, auditoria | Feita |
-| 2 | Cadastro em banco: contas, organizações, membros, times, **projetos**, concessões, papéis (11), tokens com escopo e validade, contas de serviço, camada de skills de projeto, revisão por MCP com quatro olhos | Feita |
-| 3 | OAuth 2.1 (servidor de autorização embutido, PKCE, metadados do recurso protegido) e `fireguild setup` para Claude Code, Cursor, Codex e Hermes, com detecção do projeto pelo `git remote` | Feita (Hermes entrou na v0.2) |
-| 4 | Painel mínimo: login, catálogo de skills, fila de propostas, membros, projetos e auditoria | Feita (com times, tokens e página da instância) |
-| 5 | Extensão Skills (`skills/list`, `skills/get`) quando o SDK suportar, propostas como PR (GitHub, GitLab, Azure Repos), backup e restauração | Feita, menos a extensão: o go-sdk v1.9.0 só roteia métodos da especificação. As skills seguem por ferramentas e `resources` |
+| 1 | MCP endpoint, layered skills in a git repository, search, proposals as branches, static tokens, audit log | Done |
+| 2 | Accounts in a database: accounts, organizations, members, teams, **projects**, grants, roles (11), scoped tokens with expiry, service accounts, project skill layer, review over MCP with four eyes | Done |
+| 3 | OAuth 2.1 (built-in authorization server, PKCE, protected resource metadata) and `fireguild setup` for Claude Code, Cursor, Codex and Hermes, with the project detected from `git remote` | Done (Hermes came in v0.2) |
+| 4 | Minimal panel: sign-in, skills catalog, proposal queue, members, projects and audit log | Done (with teams, tokens and the instance page) |
+| 5 | Skills extension (`skills/list`, `skills/get`) when the SDK supports it, proposals as PRs (GitHub, GitLab, Azure Repos), backup and restore | Done, except the extension: go-sdk v1.9.0 only routes methods from the specification. Skills go through tools and `resources` |
 
-As ferramentas MCP têm nomes em inglês (`skills_list`, `skills_search`, `skills_read`, `skills_propose`, `skills_proposals`, `skills_review`, `projects_list`, `whoami`).
+**Done when:**
+- A team of 3 uses the same skills from at least 3 different clients.
+- A skill proposed by an agent is approved and shows up for the others with no manual step on their machines.
+- An automatic cross-organization isolation test passes.
 
-**Critério de pronto:**
-- Um time de 3 pessoas usa as mesmas skills em pelo menos 3 clientes diferentes.
-- Uma skill proposta por agente é aprovada e aparece para os outros sem nenhuma ação manual na máquina deles.
-- Teste automático de isolamento entre organizações passando.
+## v0.2: Working and semantic memory
 
-## v0.2: Memória de trabalho e semântica
+- Postgres for everything (D5, D12): accounts move off SQLite, backup uses `pg_dump`, and `docker compose` brings up the hub and Postgres with `pgvector`.
+- Memory, version and edge tables, with hybrid search (text, vector, graph and RRF) and filters. Embeddings through an API (D6).
+- Memory tools and `session_context`.
+- Claude Code hooks (first client), with secret redaction, session summaries and context at session start. `fireguild setup` for Hermes too.
+- Write gate (06, level 1).
+- First reference set and the `fireguild eval` command, with cases from feedback.
+- Memory pages in the panel: browse, search, item, feedback, curation, review queue and evaluation.
 
-- Postgres para tudo (D5, D12): o cadastro sai do SQLite, o backup usa `pg_dump`, e o `docker compose` sobe hub e Postgres com `pgvector`. *Feito.*
-- Tabelas de memória, versões e arestas, com busca híbrida (texto, vetor, grafo e RRF) e filtros. Embeddings por API (D6). *Feito.*
-- Ferramentas de memória e `session_context`. *Feito.*
-- Hooks do Claude Code (primeiro cliente), com redação de segredos, resumo da sessão e contexto no início da sessão. `fireguild setup` também para o Hermes. *Feito.*
-- Portão na gravação (06, nível 1). *Feito.*
-- Primeiro conjunto de referência e o comando `fireguild eval`, com casos vindos do feedback. *Feito.*
-- Páginas de memória no painel: navegar, buscar, item, feedback, curadoria, fila de revisão e avaliação. *Feito.*
+**Done when:** the reference set has a measured hit@5; a decision recorded by one person shows up in another person's agent context the next day. *Reached:* hit@5 0.97 and MRR 0.91 with text only on the starting set (06); one person's decision shows up in another's `session_context` and search (`TestMemoryOverMCP`). Still to measure with a real embedding model and a real team's questions.
 
-**Critério de pronto:** o conjunto de referência com hit@5 medido; uma decisão registrada por uma pessoa aparece no contexto do agente de outra pessoa no dia seguinte. *Atingido:* hit@5 0,97 e MRR 0,91 só com texto no conjunto inicial (06); a decisão de uma pessoa aparece no `session_context` e na busca de outra (teste `TestMemoryOverMCP`). Falta medir com um modelo de embedding real e com perguntas de um time de verdade.
+## v0.3: Episodic memory, consolidation and curation
 
-## v0.3: Episódica, consolidação e curadoria
+- Language model providers and models per organization (D13): OpenAI, Claude, Gemini, OpenRouter, Ollama and compatible servers; models per task with fallback; sealed keys; budget, local-only and embeddings per organization; Models screen in the panel and `fireguild llm`.
+- Distribution: a public multi-arch image at `ghcr.io/phmotad/fireguild` (CI publishes `edge` on each push to `main` and the version on each tag), CLI binaries in releases, a deploy compose file with the image and optional Ollama, the self-host guide.
+- Git webhooks, with `pr_summary` on merge: GitHub, GitLab and Azure DevOps, a queue with retries, files from the provider's API, a summary by the organization's model or without one, the Git webhooks screen and `fireguild webhooks`.
+- Daily consolidation: the previous day becomes drafts (`decision`, `gotcha`, `rule`, `fact`) through the `extract` model, with batches split by privacy, private suggestions the owner shares, runs logged with cost, Memory → Review in the panel and `fireguild consolidate`.
+- Weekly curation (06, level 3): items about files removed, renamed or heavily changed by PRs go to review; archiving what nobody uses (undoable for 30 days); rules proposed from what shows up in 3 or more sessions or PRs; merges and contradictions through the `contradictions` model, without paying again for unchanged groups; proposals in Memory → Curation and `fireguild curate`. Left out: checks by symbol and against HEAD (files only, through webhooks) and promotion to a skill.
+- Curation screen with batch approval: before and after diff, evidence, filters, batch approval and dismissal for low and medium risk, overdue proposals highlighted after 14 days, memory metrics and model cost per week. Left out: the team's weekly digest.
 
-- Provedores e modelos de linguagem por organização (D13). *Feito:* OpenAI, Claude, Gemini, OpenRouter, Ollama e servidores compatíveis; modelos por tarefa com fallback; chaves seladas; orçamento, só local e embeddings por organização; tela Modelos no painel e `fireguild llm`.
-- Distribuição: imagem pública multi-arquitetura em `ghcr.io/phmotad/fireguild` (CI publica `edge` a cada push no `main` e a versão a cada tag), binários do CLI nas releases, compose de deploy com a imagem e Ollama opcional, guia de self-host. *Feito, falta o primeiro push ao GitHub.*
-- Webhooks de git, com `pr_summary` no merge. *Feito:* GitHub, GitLab e Azure DevOps, fila com novas tentativas, arquivos pela API do provedor, resumo pelo modelo da organização ou sem modelo, tela Git webhooks e `fireguild webhooks`.
-- Consolidação diária. *Feito:* o dia anterior vira rascunhos (`decision`, `gotcha`, `rule`, `fact`) pelo modelo `extract`, com lotes separados por privacidade, sugestões privadas que o dono compartilha, execuções registradas com custo, painel em Memória → Revisão e `fireguild consolidate`.
-- Curadoria semanal (06, nível 3). *Feito:* itens sobre arquivos removidos, renomeados ou muito alterados por PRs vão para revisão; arquivamento do que ninguém usa (reversível por 30 dias); regras propostas a partir do que aparece em 3 ou mais sessões ou PRs; mesclas e contradições pelo modelo `contradictions`, sem pagar de novo por grupos que não mudaram; propostas no painel em Memória → Curadoria e `fireguild curate`. Ficou de fora: validação por símbolo e contra o HEAD (só arquivos, pelos webhooks) e promoção para skill.
-- Tela de curadoria com aprovação em lote. *Feito:* Memória → Curadoria, com diff antes e depois, evidências, filtros, aprovação e descarte em lote para risco baixo e médio, destaque das propostas paradas há mais de 14 dias, métricas da memória e custo de modelos por semana. Ficou de fora: o resumo semanal do time.
+## v0.4: Gateway and Code Mode
 
-## v0.4: Gateway e Code Mode
-
-Sai em fatias, como a v0.3:
-
-| Fatia | Conteúdo | Estado |
+| Slice | Content | State |
 |---|---|---|
-| 1 | Cadastro de conectores MCP remotos com credencial da organização, ferramentas liberadas uma a uma, concessões por projeto, time e pessoa (11), ferramentas `conector__ferramenta` no endpoint MCP, chamadas na auditoria, tela Conectores e `fireguild connectors` | Feita |
-| 2 | Credencial de cada pessoa: OAuth com o servidor MCP remoto ("Conectar minha conta") ou chave pessoal, guardada selada e renovada pelo hub | Feita |
-| 3 | Conectores OpenAPI: as operações escolhidas viram ferramentas | Feita |
-| 4 | Política por ferramenta (permitida, com aprovação, bloqueada), perfis de ferramentas e `tools_search` | Feita |
-| 5 | MCP local (stdio) pelo `fireguild bridge`, que roda ao lado do hub e o expõe por HTTP | Feita |
-| 6 | Code Mode: protótipo para decidir o runtime (D7), `code_run` e definições TypeScript | Feita |
-| 7 | Hooks de Cursor e Codex | Feita |
+| 1 | Remote MCP connectors with an organization credential, tools turned on one by one, grants by project, team and person (11), `connector__tool` tools on the MCP endpoint, calls in the audit log, Connectors screen and `fireguild connectors` | Done |
+| 2 | Each person's credential: OAuth with the remote MCP server ("Connect my account") or a personal key, kept sealed and refreshed by the hub | Done |
+| 3 | OpenAPI connectors: the chosen operations become tools | Done |
+| 4 | Policy per tool (allowed, approve, blocked), tool profiles and `tools_search` | Done |
+| 5 | Local MCP (stdio) through `fireguild bridge`, which runs next to the hub and exposes it over HTTP | Done |
+| 6 | Code Mode: a prototype to pick the runtime (D7), `code_run` and TypeScript definitions | Done |
+| 7 | Cursor and Codex hooks | Done |
 
-## v0.5: Painel do time (concluída)
+## v0.5: Team panel
 
-Cards próprios do FireGuild em vez de integrar um tracker (D8), com o visual inspirado no Vibe Kanban (D9). Sai em fatias:
+FireGuild's own cards instead of integrating a tracker (D8), with a look inspired by Vibe Kanban (D9).
 
-| Fatia | Conteúdo | Estado |
+| Slice | Content | State |
 |---|---|---|
-| 1 | Cards próprios: colunas por projeto, cards com id legível (`APP-12`), responsável e etiquetas, no painel, na CLI (`fireguild cards`) e nas ferramentas MCP (`cards_list`, `card_get`, `card_create`, `card_update`), com as permissões do projeto | Feita |
-| 2 | Ligações automáticas: branch `feat/APP-12-…` e PR (aberto e mergeado) ligam ao card; o `fireguild hook` envia a branch e a sessão herda o card; o merge pode mover o card; aviso de branch sem card | Feita |
-| 3 | Tela Sessão: linha do tempo, visibilidade por organização e projeto (D14) e a tela "como os outros me veem" | Feita |
-| 4 | Board ao vivo: cards com branch, PR e sessões ativas, arrastar entre colunas, atualização por SSE | Feita |
-| 5 | Tela Pessoa: sessões, PRs e cards da semana, sem ranking | Feita |
+| 1 | Own cards: columns per project, cards with a readable id (`APP-12`), assignee and labels, in the panel, the CLI (`fireguild cards`) and the MCP tools (`cards_list`, `card_get`, `card_create`, `card_update`), with the project's permissions | Done |
+| 2 | Automatic links: branch `feat/APP-12-…` and PR (opened and merged) link to the card; `fireguild hook` sends the branch and the session inherits the card; the merge can move the card; warning for a branch without a card | Done |
+| 3 | Session screen: timeline, visibility by organization and project (D14) and the "how others see me" view | Done |
+| 4 | Live board: cards with branch, PR and active sessions, drag between columns, updates over SSE | Done |
+| 5 | People screen: the week's sessions, PRs and cards, without ranking | Done |
 
-Fica para depois: status de CI no card e espelhar um tracker externo (Jira, Linear, Azure Boards, GitHub Issues) no mesmo modelo.
+## v1.0: Stability
 
-## v1.0: Estabilidade
+What already works becomes reliable to run and to upgrade, and what the security spec (08) required and was still missing comes in. Decisions: one instance per database (D15), RLS (D16), signed releases (D17) and metrics (D18).
 
-O que já funciona fica confiável de operar e de atualizar, e o que a spec de segurança (08) exigia e ainda faltava entra. Decisões: uma instância por banco (D15), RLS (D16), releases assinadas (D17) e métricas (D18). Sai em fatias:
-
-| Fatia | Conteúdo | Estado |
+| Slice | Content | State |
 |---|---|---|
-| 1 | Segurança que faltava: `SECURITY.md` (canal privado, prazos), limite de tentativas no login (por conta e por endereço, com espera crescente e auditoria), `govulncheck` no CI, o login que volta ao endereço com os parâmetros (`?project=`) e a spec 08 coerente com D14 | Feita |
-| 2 | RLS no Postgres (D16): política por organização em toda tabela que tem `org`, papel da aplicação sem `BYPASSRLS`, a organização dita em cada transação, caminhos explícitos para o que cruza organizações; os testes de isolamento rodam com RLS ligado. A maior fatia: pode sair em duas (store e serviços) || Feita |
-| 3 | Dados da organização: `fireguild export` (skills em git, memória em markdown e JSON, cards, sessões e auditoria em JSON) e exclusão física de uma pessoa sob pedido (LGPD e GDPR: eventos, notas, sessões e contas, com o que fica anonimizado e o registro na auditoria) | Feita |
-| 4 | Atualizar com segurança: antes de migrar, o `serve` faz um backup e confere que ele restaura (`-skip-backup` para quem já faz por fora); `fireguild migrate -check` diz o que vai rodar; uma instância por banco garantida por trava (D15) | Feita |
-| 5 | Contrato estável: política de versões (o que é API: ferramentas MCP e seus esquemas, hooks, webhooks, CLI e configuração), teste que congela os esquemas das ferramentas e falha numa mudança incompatível, `CHANGELOG.md` e regra de depreciação | Feita: [docs/versioning.md](../versioning.md), testes `TestContract*` (também CLI, configuração, hooks, webhooks e rotas) e [CHANGELOG](../../CHANGELOG.md) |
-| 6 | Observabilidade (D18): `/metrics` opcional e protegido (requisições, chamadas do gateway, filas de webhooks e embeddings, Code Mode, erros) e `/readyz` | Feita: pacote próprio no formato do Prometheus (sem dependência nova), token obrigatório, `/readyz` confere o banco; guia em [self-host](../self-host.md#monitoramento) |
-| 7 | Entrega: chart Helm, releases e imagem assinadas com cosign keyless e SBOM (D17), e os guias de operação (atualizar, backup e restauração, trocar a `FIREGUILD_SECRET_KEY`, monitorar) e de segurança (endurecimento, o que cada papel vê) | Feita: chart em `deploy/helm/fireguild`, imagem e `SHA256SUMS` assinados no CI com SBOM, `fireguild secrets rekey`, guias de [operação](../operacao.md) e [segurança](../seguranca.md) |
-| 8 | 1.0.0: revisão final das specs (e a tradução prometida em D3), checklist de release e a tag. Publicar o repositório e a tag fica com o autor | |
+| 1 | Missing security: `SECURITY.md` (private channel, deadlines), sign-in throttling (per account and per address, with growing waits and audit), `govulncheck` in CI, sign-in that returns to the address with its parameters (`?project=`), spec 08 consistent with D14 | Done |
+| 2 | RLS in Postgres (D16): a per-organization policy on every table with `org`, an application role without `BYPASSRLS`, the organization set on each transaction, explicit paths for what crosses organizations; isolation tests run with RLS on | Done |
+| 3 | Organization data: `fireguild export` (skills in git, memory in markdown and JSON, cards, sessions and audit in JSON) and erasure of a person on request (LGPD and GDPR: events, notes, sessions and accounts, with what is anonymized and the audit entry) | Done |
+| 4 | Safe upgrades: before migrating, `serve` takes a backup and checks it restores (`-skip-backup` for whoever backs up elsewhere); `fireguild migrate -check` says what will run; one instance per database enforced by a lock (D15) | Done |
+| 5 | Stable contract: versioning policy (what is API: MCP tools and their schemas, hooks, webhooks, CLI and configuration), tests that freeze the schemas and fail on an incompatible change, `CHANGELOG.md` and a deprecation rule | Done: [versioning](../versioning.md), `TestContract*` tests (also CLI, configuration, hooks, webhooks, routes and metrics) and the [CHANGELOG](../../CHANGELOG.md) |
+| 6 | Observability (D18): optional, protected `/metrics` (requests, gateway calls, webhook and embedding queues, Code Mode, errors) and `/readyz` | Done: own package in the Prometheus format (no new dependency), required token, `/readyz` checks the database; guide in [self-host](../self-host.md#monitoring) |
+| 7 | Delivery: Helm chart, releases and image signed with cosign keyless with SBOM (D17), and the operations guides (upgrading, backup and restore, rotating `FIREGUILD_SECRET_KEY`, monitoring) and security guide (hardening, what each role sees) | Done: chart in `deploy/helm/fireguild`, image and `SHA256SUMS` signed in CI with SBOM, `fireguild secrets rekey`, [operations](../operations.md) and [security](../security.md) guides |
+| 8 | 1.0.0: final review of the specs (and the translation promised in D3), release checklist and the tag. Publishing the repository and the tag is up to the author | Done: specs and docs in English, README also in Portuguese ([README.pt-BR.md](../../README.pt-BR.md)), [release checklist](../release-checklist.md) |
 
-Fica para depois da v1.0: várias instâncias (D15), status de CI no card e espelhar trackers externos.
+## After 1.0
+
+- Several instances on one database (D15).
+- CI status on the card and mirroring external trackers (Jira, Linear, Azure Boards, GitHub Issues).
+- The MCP Skills extension, when the Go SDK routes it, and `fireguild skills sync`.
+- An external OIDC provider for sign-in.
+- Onboarding interview and personal profile skill; promoting memory to a skill; the team's weekly digest.
+- Checks against the code by symbol; the structural map per repository.

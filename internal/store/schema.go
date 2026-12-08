@@ -121,7 +121,7 @@ CREATE TABLE invites (
 	used_at    BIGINT
 );
 `,
-	// 2: memory (docs/spec/05-memoria.md). Text search uses a language-neutral
+	// 2: memory (docs/spec/05-memory.md). Text search uses a language-neutral
 	// configuration (simple + unaccent): teams write in several languages
 	// and search for exact names, card ids and error messages.
 	`
@@ -218,7 +218,7 @@ CREATE TABLE memory_feedback (
 CREATE INDEX memory_feedback_item ON memory_feedback(item_id);
 CREATE INDEX memory_feedback_org ON memory_feedback(org, created_at);
 `,
-	// 4: raw events from agent hooks (docs/spec/05-memoria.md, ingestion),
+	// 4: raw events from agent hooks (docs/spec/05-memory.md, ingestion),
 	// kept for a retention period and summarized per session.
 	`
 CREATE TABLE memory_events (
@@ -235,7 +235,7 @@ CREATE TABLE memory_events (
 CREATE INDEX memory_events_session ON memory_events(org, session_id, id);
 CREATE INDEX memory_events_ts ON memory_events(ts);
 `,
-	// 5: the reference set and its runs (docs/spec/06-curadoria.md,
+	// 5: the reference set and its runs (docs/spec/06-curation.md,
 	// evaluation). A case is a question someone asked, the items that should
 	// come back and whose eyes search with.
 	`
@@ -316,7 +316,7 @@ CREATE TABLE llm_usage (
 );
 CREATE INDEX llm_usage_org ON llm_usage(org, at);
 `,
-	// 7: git webhooks (docs/spec/05-memoria.md, consolidation). The secret
+	// 7: git webhooks (docs/spec/05-memory.md, consolidation). The secret
 	// and the optional API token are sealed with FIREGUILD_SECRET_KEY.
 	// A delivery keeps the merged pull request until it is summarized.
 	`
@@ -355,7 +355,7 @@ CREATE INDEX git_deliveries_queue ON git_deliveries(status, next_at);
 CREATE INDEX git_deliveries_org ON git_deliveries(org, received_at);
 `,
 	// 8: the daily consolidation of each organization's memory, one run
-	// per local day (docs/spec/05-memoria.md, consolidation).
+	// per local day (docs/spec/05-memory.md, consolidation).
 	`
 CREATE TABLE consolidation_runs (
 	org         TEXT NOT NULL REFERENCES orgs(slug) ON DELETE CASCADE,

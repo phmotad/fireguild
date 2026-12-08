@@ -14,7 +14,7 @@ import (
 	"github.com/phmotad/fireguild/internal/identity"
 )
 
-// The reference set (docs/spec/06-curadoria.md): real questions with the
+// The reference set (docs/spec/06-curation.md): real questions with the
 // items that should come back. Each case searches as the person who asked,
 // so visibility is part of what is measured. Cases come from people (the
 // CLI, an import) and from useful feedback given with the query that found

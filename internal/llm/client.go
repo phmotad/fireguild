@@ -8,7 +8,7 @@
 //     and other open models), vLLM, LM Studio and Azure OpenAI's v1 API;
 //   - Anthropic's Messages API, for Claude.
 //
-// Decision D13 in docs/spec/10-decisoes-em-aberto.md.
+// Decision D13 in docs/spec/10-decisions.md.
 package llm
 
 import (

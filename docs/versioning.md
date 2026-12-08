@@ -1,64 +1,65 @@
-# Versões e contrato público
+# Versions and public contract
 
-A partir da 1.0.0, o FireGuild segue [versionamento semântico](https://semver.org/lang/pt-BR/): `MAIOR.MENOR.CORREÇÃO`.
+From 1.0.0 on, FireGuild follows [semantic versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
-- **CORREÇÃO** (1.0.1): conserta um defeito sem mudar o contrato.
-- **MENOR** (1.1.0): acrescenta algo compatível, como uma ferramenta, um campo opcional, um comando, uma flag ou uma chave de configuração. Também pode marcar algo como depreciado.
-- **MAIOR** (2.0.0): é a única que pode quebrar o contrato: tirar ou renomear algo, ou mudar o que um campo aceita ou devolve.
+- **PATCH** (1.0.1): fixes a bug without changing the contract.
+- **MINOR** (1.1.0): adds something compatible, like a tool, an optional field, a command, a flag or a configuration key. It can also mark something as deprecated.
+- **MAJOR** (2.0.0): the only one that can break the contract: removing or renaming something, or changing what a field accepts or returns.
 
-Antes da 1.0 (as versões 0.x), qualquer versão podia quebrar. Daqui em diante, o que está abaixo vale para toda a 1.x.
+Before 1.0 (the 0.x versions), any version could break. From now on, what is below holds for all of 1.x.
 
-## O que é o contrato
+## What the contract is
 
-É tudo o que um agente, um script ou quem opera o hub usa de fora. Uma versão menor ou de correção não quebra nada disso.
+Everything an agent, a script or an operator uses from outside. A minor or patch version breaks none of it.
 
-| Parte | O que fica estável | Onde está congelado |
+| Part | What stays stable | Where it is frozen |
 |---|---|---|
-| Ferramentas MCP | Os nomes; os esquemas dos argumentos (campos, tipos, obrigatórios, valores aceitos); os esquemas dos resultados (campos, tipos, o que sempre vem) | `internal/server/testdata/contract/tools.json` |
-| Hooks | `POST /hooks/{client}` e os eventos aceitos (`SessionStart`, `UserPromptSubmit`, `PostToolUse`, `PreCompact`, `SessionEnd`) | `internal/server/testdata/contract/hook_events.json` |
-| Webhooks de git | `POST /webhooks/{org}/{provider}` e os provedores (`github`, `gitlab`, `azure`) | `internal/server/testdata/contract/webhook_providers.json` |
-| Endpoints HTTP | `/mcp`, `/healthz`, `/readyz`, `/metrics` (os nomes e rótulos das métricas também), OAuth (`/oauth/*`, `/.well-known/*`), convites (`/invite/{code}`) e o documento do cliente dos conectores | `internal/server/testdata/contract/routes.json` e `metrics.json` |
-| CLI | Os comandos (`fireguild users add`…) e as flags | `cmd/fireguild/testdata/contract/commands.json` e `flags.json` |
-| Configuração | As chaves do `fireguild.yaml` e seus tipos; as variáveis `FIREGUILD_*` | `internal/config/testdata/contract/config.json` e `env.json` |
-| Arquivos | O formato do backup e o do export (campo `format` do `manifest.json`): uma 1.x restaura o backup de qualquer 1.x anterior | `backup.Format`, `datarights.Format` |
+| MCP tools | Names; argument schemas (fields, types, required, accepted values); result schemas (fields, types, what always comes) | `internal/server/testdata/contract/tools.json` |
+| Hooks | `POST /hooks/{client}` and the accepted events (`SessionStart`, `UserPromptSubmit`, `PostToolUse`, `PreCompact`, `SessionEnd`) | `internal/server/testdata/contract/hook_events.json` |
+| Git webhooks | `POST /webhooks/{org}/{provider}` and the providers (`github`, `gitlab`, `azure`) | `internal/server/testdata/contract/webhook_providers.json` |
+| HTTP endpoints | `/mcp`, `/healthz`, `/readyz`, `/metrics` (metric names and labels too), OAuth (`/oauth/*`, `/.well-known/*`), invitations (`/invite/{code}`) and the connectors' client document | `internal/server/testdata/contract/routes.json` and `metrics.json` |
+| CLI | Commands (`fireguild users add`…) and flags | `cmd/fireguild/testdata/contract/commands.json` and `flags.json` |
+| Configuration | `fireguild.yaml` keys and their types; the `FIREGUILD_*` variables | `internal/config/testdata/contract/config.json` and `env.json` |
+| Files | The backup and export formats (the `format` field of `manifest.json`): a 1.x restores the backup of any earlier 1.x | `backup.Format`, `datarights.Format` |
+| Helm chart | The values documented in `values.yaml` | Reviewed by hand |
 
-Num resultado de ferramenta, um campo pode passar a vir **a mais** numa versão menor. Quem consome deve ignorar campos que não conhece. Pela mesma regra, uma lista de valores possíveis (`enum`) de um argumento pode crescer, mas não a de um resultado: um agente que trata `status` com três valores não pode receber um quarto sem aviso.
+In a tool result, an **extra** field may start coming in a minor version. Consumers must ignore fields they do not know. By the same rule, the list of possible values (`enum`) of an argument may grow, but not that of a result: an agent that handles `status` with three values cannot get a fourth without notice.
 
-### O que não é contrato
+### What is not contract
 
-- O painel: páginas, HTML, CSS e as rotas `/panel/*`. Elas mudam quando a tela melhora. Para automatizar, use a CLI ou as ferramentas MCP.
-- Os pacotes Go em `internal/`. O FireGuild não é uma biblioteca.
-- O esquema do Postgres. Ele muda pelas migrações, que o `serve` aplica com backup antes (`fireguild migrate -check` mostra o que vai rodar). Não escreva no banco por fora.
-- Os textos: descrições de ferramentas, mensagens de erro e as frases que a CLI imprime. Já os comandos que imprimem JSON (`users list`, `cards show`…) seguem a regra dos resultados: só ganham campos. Essa parte ainda não tem teste que a congele.
-- O comando `fireguild sandbox`, que o próprio hub usa no Code Mode.
-- Os conectores: as ferramentas `conector__ferramenta` vêm de servidores de terceiros e mudam com eles.
+- The panel: pages, HTML, CSS and the `/panel/*` routes. They change as the screens improve. To automate, use the CLI or the MCP tools.
+- The Go packages in `internal/`. FireGuild is not a library.
+- The Postgres schema. It changes through migrations, which `serve` applies after a backup (`fireguild migrate -check` shows what will run). Do not write to the database from outside.
+- Texts: tool descriptions, error messages and the sentences the CLI prints. Commands that print JSON (`users list`, `cards show`…) follow the rule for results: they only gain fields. That part has no test freezing it yet.
+- The `fireguild sandbox` command, which the hub itself uses for Code Mode.
+- Connectors: the `connector__tool` tools come from third-party servers and change with them.
 
-## Depreciação
+## Deprecation
 
-Para tirar ou mudar de forma incompatível algo do contrato:
+To remove or incompatibly change something in the contract:
 
-1. Numa versão **menor**, marque como depreciado e ofereça o caminho novo junto:
-   - na seção `Deprecated` do [CHANGELOG](../CHANGELOG.md), dizendo o que usar no lugar;
-   - na descrição da ferramenta, começando por `Deprecated:` e o substituto, para o agente ler;
-   - na ajuda e na saída de erro da CLI, para comandos e flags;
-   - no log do `serve` ao carregar, para chaves de configuração.
-2. Deixe funcionando por pelo menos **uma versão menor e seis meses**, o que for mais longo.
-3. Tire só numa versão **maior**, na seção `Removed` do CHANGELOG.
+1. In a **minor** version, mark it deprecated and offer the new path alongside:
+   - in the `Deprecated` section of the [CHANGELOG](../CHANGELOG.md), saying what to use instead;
+   - in the tool's description, starting with `Deprecated:` and the replacement, for the agent to read;
+   - in the CLI's help and error output, for commands and flags;
+   - in `serve`'s log on load, for configuration keys.
+2. Keep it working for at least **one minor version and six months**, whichever is longer.
+3. Remove it only in a **major** version, in the CHANGELOG's `Removed` section.
 
-Uma falha de segurança pode encurtar esse prazo. Nesse caso a nota de segurança explica o motivo ([SECURITY.md](../SECURITY.md)).
+A security flaw can shorten that period. In that case the security note explains why ([SECURITY.md](../SECURITY.md)).
 
-## Os testes de contrato
+## Contract tests
 
-Os testes `TestContract*` comparam o contrato de agora com o congelado em `testdata/contract/` e falham se algo quebrar: uma ferramenta, comando, flag, chave ou rota que sumiu; um campo obrigatório novo num argumento; um campo que deixou de vir num resultado; um tipo que mudou; um valor a menos aceito ou a mais devolvido.
+The `TestContract*` tests compare the current contract with the one frozen in `testdata/contract/` and fail if something breaks: a tool, command, flag, key or route that disappeared; a new required argument field; a result field that stopped coming; a changed type; one fewer accepted value or one more returned value.
 
 ```sh
 go test ./... -run Contract
 ```
 
-Depois de uma mudança **compatível**, como uma ferramenta, um campo opcional ou um comando novos, atualize os arquivos congelados e inclua-os no mesmo commit:
+After a **compatible** change, like a new tool, optional field or command, update the frozen files and include them in the same commit:
 
 ```sh
 go test ./internal/server ./internal/config ./cmd/fireguild -run Contract -update
 ```
 
-O `-update` grava qualquer coisa, inclusive uma quebra. Por isso a revisão do diff em `testdata/contract/` faz parte da revisão do PR. Remover algo ali só vale numa versão maior, depois da depreciação.
+`-update` writes anything, including a break. That is why reviewing the diff in `testdata/contract/` is part of reviewing the PR. Removing something there is only valid in a major version, after deprecation.

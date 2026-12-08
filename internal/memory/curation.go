@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// The weekly curation (docs/spec/06-curadoria.md, level 3) reads memory as
+// The weekly curation (docs/spec/06-curation.md, level 3) reads memory as
 // the server. The functions below do not filter by visibility; they never
 // return private items, and their caller keeps each scope apart.
 
@@ -297,7 +297,7 @@ func scanItemWith(rows interface{ Scan(...any) error }, extra ...any) (Item, err
 }
 
 // Metrics are the health numbers of an organization's memory shown on the
-// curation page (docs/spec/06-curadoria.md).
+// curation page (docs/spec/06-curation.md).
 type Metrics struct {
 	// Written counts episodic and semantic items; Folded the exact
 	// duplicates folded into them and Near the near duplicates held as

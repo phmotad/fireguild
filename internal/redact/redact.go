@@ -1,5 +1,5 @@
 // Package redact masks secrets and configurable personal data in text
-// before it is stored (docs/spec/08-seguranca-e-privacidade.md).
+// before it is stored (docs/spec/08-security-and-privacy.md).
 //
 // Detection is by known key formats, credentials in URLs and assignments,
 // and a high-entropy fallback. Commit SHAs and other hex digests are kept:

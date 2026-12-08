@@ -1,7 +1,7 @@
 // Package embed turns text into vectors through an embeddings API that
 // speaks the OpenAI protocol (POST {base_url}/embeddings). That covers
 // OpenAI, Azure OpenAI's v1 endpoint, Ollama, vLLM, LM Studio and most
-// gateways. Decision D6 in docs/spec/10-decisoes-em-aberto.md.
+// gateways. Decision D6 in docs/spec/10-decisions.md.
 package embed
 
 import (

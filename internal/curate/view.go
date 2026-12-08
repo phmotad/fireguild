@@ -13,7 +13,7 @@ import (
 )
 
 // StaleAfter is how long an open proposal waits before the curation page
-// marks it as late (docs/spec/06-curadoria.md, level 4).
+// marks it as late (docs/spec/06-curation.md, level 4).
 const StaleAfter = 14 * 24 * time.Hour
 
 // View is a proposal as a curator reviews it: the items, the proposed

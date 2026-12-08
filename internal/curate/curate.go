@@ -1,5 +1,5 @@
 // Package curate runs the weekly curation of team memory
-// (docs/spec/06-curadoria.md, level 3). Once a week it looks at each
+// (docs/spec/06-curation.md, level 3). Once a week it looks at each
 // organization's active, shared knowledge and:
 //
 //   - flags items whose files were removed, renamed or changed a lot by
@@ -51,7 +51,7 @@ const (
 	KindPromote       = "promote"
 )
 
-// Risks (docs/spec/06-curadoria.md, level 4).
+// Risks (docs/spec/06-curation.md, level 4).
 const (
 	RiskLow    = "low"
 	RiskMedium = "medium"

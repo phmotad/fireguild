@@ -2,7 +2,7 @@
 // request is merged on GitHub, GitLab or Azure DevOps, the hub summarizes
 // it (description, changed files and, with a model, the diff) into a
 // pr_summary item of the repository's project, linked to the files, the
-// merge commit and the card the branch names (docs/spec/05-memoria.md,
+// merge commit and the card the branch names (docs/spec/05-memory.md,
 // consolidation).
 //
 // A webhook only queues the merge; a worker summarizes it, so the provider

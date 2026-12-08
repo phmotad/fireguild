@@ -1,153 +1,153 @@
-# 04: Gateway, autenticação e Code Mode
+# 04: Gateway, authentication and Code Mode
 
-## Autenticação (OAuth 2.1)
+## Authentication (OAuth 2.1)
 
-O hub segue a especificação de autorização do MCP (revisão 2026-07-28).
+The hub follows the MCP authorization specification (revision 2026-07-28).
 
-- **O hub é o servidor de recurso.** Ele publica os metadados do recurso protegido, que indicam qual servidor de autorização usar.
-- **O servidor de autorização** pode ser o embutido no hub (padrão, para self-host simples) ou um provedor externo via OIDC: Keycloak, Entra ID, Google Workspace, GitHub.
-- **O fluxo** é Authorization Code com PKCE. Clientes MCP fazem login no navegador no primeiro uso.
-- **Os tokens** são emitidos para o hub (audience) e têm escopos. O hub **nunca repassa o token do cliente** para sistemas externos (ver Gateway).
-- **Tokens de serviço** existem para hooks, webhooks e jobs. Têm escopo mínimo, são revogáveis e listados no painel.
+- **The hub is the resource server.** It publishes protected resource metadata, which says which authorization server to use.
+- **The authorization server** is built into the hub, for simple self-hosting. An external OIDC provider (Keycloak, Entra ID, Google Workspace, GitHub) is planned after 1.0.
+- **The flow** is Authorization Code with PKCE. MCP clients sign in through the browser on first use.
+- **Tokens** are issued for the hub (audience) and carry scopes. The hub **never passes the client's token on** to external systems (see Gateway).
+- **Service tokens** exist for hooks, webhooks and jobs. They have minimal scopes, can be revoked and are listed in the panel.
 
-### Como a v0.1 implementa (fatia 3)
+### Implementation
 
-| Peça | Detalhe |
+| Piece | Detail |
 |---|---|
-| Descoberta | `401` com `WWW-Authenticate: Bearer resource_metadata=...`; metadados do recurso (RFC 9728) em `/.well-known/oauth-protected-resource[/mcp]`; metadados do servidor (RFC 8414) em `/.well-known/oauth-authorization-server` |
-| Registro do cliente | Client ID Metadata Document (o `client_id` é uma URL https; o hub busca o documento com proteção contra SSRF e cache de 1 h) e, para clientes antigos, registro dinâmico (RFC 7591), que pode ser desligado |
-| Redirect | https, loopback http (qualquer porta) ou esquema próprio do app; nunca fragmento |
-| Fluxo | Authorization Code com PKCE `S256` obrigatório; `resource` (RFC 8707) obrigatório e igual a `<public_url>/mcp`; `iss` na resposta (RFC 9207) |
-| Login | Conta convidada por `fireguild users invite` define a senha no link (mínimo 12 caracteres, bcrypt); limite de tentativas por IP e por conta |
-| Consentimento | Tela mostra cliente, destino do redirect, organização, projeto e escopos; `admin` vem desmarcado e só aparece para `owner`/`admin` |
-| Tokens | Acesso de 1 h, preso ao recurso; refresh de 30 dias que gira a cada uso. Reusar um refresh ou um código revoga a família inteira. Revogação (RFC 7009) em `/oauth/revoke` |
-| Atrás de proxy | `public_url` (ou `FIREGUILD_PUBLIC_URL`) define issuer e recurso; `FIREGUILD_TRUST_PROXY` faz o hub ler `X-Forwarded-For` |
+| Discovery | `401` with `WWW-Authenticate: Bearer resource_metadata=...`; resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource[/mcp]`; server metadata (RFC 8414) at `/.well-known/oauth-authorization-server` |
+| Client registration | Client ID Metadata Document (the `client_id` is an https URL; the hub fetches the document with SSRF protection and a 1 h cache) and, for older clients, dynamic registration (RFC 7591), which can be turned off |
+| Redirect | https, http loopback (any port) or the app's own scheme; never a fragment |
+| Flow | Authorization Code with PKCE `S256` required; `resource` (RFC 8707) required and equal to `<public_url>/mcp`; `iss` in the response (RFC 9207) |
+| Sign-in | An account invited with `fireguild users invite` sets its password from the link (at least 12 characters, bcrypt). After 5 failures in a row an account waits 1 minute, doubling up to 1 hour; an address after 20. Failures and lockouts go to the audit log |
+| Consent | The screen shows the client, where it redirects, the organization, project and scopes; `admin` starts unchecked and only appears for `owner`/`admin` |
+| Tokens | 1 h access tokens bound to the resource; 30-day refresh tokens rotated on every use. Reusing a refresh token or a code revokes the whole family. Revocation (RFC 7009) at `/oauth/revoke` |
+| Behind a proxy | `public_url` (or `FIREGUILD_PUBLIC_URL`) sets the issuer and resource; `trust_proxy` (`FIREGUILD_TRUST_PROXY`) makes the hub take the client's address from the last `X-Forwarded-For` entry, the one the proxy added |
 
-Tokens pessoais (`fireguild tokens new`) continuam valendo para hooks, CI e clientes sem OAuth.
+Personal tokens (`fireguild tokens new`) keep working for hooks, CI and clients without OAuth.
 
-### Configurar os agentes: `fireguild setup`
+### Setting up agents: `fireguild setup`
 
-Roda na máquina do dev, dentro do repositório. Escreve a entrada `fireguild` em `.mcp.json` (Claude Code) e `.cursor/mcp.json` (Cursor), com o header `Fireguild-Repo` vindo do `git remote`, e em `~/.codex/config.toml` (Codex; global, então só com `-project`). Nunca grava token: ou o agente faz login OAuth no primeiro uso, ou a config referencia uma variável de ambiente (`-token-env`). Guarda `.bak` do arquivo anterior e tem `-dry-run`.
+Runs on the developer's machine, inside the repository. Writes the `fireguild` entry to `.mcp.json` (Claude Code) and `.cursor/mcp.json` (Cursor), with the `Fireguild-Repo` header taken from `git remote`, and to `~/.codex/config.toml` (Codex; global, so only with `-project`). It never writes a token: either the agent signs in with OAuth on first use, or the configuration references an environment variable (`-token-env`). It keeps a `.bak` of the previous file and has `-dry-run`.
 
-### Papéis e escopos
+### Roles and scopes
 
-Papéis, projetos, concessões, escopos de token e contas de serviço estão em [11-projetos-e-permissoes.md](11-projetos-e-permissoes.md).
+Roles, projects, grants, token scopes and service accounts are in [11-projects-and-permissions.md](11-projects-and-permissions.md).
 
 ## Multi-tenant
 
-- Toda linha de dado de organização carrega a coluna `org`. O isolamento é checado na aplicação **e** aplicado por Row-Level Security no Postgres (D16):
-  - cada tabela com `org` tem a política `org_isolation`, com `FORCE ROW LEVEL SECURITY`. Uma linha só aparece, e só pode ser gravada, quando o `org` dela é o da configuração `fireguild.org` da conexão; o valor `*` vale para todas as organizações;
-  - o código diz a organização pelo `context` (pacote `tenant`). A conexão repassa esse valor ao Postgres antes de cada comando, e só quando ele muda. Uma transação desfeita desfaz também o valor;
-  - sem organização no `context`, nenhuma linha dessas tabelas aparece (falha fechada);
-  - os caminhos que cruzam organizações usam `tenant.All` com um motivo de uma lista fechada: `auth` (achar um token, código ou estado de login pelo segredo), `instance` (superadmin), `person` (as organizações de uma pessoa), `worker` (trabalhos de fundo), `admin` (linha de comando e testes);
-  - quando o hub conecta como superusuário, como no compose, ele cria o papel `fireguild_app` (sem `BYPASSRLS`, sem login), concede a ele as tabelas e faz `SET ROLE` em cada conexão. As migrações e os índices criados sob demanda rodam numa conexão separada, com o papel dono;
-  - conectado como dono comum (Postgres gerenciado), a política forçada já vale; um papel com `BYPASSRLS` que não é superusuário é recusado na partida.
-- Projetos ficam dentro da organização. A memória e as skills podem ter escopo de projeto.
-- Um usuário pode pertencer a várias organizações, e o token é emitido para uma de cada vez.
+- Every row of organization data carries the `org` column. Isolation is checked in the application **and** enforced by Row-Level Security in Postgres (D16):
+  - each table with `org` has the `org_isolation` policy, with `FORCE ROW LEVEL SECURITY`. A row only shows up, and can only be written, when its `org` is the connection's `fireguild.org` setting; the value `*` covers every organization;
+  - the code names the organization through the `context` (the `tenant` package). The connection passes that value to Postgres before each statement, only when it changes. A rolled-back transaction rolls the value back too;
+  - with no organization in the `context`, no row of those tables shows up (fails closed);
+  - the paths that cross organizations use `tenant.All` with a reason from a closed list: `auth` (finding a token, code or sign-in state by its secret), `instance` (superadmin), `person` (a person's organizations), `worker` (background jobs), `admin` (command line and tests);
+  - when the hub connects as a superuser, as in the compose file, it creates the `fireguild_app` role (no `BYPASSRLS`, no login), grants it the tables and runs `SET ROLE` on each connection. Migrations and indexes created on demand run on a separate connection, with the owner role;
+  - connected as a plain owner (managed Postgres), the forced policy already applies; a non-superuser role with `BYPASSRLS` is refused at startup.
+- Projects live inside the organization. Memory and skills can be scoped to a project.
+- A person can belong to many organizations, and a token is issued for one at a time.
 
-## Gateway de conectores
+## Connector gateway
 
-Um único endpoint MCP que agrega as ferramentas da organização.
+A single MCP endpoint that gathers the organization's tools.
 
-| Tipo de conector | Como funciona |
+| Connector type | How it works |
 |---|---|
-| MCP remoto | O hub faz proxy para outro servidor MCP (por exemplo, Azure DevOps, Linear ou Sentry) |
-| MCP local (stdio) | O servidor roda ao lado do hub, pelo `fireguild bridge -- <comando>`, que o expõe por HTTP; o hub o trata como um MCP remoto. O hub não recebe o socket do Docker, que daria a ele o controle da máquina, e quem opera decide o isolamento do container (usuário sem privilégios, sem rede, gVisor) |
-| API HTTP | Descrita por OpenAPI. O hub gera as ferramentas a partir das operações escolhidas |
+| Remote MCP | The hub proxies to another MCP server (for example Azure DevOps, Linear or Sentry) |
+| Local MCP (stdio) | The server runs next to the hub, through `fireguild bridge -- <command>`, which exposes it over HTTP; the hub treats it as a remote MCP. The hub never gets the Docker socket, which would give it control of the machine, and the operator decides how the container is isolated (unprivileged user, no network, gVisor) |
+| HTTP API | Described by OpenAPI. The hub generates tools from the chosen operations |
 
-### Regras
+### Rules
 
-- **Namespace:** as ferramentas aparecem como `<conector>__<ferramenta>`, por exemplo `azuredevops__wit_create_work_item`.
-- **Credenciais:**
-  - Por padrão, **em nome do usuário**: cada pessoa conecta a própria conta no sistema externo uma vez, e o hub guarda o token criptografado.
-  - Credencial compartilhada só se o `org_owner` marcar explicitamente, e ela aparece na auditoria como "credencial da organização".
-- **Perfis de ferramentas:** conjuntos nomeados (`dev`, `produto`, `suporte`) para não expor centenas de ferramentas de uma vez. O cliente recebe só o perfil dele, e o resto fica acessível pela busca de ferramentas.
-- **Busca de ferramentas:** `tools_search(query)` retorna as ferramentas relevantes com esquema, para carregar sob demanda.
-- **Política por ferramenta:** `permitida`, `requer_aprovacao` ou `bloqueada`. Na aprovação, o hub pergunta à pessoa por elicitation quando o cliente suporta; quando não, devolve um pedido que ela aprova no painel, e o agente chama de novo. Ferramentas que escrevem em sistemas externos começam como `requer_aprovacao`.
-- **Auditoria:** toda chamada registra quem fez, por qual cliente, qual ferramenta, o hash dos argumentos, o status, a duração e o custo estimado. A auditoria não pode ser desligada por quem é auditado.
+- **Namespace:** tools show up as `<connector>__<tool>`, for example `azuredevops__wit_create_work_item`.
+- **Credentials:**
+  - By default, **on behalf of the person**: each person connects their own account on the external system once, and the hub keeps the token sealed.
+  - A shared credential only when an organization owner explicitly sets one, and it shows up in the audit log as "organization credential".
+- **Tool profiles:** named sets (`dev`, `product`, `support`) so hundreds of tools are not exposed at once. The client gets its profile only, and the rest is reachable through tool search.
+- **Tool search:** `tools_search(query)` returns the relevant tools with their schemas, to load on demand.
+- **Policy per tool:** `allowed`, `approve` (asks first) or `blocked`. For approval the hub asks the person through elicitation when the client supports it; when it does not, it returns a request the person approves in the panel, and the agent calls again. Tools that write to external systems start as `approve`.
+- **Audit:** every call records who made it, from which client, which tool, the hash of the arguments, the status, the duration and the estimated cost. Whoever is audited cannot turn the audit off.
 
-### Como a v0.4 implementa (fatia 1)
+### Implementation: remote MCP connectors
 
-| Peça | Detalhe |
+| Piece | Detail |
 |---|---|
-| Cadastro | `owner` e `admin` cadastram um MCP remoto (Streamable HTTP) na tela Conectores ou com `fireguild connectors add`. O nome do conector prefixa as ferramentas: `tracker__create_issue` |
-| Credencial | Nenhuma, ou uma credencial da organização num header (`Authorization` por padrão; um token sem esquema vira `Bearer`). Só um `owner` define a credencial da organização, muda o endereço ou o header de um conector que tem uma, ou o remove: um admin poderia mandar a credencial do time para outro servidor. A credencial é selada com `FIREGUILD_SECRET_KEY` e nunca volta: o painel mostra só o final dela. Os redirecionamentos ficam na mesma origem, então ela não segue para outro host |
-| Ferramentas | O hub lê as ferramentas do servidor ao cadastrar e quando alguém pede. As novas chegam desligadas, e só as ligadas são oferecidas. Se o servidor muda a descrição, o esquema ou as anotações de uma ferramenta ligada, ela fica retida até alguém ligar de novo, porque uma descrição nova pode trazer instruções para o agente. As que somem do servidor ficam marcadas |
-| Concessões | Por projeto (nas sessões daquele projeto), time ou pessoa. Exigem o escopo `connectors:use` no token, que entra no padrão dos tokens novos e no consentimento do OAuth. As ferramentas entram na lista da sessão quando ela começa, e concessão, aprovação e estado do conector são conferidos de novo a cada chamada |
-| Chamada | O hub mantém uma sessão MCP por conector e abre outra só quando o servidor perdeu a anterior (a chamada não chegou a ele). Limite de 60 s por chamada e 1 MB por resposta. O erro de uma ferramenta volta para o agente como resultado |
-| Registro | Cada chamada vai para `connector_calls`: quem, token, cliente, projeto, conector, ferramenta, credencial usada, hash SHA-256 dos argumentos (os argumentos não são guardados), status (`ok`, `tool_error`, `failed`, `denied`), duração e hora. Remover um conector não apaga o registro. As mudanças de cadastro vão para a auditoria da org |
+| Registration | `owner` and `admin` register a remote MCP server (Streamable HTTP) on the Connectors screen or with `fireguild connectors add`. The connector's name prefixes its tools: `tracker__create_issue` |
+| Credential | None, or an organization credential in a header (`Authorization` by default; a token without a scheme becomes `Bearer`). Only an `owner` sets the organization credential, changes the address or header of a connector that has one, or removes it: an admin could send the team's credential to another server. The credential is sealed with `FIREGUILD_SECRET_KEY` and never comes back: the panel shows only its end. Redirects stay on the same origin, so it never follows to another host |
+| Tools | The hub reads the server's tools on registration and when someone asks. New ones arrive off, and only the ones turned on are offered. If the server changes the description, schema or annotations of a tool that is on, it is held until someone turns it on again, because a new description may carry instructions for the agent. Tools that disappear from the server are marked |
+| Grants | By project (in that project's sessions), team or person. They need the `connectors:use` scope on the token, which is in the default for new tokens and in the OAuth consent. Tools join the session's list when it starts, and grant, approval and connector state are checked again on every call |
+| Call | The hub keeps one MCP session per connector and opens another only when the server lost the previous one (the call never reached it). 60 s per call and 1 MB per response. A tool's error goes back to the agent as a result |
+| Log | Each call goes to `connector_calls`: who, token, client, project, connector, tool, credential used, SHA-256 hash of the arguments (arguments are not stored), status (`ok`, `tool_error`, `failed`, `denied`), duration and time. Removing a connector keeps the log. Registration changes go to the org's audit log |
 
-### Como a v0.4 implementa (fatia 2)
+### Implementation: each person's account
 
-| Peça | Detalhe |
+| Piece | Detail |
 |---|---|
-| Modos | Além de nenhuma credencial e da credencial da organização, um conector pode pedir a conta de cada pessoa: **OAuth** ("cada pessoa entra") ou **chave pessoal** num header. Nesses modos o agente nunca usa a conta de outra pessoa: sem conta ligada, a chamada volta como erro com o link da tela Conectores, e o registro marca `no_account` |
-| Descoberta | O hub chama o servidor sem credencial, lê `resource_metadata` e `scope` do `WWW-Authenticate` (ou tenta `/.well-known/oauth-protected-resource`), busca os metadados do servidor de autorização e confere o `issuer`. Exige PKCE S256. Os endereços precisam ser https, ou http no próprio host do conector ou em loopback |
-| Cliente | Em ordem: o `client_id` informado à mão (com segredo opcional, selado), o documento de metadados do cliente em `/oauth/connector-client` (só com `public_url` https e se o servidor aceitar) ou registro dinâmico, feito uma vez por conector. O endereço de retorno é `public_url` + `/panel/connectors/callback` |
-| Fluxo | "Conectar minha conta" gera `state` e verificador PKCE, guardados por 10 minutos, presos à pessoa e de uso único, e manda o parâmetro `resource`. No retorno o hub confere o dono do `state` e o `iss`, troca o código e sela o token por pessoa e conector |
-| Renovação | O hub renova o token um minuto antes de vencer, com a linha travada para que chamadas simultâneas renovem uma vez só. Se o servidor recusar a conta, ela fica marcada com o erro e a pessoa reconecta. Desconectar revoga o token quando o servidor oferece revogação. Mudar o endereço ou o cliente apaga as contas |
-| Sessões | Uma sessão MCP por pessoa e conector, fechada após 15 minutos parada. O admin sincroniza as ferramentas com a própria conta. A página do conector lista quem conectou e quando, sem mostrar tokens |
+| Modes | Besides no credential and the organization credential, a connector can ask for each person's account: **OAuth** ("each person signs in") or a **personal key** in a header. In these modes the agent never uses someone else's account: with no linked account, the call returns an error with a link to the Connectors screen, and the log marks `no_account` |
+| Discovery | The hub calls the server without a credential, reads `resource_metadata` and `scope` from `WWW-Authenticate` (or tries `/.well-known/oauth-protected-resource`), fetches the authorization server's metadata and checks the `issuer`. PKCE S256 is required. Addresses must be https, or http on the connector's own host or loopback |
+| Client | In order: a `client_id` typed in by hand (with an optional secret, sealed), the client metadata document at `/oauth/connector-client` (only with an https `public_url` and if the server accepts it) or dynamic registration, done once per connector. The redirect address is `public_url` + `/panel/connectors/callback` |
+| Flow | "Connect my account" creates a `state` and a PKCE verifier, kept for 10 minutes, bound to the person and single-use, and sends the `resource` parameter. On return the hub checks the `state`'s owner and the `iss`, exchanges the code and seals the token per person and connector |
+| Refresh | The hub refreshes the token a minute before it expires, with the row locked so concurrent calls refresh only once. If the server refuses the account, it is marked with the error and the person reconnects. Disconnecting revokes the token when the server offers revocation. Changing the address or the client deletes the accounts |
+| Sessions | One MCP session per person and connector, closed after 15 idle minutes. The admin syncs the tools with their own account. The connector's page lists who connected and when, without showing tokens |
 
-### Como a v0.4 implementa (fatia 3)
+### Implementation: OpenAPI connectors
 
-| Peça | Detalhe |
+| Piece | Detail |
 |---|---|
-| Cadastro | Um conector do tipo `openapi` aponta para um documento OpenAPI 3 (JSON ou YAML, até 5 MB) por endereço, ou recebe o documento colado no painel ou com `-spec`. Swagger 2.0 é recusado com a dica de converter. O documento é lido ao salvar, para recusar um quebrado na hora |
-| Endereço das chamadas | O endereço base vem do campo informado ou do primeiro `servers` do documento (com as variáveis no padrão), e fica gravado. Ler o documento de novo nunca o muda: o documento não decide para onde vai a credencial. Mudar o endereço base segue a regra do endereço MCP (só o `owner` quando há credencial da organização, e com a credencial informada de novo; as contas das pessoas são apagadas) |
-| Ferramentas | Cada operação vira uma ferramenta, pelo `operationId` ou por `método_caminho`. Os parâmetros de caminho, query e header viram argumentos, e o corpo JSON vira `body`. As `$ref` locais são resolvidas, com ciclos cortados e limite de tamanho; um esquema acima de 100 KB fica com o corpo descrito de forma solta. Operações que só aceitam formulário ou arquivo, ou que exigem cookie, ficam de fora e aparecem como puladas. Headers de credencial (`Authorization`, o header do conector) não viram argumento. GET, HEAD e OPTIONS são marcadas como só leitura; DELETE como destrutiva. Até 500 operações |
-| Aprovação | O método e o caminho entram na impressão digital da ferramenta: se o documento muda o caminho de uma operação ligada, ela fica retida até alguém ligar de novo |
-| Chamada | O hub monta a requisição a partir dos argumentos: valores de caminho escapados (`.` e `..` recusados), arrays repetidos na query, headers sem quebra de linha, argumentos desconhecidos recusados. A URL final é conferida contra o endereço base. Redirecionamentos só na mesma origem. A resposta volta como texto (e como conteúdo estruturado quando é um objeto JSON); HTTP 4xx e 5xx voltam como erro da ferramenta. Limite de 60 s e 1 MB |
-| Credenciais | Nenhuma, a da organização ou a chave de cada pessoa, num header. OAuth de cada pessoa fica para os servidores MCP: o hub ainda não lê os `securitySchemes` do documento. Chave por query string não é suportada |
+| Registration | An `openapi` connector points to an OpenAPI 3 document (JSON or YAML, up to 5 MB) by address, or gets the document pasted in the panel or through `-spec`. Swagger 2.0 is refused with a hint to convert it. The document is read on save, so a broken one is refused right away |
+| Call address | The base address comes from the field given or from the document's first `servers` entry (with variables at their defaults), and is stored. Reading the document again never changes it: the document does not decide where the credential goes. Changing the base address follows the rule for the MCP address (only the `owner` when there is an organization credential, which must be given again; people's accounts are deleted) |
+| Tools | Each operation becomes a tool, named by its `operationId` or `method_path`. Path, query and header parameters become arguments, and the JSON body becomes `body`. Local `$ref`s are resolved, with cycles cut and a size limit; a schema over 100 KB gets a loosely described body. Operations that only accept forms or files, or that need cookies, are left out and shown as skipped. Credential headers (`Authorization`, the connector's header) do not become arguments. GET, HEAD and OPTIONS are marked read-only; DELETE destructive. Up to 500 operations |
+| Approval | The method and path are part of the tool's fingerprint: if the document changes the path of an operation that is on, it is held until someone turns it on again |
+| Call | The hub builds the request from the arguments: path values escaped (`.` and `..` refused), arrays repeated in the query, headers without line breaks, unknown arguments refused. The final URL is checked against the base address. Redirects only on the same origin. The response comes back as text (and as structured content when it is a JSON object); HTTP 4xx and 5xx come back as tool errors. 60 s and 1 MB |
+| Credentials | None, the organization's, or each person's key, in a header. Per-person OAuth is for MCP servers: the hub does not read the document's `securitySchemes` yet. Keys in the query string are not supported |
 
-### Como a v0.4 implementa (fatia 4)
+### Implementation: policy, approval, profiles and search
 
-| Peça | Detalhe |
+| Piece | Detail |
 |---|---|
-| Política | Cada ferramenta fica desligada (bloqueada), ligada ou ligada pedindo aprovação. Ferramentas novas que se dizem só leitura entram como ligadas sem aprovação quando alguém as liga; as demais entram pedindo aprovação. Ferramentas ligadas antes desta versão continuam sem aprovação. A política é lida de novo a cada chamada |
-| Aprovação no cliente | Quando o cliente suporta elicitation, o hub pergunta à pessoa na hora, mostrando a ferramenta e os argumentos. Recusar devolve ao agente que a pessoa recusou, e o registro guarda `declined` |
-| Aprovação no painel | Sem elicitation, a chamada fica guardada para a pessoa e o agente recebe o link da tela Conectores. Ela vê os argumentos e aprova ou recusa; a aprovação vale para aqueles argumentos (pelo hash), uma vez, por 30 minutos, e o agente chama de novo. Pedidos esperam uma hora, a mesma chamada não é pedida duas vezes, e os argumentos guardados são apagados ao usar, recusar ou em 24 horas. Só a própria pessoa vê e decide os pedidos dela: a chamada usa as concessões e a conta dela. O registro diz se a chamada foi aprovada no cliente ou no painel |
-| Perfis | Conjuntos nomeados de ferramentas (`conector__ferramenta` ou `conector__*`), cadastrados por `owner` e `admin`. A sessão escolhe o perfil com o header `Fireguild-Profile` (ou `?profile=`; `fireguild setup -profile` escreve o header) e lista só as ferramentas dele. Sem perfil, lista todas as concedidas até 40. Um perfil nunca concede nada |
-| Busca | Quando a sessão não lista todas as ferramentas concedidas, ganha `tools_search(query)`, que ordena as ferramentas concedidas por palavras no nome, no título e na descrição, devolve o esquema de cada uma e as acrescenta à lista da sessão (o cliente recebe `tools/list_changed`), e `tools_call(name, arguments)` para clientes que não atualizam a lista |
+| Policy | Each tool is off (blocked), on, or on and asking for approval. New tools that say they are read-only are turned on without approval when someone turns them on; the rest ask for approval. The policy is read again on every call |
+| Approval in the client | When the client supports elicitation, the hub asks the person right away, showing the tool and the arguments. Declining tells the agent the person declined, and the log keeps `declined` |
+| Approval in the panel | Without elicitation, the call is kept for the person and the agent gets a link to the Connectors screen. The person sees the arguments and approves or declines; an approval covers those arguments (by hash), once, for 30 minutes, and the agent calls again. Requests wait an hour, the same call is not requested twice, and stored arguments are deleted on use, on decline or after 24 hours. Only the person sees and decides their own requests: the call uses their grants and their account. The log says whether the call was approved in the client or in the panel |
+| Profiles | Named sets of tools (`connector__tool` or `connector__*`), registered by `owner` and `admin`. The session picks a profile with the `Fireguild-Profile` header (or `?profile=`; `fireguild setup -profile` writes the header) and lists only its tools. Without a profile it lists every granted tool, up to 40. A profile never grants anything |
+| Search | When the session does not list every granted tool, it gets `tools_search(query)`, which ranks the granted tools by words in their name, title and description, returns each one's schema and adds them to the session's list (the client gets `tools/list_changed`), and `tools_call(name, arguments)` for clients that do not refresh the list |
 
-### Como a v0.4 implementa (fatia 5)
+### Implementation: the local bridge
 
-| Peça | Detalhe |
+| Piece | Detail |
 |---|---|
-| Ponte | `fireguild bridge -- <comando>` inicia o servidor MCP local (stdio) e serve as ferramentas dele em `http://<listen>/mcp`. No hub, ele é um conector MCP comum: o endereço da ponte e, como credencial da organização, o token da ponte. O hub não inicia processos nem recebe o socket do Docker |
-| Token | A ponte exige um token de pelo menos 16 caracteres, lido de `FIREGUILD_BRIDGE_TOKEN` (ou da variável de `-token-env`), comparado em tempo constante. Sem token só em endereço de loopback, com `-insecure-no-token` |
-| Processo | Um processo serve todas as sessões. Se ele sai, a chamada em andamento volta como erro (sem repetir, porque pode ter rodado) e o próximo pedido o inicia de novo, no máximo cinco vezes por minuto. A saída de erro dele vai para o log da ponte. `/healthz` diz se ele está de pé |
-| Ferramentas | A ponte repassa as ferramentas e as relê quando o servidor avisa que mudaram ou quando ele reinicia. Prompts e recursos não passam. No hub valem as regras de sempre: ferramentas novas desligadas, retenção se mudarem, política e concessões |
-| Ambiente | O servidor recebe o ambiente da ponte sem as variáveis `FIREGUILD_*` (chave mestra, banco) e sem o token. O isolamento é de quem opera: o `docker-compose.yml` traz o perfil `bridge` com um container só leitura, sem capabilities, com `no-new-privileges` e a pasta montada só para leitura |
+| Bridge | `fireguild bridge -- <command>` starts the local MCP server (stdio) and serves its tools at `http://<listen>/mcp`. In the hub it is a plain MCP connector: the bridge's address and, as the organization credential, the bridge's token. The hub does not start processes or get the Docker socket |
+| Token | The bridge needs a token of at least 16 characters, read from `FIREGUILD_BRIDGE_TOKEN` (or the variable named by `-token-env`), compared in constant time. Without a token only on a loopback address, with `-insecure-no-token` |
+| Process | One process serves every session. If it exits, the call in flight returns an error (not retried, since it may have run) and the next request starts it again, at most five times a minute. Its stderr goes to the bridge's log. `/healthz` says whether it is up |
+| Tools | The bridge passes the tools through and reads them again when the server says they changed or when it restarts. Prompts and resources are not passed. In the hub the usual rules apply: new tools off, held if they change, policy and grants |
+| Environment | The server gets the bridge's environment without the `FIREGUILD_*` variables (master key, database) and without the token. Isolation is the operator's: `docker-compose.yml` has a `bridge` profile with a read-only container, no capabilities, `no-new-privileges` and the folder mounted read-only |
 
 ## Code Mode
 
-O agente escreve **código** que chama as ferramentas, em vez de pedir uma ferramenta por vez. Os dados intermediários ficam no sandbox, e só o resultado volta para o modelo, o que economiza tokens quando há muitas ferramentas ou muitos dados. É o padrão descrito pela Cloudflare (Code Mode) e pela Anthropic (code execution with MCP).
+The agent writes **code** that calls the tools, instead of asking for one tool at a time. Intermediate data stays in the sandbox, and only the result goes back to the model, which saves tokens when there are many tools or a lot of data. It is the pattern described by Cloudflare (Code Mode) and Anthropic (code execution with MCP).
 
-### Ferramentas expostas
+### Tools
 
-| Ferramenta | O que faz |
+| Tool | What it does |
 |---|---|
-| `tools_search` | Retorna as ferramentas relevantes, cada uma com a definição TypeScript (`typescript`) |
-| `code_run` | Recebe código TypeScript ou JavaScript, executa no sandbox e devolve o valor final, os logs e as chamadas feitas |
+| `tools_search` | Returns the relevant tools, each with its TypeScript definition (`typescript`) |
+| `code_run` | Takes TypeScript or JavaScript code, runs it in the sandbox and returns the final value, the logs and the calls made |
 
-Code Mode é **opcional**: as ferramentas normais do gateway continuam disponíveis. Para uma chamada simples, a chamada direta é mais rápida e mais fácil de auditar.
+Code Mode is **optional**: the gateway's plain tools stay available. For a single call, calling directly is faster and easier to audit.
 
-### Sandbox: requisitos obrigatórios
+### Sandbox: hard requirements
 
-- Roda num **processo separado** do hub, nunca dentro dele. Escolhido: um motor JavaScript em Go (goja) no próprio binário, iniciado como `fireguild sandbox`. Ver D7 em 10.
-- Sem sistema de arquivos, sem rede e sem variáveis de ambiente. O **único** canal é uma chamada interna ao gateway, com o escopo do token do usuário.
-- Limites por execução (configuráveis): 30 s de tempo total, 128 MB de memória, 100 chamadas de ferramenta e 1 MB de saída.
-- Ferramentas com política `requer_aprovacao` **não** ficam disponíveis no Code Mode, porque não há como pedir confirmação no meio do código. O agente precisa chamá-las direto.
-- O código executado e cada chamada interna vão para a auditoria, ligados à mesma sessão.
+- It runs in a **separate process** from the hub, never inside it. Chosen: a JavaScript engine in Go (goja) in the same binary, started as `fireguild sandbox`. See D7 in 10.
+- No file system, no network and no environment variables. The **only** channel is an internal call to the gateway, with the scope of the person's token.
+- Limits per run (configurable): 30 s total, 128 MB of memory, 100 tool calls and 1 MB of output.
+- Tools with the `approve` policy are **not** available in Code Mode, because there is no way to ask for confirmation in the middle of the code. The agent has to call them directly.
+- The code that ran and each internal call go to the audit log, linked to the same session.
 
-### Como a v0.4 implementa (fatia 6)
+### Implementation
 
-| Peça | Detalhe |
+| Piece | Detail |
 |---|---|
-| Ligar | Desligado por padrão. `FIREGUILD_CODE_MODE=true` ou `code_mode.enabled: true`; `code_mode.limits` muda os limites (`timeout_ms`, `memory_mb`, `max_calls`, `max_output`) |
-| Ferramentas | Com Code Mode, toda sessão com conectores recebe `code_run` e `tools_search`. A descrição de `code_run` lista até 30 ferramentas; `tools_search` devolve a declaração TypeScript de cada uma (`tracker__create_issue(args: { title: string }): Promise<unknown>;`) |
-| Código | O código é o corpo de uma função `async`: `await tools.<conector>__<ferramenta>(args)` devolve o conteúdo estruturado da ferramenta, ou o texto lido como JSON quando é JSON; um erro da ferramenta vira exceção. O agente recebe `value` (o que o código retorna), `logs` (`console.log`), `calls`, `error`, `duration_ms` e `run_id`. O TypeScript é convertido por esbuild (só remove os tipos) |
-| Processo | Cada execução inicia `fireguild sandbox`: ambiente vazio, pasta temporária vazia, e o motor não oferece arquivos, rede, timers, módulos nem `process`. O único canal são linhas JSON no stdin e stdout com o hub. Até 8 execuções ao mesmo tempo |
-| Limites | O hub confere cada chamada (só ferramentas da lista, no máximo `max_calls`) e mata o processo no tempo limite mais 3 s. No sandbox: interrupção do motor no tempo limite, limite de memória do Go com um vigia que encerra o processo, pilha limitada e saída (valor e logs) de até 1 MB |
-| Regras | Cada chamada passa pelo gateway como uma chamada direta: concessões, ferramenta ligada, retenção e credencial. Ferramentas `approve` nem aparecem no objeto `tools`, e o gateway recusa a chamada se vier de uma execução |
-| Registro | A tabela `code_runs` guarda o código (até 64 KB), quem rodou, cliente, projeto, estado, erro, número de chamadas e duração; cada chamada de `connector_calls` leva o `run_id`. Na tela Conectores, admins veem "Code runs" e as chamadas marcadas "from code" |
+| Turning it on | Off by default. `FIREGUILD_CODE_MODE=true` or `code_mode.enabled: true`; `code_mode.limits` changes the limits (`timeout_ms`, `memory_mb`, `max_calls`, `max_output`) |
+| Tools | With Code Mode, every session with connectors gets `code_run` and `tools_search`. The `code_run` description lists up to 30 tools; `tools_search` returns each one's TypeScript declaration (`tracker__create_issue(args: { title: string }): Promise<unknown>;`) |
+| Code | The code is the body of an `async` function: `await tools.<connector>__<tool>(args)` returns the tool's structured content, or its text parsed as JSON when it is JSON; a tool error becomes an exception. The agent gets `value` (what the code returns), `logs` (`console.log`), `calls`, `error`, `duration_ms` and `run_id`. TypeScript is converted by esbuild (types stripped only) |
+| Process | Each run starts `fireguild sandbox`: empty environment, empty temporary folder, and the engine offers no files, network, timers, modules or `process`. The only channel is JSON lines on stdin and stdout with the hub. Up to 8 runs at once |
+| Limits | The hub checks each call (only tools from the list, at most `max_calls`) and kills the process at the time limit plus 3 s. In the sandbox: the engine is interrupted at the time limit, Go's memory limit with a watchdog that ends the process, a bounded stack and output (value and logs) up to 1 MB |
+| Rules | Each call goes through the gateway like a direct call: grants, tool on, held tools and credential. `approve` tools do not even appear in the `tools` object, and the gateway refuses the call if it comes from a run |
+| Log | The `code_runs` table keeps the code (up to 64 KB), who ran it, client, project, state, error, number of calls and duration; each `connector_calls` row carries the `run_id`. On the Connectors screen, admins see "Code runs" and the calls marked "from code" |

@@ -12,7 +12,7 @@ import (
 	"github.com/phmotad/fireguild/internal/memory"
 )
 
-// The reference set of an org's memory (docs/spec/06-curadoria.md).
+// The reference set of an org's memory (docs/spec/06-curation.md).
 func init() {
 	commands["eval add"] = func(e *env) error {
 		if err := e.need("org", "user", "query", "expect"); err != nil {

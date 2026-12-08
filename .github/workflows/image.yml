@@ -3,7 +3,7 @@
 #   tag v1.2.3    -> :1.2.3, :1.2, :latest
 # Every image is signed with cosign keyless (the workflow's GitHub OIDC
 # identity, no stored key) and carries an SPDX SBOM and provenance (D17).
-# Verify: docs/operacao.md.
+# Verify: docs/operations.md.
 # The first push creates the package as private: make it public once in
 # GitHub > Packages > fireguild > Package settings > Change visibility.
 name: image

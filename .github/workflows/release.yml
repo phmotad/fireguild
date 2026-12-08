@@ -1,7 +1,7 @@
 # On a tag v1.2.3: binaries for the developers' machines (fireguild setup
 # and hooks), the Helm chart and an SPDX SBOM, attached to a GitHub
 # release. SHA256SUMS lists them all and is signed with cosign keyless
-# (D17): verify it, then check each file against it (docs/operacao.md).
+# (D17): verify it, then check each file against it (docs/operations.md).
 # The server image is image.yml.
 name: release
 

@@ -61,4 +61,5 @@ example TLS in front of the hub).
 - `govulncheck` runs on every change and weekly in CI.
 - Failed sign-ins lock the account and the address for a growing wait,
   and every failure and lock is in the audit log.
-- The threat model is in `docs/spec/08-seguranca-e-privacidade.md`.
+- The threat model is in [`docs/spec/08-security-and-privacy.md`](docs/spec/08-security-and-privacy.md),
+  and the hardening guide in [`docs/security.md`](docs/security.md).

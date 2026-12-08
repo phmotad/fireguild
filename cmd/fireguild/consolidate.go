@@ -6,7 +6,7 @@ import (
 )
 
 // The daily consolidation: drafts of knowledge from each day's notes,
-// sessions and merged pull requests (docs/spec/05-memoria.md).
+// sessions and merged pull requests (docs/spec/05-memory.md).
 func init() {
 	commands["consolidate run"] = func(e *env) error {
 		if err := e.need("org"); err != nil {

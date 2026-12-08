@@ -20,7 +20,7 @@ const (
 // Feedback records what an agent or a person thinks of an item. useful
 // counts towards useful_count; wrong and outdated move an active item to
 // needs_review, with the comment as the reason, for a curator to decide
-// (docs/spec/06-curadoria.md). Anyone who can see the item may flag it.
+// (docs/spec/06-curation.md). Anyone who can see the item may flag it.
 func (s *Service) Feedback(ctx context.Context, p identity.Principal, id, signal, comment, query string) (Item, error) {
 	ctx = tenant.Org(ctx, p.Org)
 	if signal != SignalUseful && signal != SignalWrong && signal != SignalOutdated {
@@ -107,7 +107,7 @@ const DefaultBudget = 2000
 // charsPerToken is a rough conversion; packs need not be exact.
 const charsPerToken = 4
 
-// Context builds the session pack of docs/spec/05-memoria.md: rules, the
+// Context builds the session pack of docs/spec/05-memory.md: rules, the
 // person's recent working notes and the project's most used knowledge,
 // within a token budget. Each entry keeps its id, for the agent to cite
 // and to give feedback on.
