@@ -8,7 +8,7 @@ Projeto open source pessoal. Ele não pertence a nenhuma empresa nem é derivado
 >
 > A documentação está em português, como documento de trabalho. O código é em inglês, e a documentação pública terá versão em inglês (ver D3).
 
-**Por que existe, para que serve e o que resolve:** [docs/por-que-fireguild.md](docs/por-que-fireguild.md). **Subir no seu servidor:** [docs/self-host.md](docs/self-host.md).
+**Por que existe, para que serve e o que resolve:** [docs/por-que-fireguild.md](docs/por-que-fireguild.md). **Subir no seu servidor:** [docs/self-host.md](docs/self-host.md). **Operar em produção** (Helm, assinaturas, atualizar, backup, trocar a chave): [docs/operacao.md](docs/operacao.md). **Endurecer e saber o que cada papel vê:** [docs/seguranca.md](docs/seguranca.md).
 
 ## Subindo em 5 comandos
 

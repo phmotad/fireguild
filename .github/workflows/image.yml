@@ -1,6 +1,9 @@
 # Publishes the public image ghcr.io/phmotad/fireguild:
 #   push to main  -> :edge
 #   tag v1.2.3    -> :1.2.3, :1.2, :latest
+# Every image is signed with cosign keyless (the workflow's GitHub OIDC
+# identity, no stored key) and carries an SPDX SBOM and provenance (D17).
+# Verify: docs/operacao.md.
 # The first push creates the package as private: make it public once in
 # GitHub > Packages > fireguild > Package settings > Change visibility.
 name: image
@@ -14,6 +17,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write # cosign keyless signing
 
 jobs:
   image:
@@ -36,7 +40,8 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -46,3 +51,14 @@ jobs:
           build-args: VERSION=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          sbom: true
+          provenance: mode=max
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign the image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          images=""
+          for tag in ${TAGS}; do images+="${tag}@${DIGEST} "; done
+          cosign sign --yes ${images}

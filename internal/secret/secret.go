@@ -19,6 +19,9 @@ import (
 // EnvKey is the variable holding the master key.
 const EnvKey = "FIREGUILD_SECRET_KEY"
 
+// EnvPrevious holds the key being replaced, for fireguild secrets rekey.
+const EnvPrevious = "FIREGUILD_SECRET_KEY_PREVIOUS"
+
 // prefix marks the format, so it can change later.
 const prefix = "v1:"
 

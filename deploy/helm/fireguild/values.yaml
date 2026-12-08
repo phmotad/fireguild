@@ -1,0 +1,73 @@
+# FireGuild runs as ONE pod per database (decision D15): the hub takes a
+# lock in Postgres and a second one refuses to start. That is why there is
+# no replicaCount and the rollout recreates the pod.
+
+image:
+  repository: ghcr.io/phmotad/fireguild
+  # Defaults to the chart's appVersion. Verify it before you deploy:
+  # cosign verify ghcr.io/phmotad/fireguild:<tag> (docs/operacao.md).
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# The address people and agents use, for example https://guild.example.com.
+# Required: it is the OAuth issuer and the MCP endpoint is publicURL/mcp.
+publicURL: ""
+
+# A Secret you create (never in values), with these keys:
+#   FIREGUILD_DATABASE_URL   postgres://user:pass@host:5432/fireguild?sslmode=require
+#   FIREGUILD_SECRET_KEY     openssl rand -base64 32 (seals API keys; keep a copy)
+#   FIREGUILD_METRICS_TOKEN  only with metrics.enabled
+#   FIREGUILD_EMBEDDINGS_API_KEY and model provider keys, as your config names them
+existingSecret: ""
+
+# Behind the ingress the client address comes from X-Forwarded-For.
+trustProxy: true
+
+codeMode:
+  enabled: false
+
+metrics:
+  enabled: false
+  # A ServiceMonitor for the Prometheus Operator, sending the token from
+  # existingSecret.
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+
+# More fireguild.yaml, merged over what the chart writes: memory, llm,
+# remotes, code_mode.limits (docs/self-host.md).
+config: {}
+
+# Skills repositories, proposals, the audit log and the backups taken
+# before each migration live here.
+persistence:
+  enabled: true
+  size: 10Gi
+  storageClass: ""
+  existingClaim: ""
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # The host of publicURL.
+  host: ""
+  tls:
+    enabled: true
+    secretName: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}

@@ -10,6 +10,10 @@ O caminho para a 1.0.0 ([spec 09](docs/spec/09-roadmap.md#v10-estabilidade)).
 
 ### Added
 
+- Chart do Helm em `deploy/helm/fireguild`: uma réplica com `Recreate`, contêiner sem root e só leitura, probes em `/healthz` e `/readyz`, ingress e `ServiceMonitor` opcionais. Vai junto de cada release.
+- Imagem assinada com cosign keyless, com SBOM e proveniência; releases com `SHA256SUMS` assinado, SBOM SPDX e o chart (D17).
+- `fireguild secrets rekey`: sela de novo todos os segredos guardados com uma nova `FIREGUILD_SECRET_KEY`, numa transação, com o hub parado.
+- Guias de [operação](docs/operacao.md) (Helm, conferir assinaturas, atualizar, backup e restauração, trocar a chave, monitorar) e de [segurança](docs/seguranca.md) (endurecimento, o que cada papel vê).
 - `/metrics` no formato do Prometheus, desligado por padrão e protegido por `FIREGUILD_METRICS_TOKEN`: requisições, chamadas do gateway, Code Mode, filas de webhooks e embeddings, eventos de hook. Sem dados de pessoas (D18).
 - `/readyz`, que responde `503` quando o banco não responde.
 - Política de versões e contrato público ([docs/versioning.md](docs/versioning.md)). Testes `TestContract*` congelam as ferramentas MCP e seus esquemas, os eventos de hook, os provedores de webhook, as rotas HTTP, os comandos e flags da CLI, as chaves da configuração e as variáveis `FIREGUILD_*`.

@@ -31,6 +31,7 @@ import (
 	"github.com/phmotad/fireguild/internal/gitrepo"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/proposals"
+	"github.com/phmotad/fireguild/internal/secret"
 	"github.com/phmotad/fireguild/internal/server"
 	"github.com/phmotad/fireguild/internal/store"
 )
@@ -69,6 +70,9 @@ Accounts (instance)
       raw sessions, working notes, session summaries, private memory,
       credentials and personal skills go; the team's work stays under a
       random pseudonym. Recorded in the audit log.
+  fireguild secrets rekey
+      With the hub stopped, seals every stored secret again with a new
+      FIREGUILD_SECRET_KEY, opening it with FIREGUILD_SECRET_KEY_PREVIOUS.
 
 Organizations
   fireguild orgs add       -org <slug> -owner <user> [-name n] [-auto-publish=false]
@@ -527,6 +531,38 @@ var commands = map[string]handler{
 		}
 		e.record("", "user.disable", e.s("user"), nil)
 		fmt.Fprintf(e.out, "%s disabled; all of their tokens are revoked.\n", e.s("user"))
+		return nil
+	},
+	"secrets rekey": func(e *env) error {
+		prev, err := secret.New(os.Getenv(secret.EnvPrevious))
+		if err != nil {
+			return fmt.Errorf("set %s to the key in use until now: %w", secret.EnvPrevious, err)
+		}
+		next, err := secret.FromEnv()
+		if err != nil {
+			return fmt.Errorf("set %s to the new key: %w", secret.EnvKey, err)
+		}
+		if os.Getenv(secret.EnvPrevious) == os.Getenv(secret.EnvKey) {
+			return fmt.Errorf("%s and %s are the same key", secret.EnvPrevious, secret.EnvKey)
+		}
+		lock, err := store.LockInstance(e.hub.Config.DatabaseURL)
+		if errors.Is(err, store.ErrInstanceRunning) {
+			return errors.New("the hub is running on this database: stop it, run this again, then start it with the new key")
+		}
+		if err != nil {
+			return err
+		}
+		defer lock.Close()
+		rep, err := e.st.Rekey(prev, next)
+		if err != nil {
+			return fmt.Errorf("nothing was changed: %w", err)
+		}
+		total := 0
+		for _, n := range rep.Resealed {
+			total += n
+		}
+		e.record("", "secrets.rekey", "", map[string]any{"resealed": total, "already": rep.Already})
+		fmt.Fprintf(e.out, "%d secrets sealed with the new key (%d already were). Start the hub with the new %s and remove %s.\n", total, rep.Already, secret.EnvKey, secret.EnvPrevious)
 		return nil
 	},
 	"users erase": func(e *env) error {

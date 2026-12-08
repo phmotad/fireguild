@@ -64,6 +64,7 @@
   "proposals sync",
   "remote attach",
   "restore",
+  "secrets rekey",
   "serve",
   "service-accounts add",
   "setup",

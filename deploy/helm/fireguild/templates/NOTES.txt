@@ -1,0 +1,17 @@
+FireGuild {{ .Chart.AppVersion }} is starting. The first start runs the
+migrations (with a backup in /srv/data/backups before them).
+
+  kubectl logs -f deploy/{{ include "fireguild.fullname" . }}
+
+Create the first administrator:
+
+  kubectl exec -it deploy/{{ include "fireguild.fullname" . }} -- fireguild init -user you
+
+Then connect the agents, in each project folder:
+
+  fireguild setup -server {{ .Values.publicURL }}
+
+The service selects pods only when /readyz answers (the database is up).
+{{- if .Values.metrics.enabled }}
+Metrics: {{ .Values.publicURL }}/metrics, with FIREGUILD_METRICS_TOKEN as a bearer token.
+{{- end }}

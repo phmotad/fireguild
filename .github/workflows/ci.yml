@@ -49,3 +49,15 @@ jobs:
       # (SECURITY.md).
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint and render the chart
+        run: |
+          set -- --set publicURL=https://guild.example.com --set existingSecret=fireguild
+          helm lint deploy/helm/fireguild "$@"
+          helm template fg deploy/helm/fireguild "$@" > /dev/null
+          helm template fg deploy/helm/fireguild "$@" --set ingress.enabled=true --set ingress.host=guild.example.com             --set metrics.enabled=true --set metrics.serviceMonitor.enabled=true --set codeMode.enabled=true > /dev/null

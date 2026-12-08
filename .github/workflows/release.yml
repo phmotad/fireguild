@@ -1,5 +1,8 @@
 # On a tag v1.2.3: binaries for the developers' machines (fireguild setup
-# and hooks), attached to a GitHub release. The server image is image.yml.
+# and hooks), the Helm chart and an SPDX SBOM, attached to a GitHub
+# release. SHA256SUMS lists them all and is signed with cosign keyless
+# (D17): verify it, then check each file against it (docs/operacao.md).
+# The server image is image.yml.
 name: release
 
 on:
@@ -8,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write # cosign keyless signing
 
 jobs:
   binaries:
@@ -26,7 +30,22 @@ jobs:
               -ldflags "-s -w -X github.com/phmotad/fireguild/internal/server.Version=${GITHUB_REF_NAME#v}" \
               -o "dist/fireguild_${os}_${arch}${ext}" ./cmd/fireguild
           done
-          cd dist && sha256sum * > SHA256SUMS
+      - uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: dist/fireguild.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: azure/setup-helm@v4
+      - name: Package the chart
+        run: helm package deploy/helm/fireguild --version "${GITHUB_REF_NAME#v}" --app-version "${GITHUB_REF_NAME#v}" --destination dist
+      - uses: sigstore/cosign-installer@v3
+      - name: Checksums, signed
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
