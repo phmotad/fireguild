@@ -84,16 +84,16 @@ func (pn *Panel) gitAction(q *req) error {
 		if err := pn.Git.SetToken(ctx, q.org, provider, token, q.user.ID); err != nil {
 			return q.back(back, err)
 		}
-		msg := "API token of " + provider + " saved."
+		msg := q.t("API token of %s saved.", provider)
 		if token == "" {
-			msg = "API token of " + provider + " removed."
+			msg = q.t("API token of %s removed.", provider)
 		}
 		return q.done(back, msg, "git.hook.token", provider, map[string]any{"set": token != ""})
 	case "disable":
 		if err := pn.Git.Disable(ctx, q.org, provider); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, "Webhook of "+provider+" removed.", "git.hook.remove", provider, nil)
+		return q.done(back, q.t("Webhook of %s removed.", provider), "git.hook.remove", provider, nil)
 	case "retry":
 		id, err := strconv.ParseInt(q.form("id"), 10, 64)
 		if err != nil {

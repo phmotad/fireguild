@@ -3,11 +3,22 @@ package oauth
 import (
 	"html/template"
 	"net/http"
+
+	"github.com/phmotad/fireguild/internal/i18n"
 )
 
-var pages = template.Must(template.New("layout").Parse(`{{define "top"}}<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}} · FireGuild</title>
+// pages holds the sign-in pages once per language.
+var pages = func() map[string]*template.Template {
+	m := map[string]*template.Template{}
+	for _, lang := range i18n.Langs {
+		m[lang] = template.Must(i18n.Localize("layout", pageSource, lang, nil))
+	}
+	return m
+}()
+
+const pageSource = `{{define "top"}}<!DOCTYPE html>
+<html lang="{{lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{T .Title}} · FireGuild</title>
 <style>
 :root{color-scheme:light dark;--sans:Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;--display:"Space Grotesk","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--bg:#F4F5F7;--card:#fff;--text:#15171A;--muted:#5B616B;--line:#E3E6EA;--field:#D5D9DF;--accent:#C2410C;--accent-hover:#A5370A;--accent-text:#fff;--accent-soft:#FFF1EB;--link:#1F4FD8;--warn:#B42318}
 @media (prefers-color-scheme:dark){:root{--bg:#0E1013;--card:#16191E;--text:#E8EBEF;--muted:#9AA1AC;--line:#272B32;--field:#353A42;--accent:#E4572E;--accent-hover:#F06A42;--accent-text:#1A0A03;--accent-soft:#2A1810;--link:#86A8FF;--warn:#F97066}}
@@ -29,11 +40,11 @@ code{font-size:13px}
 </style></head><body><main><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6.5c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V5.5z" fill="#E4572E"/><path d="M12 7c.5 2 2.8 3 2.8 5.8A2.8 2.8 0 0 1 12 15.6a2.8 2.8 0 0 1-2.8-2.8c0-1.4.8-2.2 1.4-2.8.2 1 .7 1.5 1.2 1.6C11.4 10 11.2 8.5 12 7z" fill="#FFF4EC"/></svg>FireGuild</div>{{end}}
 {{define "bottom"}}</main></body></html>{{end}}
 
-{{define "message"}}{{template "top" .}}<h1>{{.Title}}</h1><p>{{.Message}}</p>{{if .Link}}<div class="row"><a class="button primary" href="{{.Link}}">{{.LinkText}}</a></div>{{end}}{{template "bottom"}}{{end}}
+{{define "message"}}{{template "top" .}}<h1>{{T .Title}}</h1><p>{{T .Message}}</p>{{if .Link}}<div class="row"><a class="button primary" href="{{.Link}}">{{T .LinkText}}</a></div>{{end}}{{template "bottom"}}{{end}}
 
 {{define "login"}}{{template "top" .}}
 <h1>Sign in</h1><p>{{if .ClientName}}<strong>{{.ClientName}}</strong> wants to connect to FireGuild.{{else}}Sign in to FireGuild.{{end}}</p>
-{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+{{if .Error}}<p class="error" role="alert">{{T .Error}}</p>{{end}}
 <form method="post" action="/oauth/login">
 <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="continue" value="{{.Continue}}">
 <label for="login">User or e-mail</label><input id="login" name="login" type="text" autocomplete="username" required autofocus value="{{.Login}}">
@@ -44,7 +55,7 @@ code{font-size:13px}
 {{define "consent"}}{{template "top" .}}
 <h1>Allow {{.ClientName}}?</h1>
 <p>It will act as <strong>{{.User}}</strong> and return to <code>{{.RedirectHost}}</code></p>
-{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+{{if .Error}}<p class="error" role="alert">{{T .Error}}</p>{{end}}
 <form method="post" action="/oauth/authorize">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 {{range $k, $v := .Params}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}
@@ -54,7 +65,7 @@ code{font-size:13px}
 <select id="project" name="project"><option value="">Any project (chosen per folder)</option>{{range .Projects}}<option value="{{.}}">{{.}}</option>{{end}}</select>
 <label>Permissions</label>
 {{range .Scopes}}<div class="scope"><input type="checkbox" id="s-{{.Name}}" name="scope_grant" value="{{.Name}}"{{if .Checked}} checked{{end}}>
-<label for="s-{{.Name}}" style="margin:0;font-weight:400"><strong>{{.Name}}</strong><span>{{.Help}}</span></label></div>{{end}}
+<label for="s-{{.Name}}" style="margin:0;font-weight:400"><strong>{{.Name}}</strong><span>{{T .Help}}</span></label></div>{{end}}
 <div class="row"><button type="submit" name="decision" value="deny">Deny</button><button class="primary" type="submit" name="decision" value="allow">Allow</button></div>
 </form>
 <div class="who">Signed in as {{.User}} · <form method="post" action="/oauth/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="continue" value="{{.Continue}}"><button class="link" type="submit">use another account</button></form></div>
@@ -62,27 +73,31 @@ code{font-size:13px}
 
 {{define "invite"}}{{template "top" .}}
 <h1>Set your password</h1><p>Account <strong>{{.User}}</strong>. Use at least {{.Min}} characters.</p>
-{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+{{if .Error}}<p class="error" role="alert">{{T .Error}}</p>{{end}}
 <form method="post">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <label for="password">New password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="{{.Min}}" required autofocus>
 <label for="confirm">Repeat it</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="{{.Min}}" required>
 <div class="row"><button class="primary" type="submit">Save password</button></div>
 </form>{{template "bottom"}}{{end}}
-`))
+`
 
 // render writes an HTML page with headers that keep it out of frames and caches.
-func render(w http.ResponseWriter, status int, name string, data map[string]any) {
+// The page is in the language the request asks for.
+func render(w http.ResponseWriter, r *http.Request, status int, name string, data map[string]any) {
+	lang := i18n.Pick(r)
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
 	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Language", lang)
+	h.Set("Vary", "Accept-Language, Cookie")
 	w.WriteHeader(status)
-	_ = pages.ExecuteTemplate(w, name, data)
+	_ = pages[lang].ExecuteTemplate(w, name, data)
 }
 
-func message(w http.ResponseWriter, status int, title, msg string) {
-	render(w, status, "message", map[string]any{"Title": title, "Message": msg})
+func message(w http.ResponseWriter, r *http.Request, status int, title, msg string) {
+	render(w, r, status, "message", map[string]any{"Title": title, "Message": msg})
 }

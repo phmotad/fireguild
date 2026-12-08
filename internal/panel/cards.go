@@ -106,7 +106,7 @@ func (pn *Panel) cardsAction(q *req) error {
 		if err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, c.Ref+" created in "+c.Column+".", "card.create", c.Ref, map[string]any{"project": project})
+		return q.done(back, q.t("%s created in %s.", c.Ref, c.Column), "card.create", c.Ref, map[string]any{"project": project})
 	case "columns":
 		var cols []cards.ColumnInput
 		for _, line := range strings.Split(q.form("columns"), "\n") {
@@ -126,7 +126,7 @@ func (pn *Panel) cardsAction(q *req) error {
 		if err := pn.Cards.SetKey(ctx, q.p, project, key); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, "Cards of "+project+" are now named "+key+"-1, "+key+"-2…", "cards.key", project, map[string]any{"key": key})
+		return q.done(back, q.t("Cards of %s are now named %s-1, %s-2…", project, key, key), "cards.key", project, map[string]any{"key": key})
 	case "merge":
 		column := q.form("column")
 		if err := pn.Cards.SetMergeColumn(ctx, q.p, project, column); err != nil {
@@ -266,5 +266,5 @@ func (pn *Panel) cardAction(q *req) error {
 	if err != nil {
 		return q.back(back, err)
 	}
-	return q.done(back, c.Ref+" saved.", "card.update", c.Ref, map[string]any{"action": q.form("action")})
+	return q.done(back, q.t("%s saved.", c.Ref), "card.update", c.Ref, map[string]any{"action": q.form("action")})
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/phmotad/fireguild/internal/curate"
+	"github.com/phmotad/fireguild/internal/i18n"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/llm"
 )
@@ -121,7 +122,7 @@ func (pn *Panel) curationPage(q *req) error {
 			return err
 		}
 		data["Runs"], data["M"], data["Open"], data["LateAll"] = runs, m, open, lateAll
-		data["ReviewWait"] = wait(m.ReviewAge)
+		data["ReviewWait"] = wait(q.lang, m.ReviewAge)
 		if pn.LLM != nil {
 			costs, err := pn.LLM.WeeklyCost(ctx, q.org, 8, pn.Memory.Location())
 			if err != nil {
@@ -158,7 +159,7 @@ func (pn *Panel) curationAction(q *req) error {
 			return q.back(back, err)
 		}
 		go pn.Curation.Finish(context.Background(), run)
-		q.flash("ok:Curation of " + run.Week + " started. Reload to see the result.")
+		q.flash("ok:" + q.t("Curation of %s started. Reload to see the result.", run.Week))
 		http.Redirect(q.w, q.r, back, http.StatusSeeOther)
 		return nil
 	case "approve-selected", "dismiss-selected":
@@ -192,9 +193,9 @@ func (pn *Panel) curationAction(q *req) error {
 				return err
 			}
 		}
-		msg := fmt.Sprintf("ok:%s %d proposal(s).", verb, len(done))
+		msg := "ok:" + q.t("%s %d proposal(s).", q.t(verb), len(done))
 		if len(failed) > 0 {
-			msg = fmt.Sprintf("err:%s %d; %d not: %s", verb, len(done), len(failed), strings.Join(failed, "; "))
+			msg = "err:" + q.t("%s %d; %d not: %s", q.t(verb), len(done), len(failed), strings.Join(failed, "; "))
 		}
 		q.flash(msg)
 		http.Redirect(q.w, q.r, back, http.StatusSeeOther)
@@ -214,18 +215,18 @@ func (pn *Panel) curationAction(q *req) error {
 	if err != nil {
 		return q.back(back, err)
 	}
-	msg := map[string]string{"approve": "Approved.", "dismiss": "Dismissed.", "undo": "Restored."}[verb]
+	msg := q.t(map[string]string{"approve": "Approved.", "dismiss": "Dismissed.", "undo": "Restored."}[verb])
 	return q.done(back, msg, "memory.curation."+verb, strconv.FormatInt(id, 10), map[string]any{"kind": p.Kind, "items": p.Items})
 }
 
 // wait says how long items have waited, in days.
-func wait(d time.Duration) string {
+func wait(lang string, d time.Duration) string {
 	switch days := d.Hours() / 24; {
 	case days < 1:
-		return "less than a day"
+		return i18n.T(lang, "less than a day")
 	case days < 1.5:
-		return "1 day"
+		return i18n.T(lang, "1 day")
 	default:
-		return fmt.Sprintf("%.0f days", days)
+		return i18n.T(lang, "%.0f days", days)
 	}
 }

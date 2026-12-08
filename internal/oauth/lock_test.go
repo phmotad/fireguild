@@ -13,7 +13,7 @@ func TestLockPolicy(t *testing.T) {
 			t.Errorf("wait(%d) = %v, want %v", n, got, want)
 		}
 	}
-	if waitText(30*time.Second) != "a minute" || waitText(8*time.Minute) != "8 minutes" {
+	if waitText("en", 30*time.Second) != "a minute" || waitText("en", 8*time.Minute) != "8 minutes" {
 		t.Error("wait text")
 	}
 }

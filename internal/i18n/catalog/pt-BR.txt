@@ -1,0 +1,922 @@
+# pt-BR catalog. One entry per line: English ⇒ Portuguese.
+# "⇒ =" keeps the English text (names, commands, examples, enum values).
+# Lines starting with # are comments. The panel test lists what is missing.
+(Models), the summary reads the diff. ⇒ (Modelos), o resumo lê o diff.
+(asked by ⇒ (perguntado por
+(changed files are not listed) ⇒ (os arquivos alterados não são listados)
+(memory time zone) ⇒ (fuso da memória)
+(no end received) ⇒ (sem fim recebido)
+(none: text search only) ⇒ (nenhum: só busca por texto)
+(projects that did not choose) ⇒ (projetos que não escolheram)
+(public repositories only) ⇒ (só repositórios públicos)
+(service) ⇒ (serviço)
+(you) ⇒ (você)
+) every Claude Code session leaves a private summary. ⇒ ) cada sessão do Claude Code deixa um resumo privado.
+), so it cannot keep webhook secrets. ⇒ ), então não pode guardar segredos de webhook.
+), so it cannot store API keys. Providers without a key, like Ollama, still work. ⇒ ), então não pode guardar chaves de API. Provedores sem chave, como o Ollama, continuam funcionando.
+), so it cannot store credentials. Connectors without one still work. ⇒ ), então não pode guardar credenciais. Conectores sem credencial continuam funcionando.
+). Add or import more with ⇒ ). Adicione ou importe mais com
+). Adding reads the server's tools; they come disabled until you enable them on the connector's page. ⇒ ). Ao adicionar, o hub lê as ferramentas do servidor; elas chegam desligadas até você ligá-las na página do conector.
+). Calls go only to the base address, never to one the document names later. Credentials: none, the organization's, or each person's key. ⇒ ). As chamadas vão só para o endereço base, nunca para um que o documento cite depois. Credenciais: nenhuma, a da organização ou a chave de cada pessoa.
+); the rest stay reachable through ⇒ ); as outras continuam acessíveis por
+, client ⇒ , cliente
+, confidence ⇒ , confiança
+, default role ⇒ , papel padrão
+, in the sandbox. Each tool call it made is also in the calls above, marked ⇒ , no sandbox. Cada chamada de ferramenta que ele fez também está nas chamadas acima, marcada
+, in the teams ⇒ , nos times
+, newest first. ⇒ , mais recentes primeiro.
+, operations from ⇒ , operações de
+, or keeps ⇒ , ou mantém
+, or with ⇒ , ou com
+, retrieved ⇒ , recuperado
+, set by ⇒ , definido por
+, then ⇒ , depois
+, without embeddings (text and links only) ⇒ , sem embeddings (só texto e ligações)
+-12-short-name ⇒ -12-nome-curto
+. API token: ⇒ . Token de API:
+. Being superadmin does not open an organization's content: make yourself its owner to work in it. ⇒ . Ser superadmin não abre o conteúdo de uma organização: torne-se dono dela para trabalhar nela.
+. Merges and contradictions need a model in the ⇒ . Mesclas e contradições precisam de um modelo na tarefa
+. To try other weights: ⇒ . Para testar outros pesos:
+. Tools that ask first never run from code. ⇒ . Ferramentas que pedem aprovação nunca rodam a partir de código.
+. Without a profile a session lists every granted tool, up to 40. A profile never grants anything: grants still decide. ⇒ . Sem perfil, a sessão lista todas as ferramentas concedidas, até 40. Um perfil nunca concede nada: quem decide são as concessões.
+30d ⇒ 30 dias
+365d ⇒ 365 dias
+90d ⇒ 90 dias
+: card, pull requests, files touched, length and counts, without prompts or commands. ⇒ : card, pull requests, arquivos tocados, duração e contagens, sem prompts nem comandos.
+: each call waits for the person's OK, in their client when it can ask, otherwise on this panel; tools that may write start that way. Tools that write to the other system act as ⇒ : cada chamada espera o OK da pessoa, no cliente dela quando ele sabe perguntar, senão neste painel; ferramentas que podem escrever começam assim. Ferramentas que escrevem no outro sistema agem como
+: enable what agents need, nothing more. ⇒ : ligue o que os agentes precisam, nada mais.
+: every call of everyone granted acts as one account, and the record says so. ⇒ : toda chamada de quem tem concessão age como uma única conta, e o registro diz isso.
+: everyone granted connects their own account on this page, and the other system sees who did what; the hub keeps the tokens sealed and renews them. ⇒ : cada pessoa com concessão conecta a própria conta nesta página, e o outro sistema vê quem fez o quê; o hub guarda os tokens selados e os renova.
+: only the person and the organization's admins. ⇒ : só a pessoa e os admins da organização.
+: the project's members see the timeline, prompts included. ⇒ : os membros do projeto veem a linha do tempo, com os prompts.
+:00 (memory time zone), a model (task ⇒ h (fuso da memória), um modelo (tarefa
+; as a draft, it waits for a curator's approval. ⇒ ; como rascunho, espera a aprovação de um curador.
+; empty keeps the one uploaded ⇒ ; vazio mantém o enviado
+; name branches after them ( ⇒ ; dê às branches o nome deles (
+; with hooks on ( ⇒ ; com os hooks ligados (
+A bare token in Authorization is sent as ⇒ Um token sem esquema em Authorization é enviado como
+A new account gets a link to set its password. An existing account is just added. ⇒ Uma conta nova recebe um link para definir a senha. Uma conta que já existe só é adicionada.
+A profile is the set of tools a session lists up front ( ⇒ Um perfil é o conjunto de ferramentas que a sessão lista de saída (
+A project grant counts in sessions of that project (the ⇒ Uma concessão a um projeto vale nas sessões desse projeto (o
+API base address (empty takes the document's first server ⇒ Endereço base da API (vazio usa o primeiro servidor do documento
+API key (stored sealed; leave empty to keep the current one) ⇒ Chave de API (guardada selada; deixe vazio para manter a atual)
+API token to read the changed files (read-only is enough; empty removes it) ⇒ Token de API para ler os arquivos alterados (só leitura basta; vazio remove)
+APP ⇒ =
+Access ⇒ Acesso
+Access removed. ⇒ Acesso removido.
+Account ⇒ Conta
+Accounts ⇒ Contas
+Action ⇒ Ação
+Active items ⇒ Itens ativos
+Activity ⇒ Atividade
+Add ⇒ Adicionar
+Add a connector ⇒ Adicionar um conector
+Add a service account ⇒ Adicionar uma conta de serviço
+Add connector ⇒ Adicionar conector
+Add or change ⇒ Adicionar ou mudar
+Add repository ⇒ Adicionar repositório
+Address ⇒ Endereço
+Address (optional for the known ones) ⇒ Endereço (opcional para os conhecidos)
+Address of the MCP server or the OpenAPI document ⇒ Endereço do servidor MCP ou do documento OpenAPI
+Address of the OpenAPI document ⇒ Endereço do documento OpenAPI
+Address: ⇒ Endereço:
+Agent sessions ⇒ Sessões de agente
+Agents normally sign in through the browser. Tokens are for hooks, CI and clients without sign-in. ⇒ Os agentes normalmente entram pelo navegador. Tokens são para hooks, CI e clientes sem login.
+Agents propose skills with the ⇒ Os agentes propõem skills com a ferramenta
+Agents record knowledge with ⇒ Os agentes registram conhecimento com
+All ⇒ Todos
+All connectors ⇒ Todos os conectores
+All kinds ⇒ Todos os tipos
+All layers ⇒ Todas as camadas
+All organizations ⇒ Todas as organizações
+All projects ⇒ Todos os projetos
+Any kind ⇒ Qualquer tipo
+Any project ⇒ Qualquer projeto
+Any risk ⇒ Qualquer risco
+Anyone ⇒ Qualquer pessoa
+Applied ⇒ Aplicadas
+Approve ⇒ Aprovar
+Approve and publish ⇒ Aprovar e publicar
+Approve once ⇒ Aprovar uma vez
+Approve selected ⇒ Aprovar selecionadas
+Archive ⇒ Arquivar
+Archived ⇒ Arquivados
+Arguments ⇒ Argumentos
+As superadmin you can create one on the ⇒ Como superadmin, você pode criar uma na
+Ask an admin to add you. ⇒ Peça a um admin para adicionar você.
+Asked by ⇒ Perguntado por
+Asks first ⇒ Pede aprovação
+Assignee ⇒ Responsável
+Audit ⇒ Auditoria
+Author ⇒ Autor
+Authorization: Bearer … ⇒ =
+Back to the panel ⇒ Voltar ao painel
+Bearer ⇒ =
+Before and after ⇒ Antes e depois
+Binary file, not shown. ⇒ Arquivo binário, não exibido.
+Board settings ⇒ Configurações do board
+Branch ⇒ =
+By ⇒ Por
+Calls ⇒ Chamadas
+Came at ⇒ Chegou em
+Card ⇒ =
+Card key (only while the project has no cards) ⇒ Chave dos cards (só enquanto o projeto não tem cards)
+Cards ⇒ =
+Cards worked on ⇒ Cards trabalhados
+Case removed. ⇒ Caso removido.
+Cases ⇒ Casos
+Cases come in on their own when someone marks an item useful for a query ( ⇒ Os casos entram sozinhos quando alguém marca um item como útil para uma pergunta (
+Change and evidence ⇒ Mudança e evidência
+Change key ⇒ Mudar chave
+Changed ⇒ Alterado
+Checked ⇒ Verificados
+Clear and use the server's default ⇒ Limpar e usar o padrão do servidor
+Client ID ⇒ =
+Client secret (sealed; empty keeps it) ⇒ Segredo do cliente (selado; vazio mantém)
+Client · project ⇒ Cliente · projeto
+Code agents ran with ⇒ Código que os agentes rodaram com
+Code runs ⇒ Execuções de código
+Column ⇒ Coluna
+Columns saved. ⇒ Colunas salvas.
+Columns, one per line, in order. End a line with ⇒ Colunas, uma por linha, em ordem. Termine uma linha com
+Commit ⇒ =
+Connect ⇒ Conectar
+Connect my account ⇒ Conectar minha conta
+Connect your agent ⇒ Conecte seu agente
+Connected accounts ⇒ Contas conectadas
+Connector ⇒ Conector
+Connector saved. ⇒ Conector salvo.
+Connector saved. Each person connects their own account; connect yours below to read the tools. ⇒ Conector salvo. Cada pessoa conecta a própria conta; conecte a sua abaixo para ler as ferramentas.
+Connectors ⇒ Conectores
+Consolidation ⇒ Consolidação
+Copy it now: it is not shown again. ⇒ Copie agora: ele não aparece de novo.
+Copy it now: it is not shown again. Keep it in an environment variable or a secret store, never in a file you commit. ⇒ Copie agora: ele não aparece de novo. Guarde numa variável de ambiente ou num cofre de segredos, nunca num arquivo que vai para o git.
+Cost ⇒ Custo
+Could not read this file from the proposal branch. ⇒ Não foi possível ler este arquivo na branch da proposta.
+Create and invite ⇒ Criar e convidar
+Create card ⇒ Criar card
+Create organization ⇒ Criar organização
+Create project ⇒ Criar projeto
+Create team ⇒ Criar time
+Create token ⇒ Criar token
+Created ⇒ Criado
+Credential ⇒ Credencial
+Curate ⇒ Curar
+Curate now ⇒ Curar agora
+Curation ⇒ Curadoria
+Current ⇒ Atual
+Daily consolidation ⇒ Consolidação diária
+Day ⇒ Dia
+Decision ⇒ Decisão
+Decision saved. ⇒ Decisão salva.
+Declared risk ⇒ Risco declarado
+Default role ⇒ Papel padrão
+Default role of members ⇒ Papel padrão dos membros
+Delivery queued again. ⇒ Entrega enfileirada de novo.
+Deny ⇒ Negar
+Description ⇒ Descrição
+Detail ⇒ Detalhe
+Details ⇒ Detalhes
+Details and acceptance criteria (markdown) ⇒ Detalhes e critérios de aceite (markdown)
+Did this help you or an agent? ⇒ Isto ajudou você ou um agente?
+Dimensions (optional) ⇒ Dimensões (opcional)
+Disable ⇒ Desativar
+Disconnect ⇒ Desconectar
+Dismiss ⇒ Descartar
+Dismiss selected ⇒ Descartar selecionadas
+Dismissed ⇒ Descartadas
+Done ⇒ Concluído
+Drafts ⇒ Rascunhos
+Drag a card to move it; the board updates by itself when anyone (or an agent) changes it. Without a mouse, open the card and use its move buttons. ⇒ Arraste um card para movê-lo; o board se atualiza sozinho quando alguém (ou um agente) o muda. Sem mouse, abra o card e use os botões de mover.
+Duplicates stopped at the write gate ⇒ Duplicatas barradas na gravação
+E-mail ⇒ =
+Each operation becomes a tool ( ⇒ Cada operação vira uma ferramenta (
+Each person ⇒ Cada pessoa
+Each person gives a key ⇒ Cada pessoa dá uma chave
+Each person signs in (OAuth) ⇒ Cada pessoa entra (OAuth)
+Each project keeps its own cards. Agents read and move them with ⇒ Cada projeto tem os próprios cards. Os agentes os leem e movem com
+Edit ⇒ Editar
+Embedding model ⇒ Modelo de embeddings
+Embeddings provider ⇒ Provedor de embeddings
+Enable ⇒ Ligar
+English ⇒ =
+Every day after ⇒ Todo dia depois das
+Every skill in layers you can see. Agents receive them resolved: personal beats project beats team beats org, except required org skills. ⇒ Todas as skills das camadas que você vê. Os agentes as recebem resolvidas: pessoal vence projeto, que vence time, que vence org, menos as skills obrigatórias da org.
+Everyone ⇒ Todos
+Evidence ⇒ Evidência
+Evidence: ⇒ Evidência:
+Expected ⇒ Esperados
+Expired form ⇒ Formulário expirado
+Expires ⇒ Expira
+Expires in ⇒ Expira em
+FIREGUILD_SECRET_KEY ⇒ =
+Failed ⇒ Falharam
+Feedback ⇒ =
+Files ⇒ Arquivos
+Files changed ⇒ Arquivos alterados
+Files: ⇒ Arquivos:
+Filter ⇒ Filtrar
+Filter by name, description or tag ⇒ Filtrar por nome, descrição ou tag
+Fireguild-Profile: dev ⇒ =
+Fireguild-Project ⇒ =
+First choice first: when a call fails, the next model answers. Prices (US$ per million tokens) count the cost of providers that do not report it; OpenRouter reports its own. ⇒ A primeira escolha primeiro: quando uma chamada falha, o próximo modelo responde. Os preços (US$ por milhão de tokens) contam o custo dos provedores que não o informam; o OpenRouter informa o seu.
+Flagged for review. ⇒ Marcado para revisão.
+Flagged item on top ⇒ Item marcado no topo
+Flagged top ⇒ Marcado no topo
+For ⇒ Para
+For agents that run on their own (review, curation, CI). They never use a person's token. ⇒ Para agentes que rodam sozinhos (revisão, curadoria, CI). Eles nunca usam o token de uma pessoa.
+Found ⇒ Achados
+Found by ⇒ Achado por
+From ⇒ De
+Git remote ⇒ Remoto git
+Git webhooks ⇒ Webhooks de git
+Grant ⇒ Conceder
+Grant to ⇒ Conceder a
+Granted through ⇒ Concedido por
+Granted to ⇒ Concedido a
+Grants ⇒ Concessões
+HTTP API (OpenAPI) ⇒ API HTTP (OpenAPI)
+HTTP API (OpenAPI): base address, or paste the document ⇒ API HTTP (OpenAPI): endereço base, ou cole o documento
+HTTP API calls to ⇒ Chamadas da API HTTP para
+Header (keys) ⇒ Header (chaves)
+History ⇒ Histórico
+Id ⇒ =
+In a clone of one of the repositories: ⇒ Num clone de um dos repositórios:
+In search results ⇒ Nos resultados de busca
+In the folder of a project, run: ⇒ Na pasta de um projeto, rode:
+Instance ⇒ Instância
+Instance audit ⇒ Auditoria da instância
+Invite ⇒ Convidar
+Invite a person ⇒ Convidar uma pessoa
+Invite link for ⇒ Link de convite para
+It configures Claude Code and Cursor; the agent opens the browser to sign in on first use. Endpoint: ⇒ Ele configura o Claude Code e o Cursor; o agente abre o navegador para entrar no primeiro uso. Endpoint:
+Item ⇒ =
+Items ⇒ Itens
+Items you curate that wait for a decision: drafts the write gate held (no evidence, a near duplicate, a rule from someone who does not maintain the scope) and items someone flagged. ⇒ Itens que você cura e esperam uma decisão: rascunhos que a gravação segurou (sem evidência, quase duplicata, regra de quem não mantém o escopo) e itens que alguém marcou.
+Key ⇒ Chave
+Kind ⇒ Tipo
+Knowledge with evidence ⇒ Conhecimento com evidência
+Label ⇒ Etiqueta
+Labels ⇒ Etiquetas
+Last ⇒ Último
+Last error: ⇒ Último erro:
+Last read ⇒ Última leitura
+Last used ⇒ Último uso
+Layer ⇒ Camada
+Length ⇒ Duração
+Linear ⇒ =
+Linked ⇒ Ligados
+Links ⇒ Ligações
+MCP server ⇒ Servidor MCP
+MRR ⇒ =
+Marked useful ⇒ Marcado como útil
+Me ⇒ Eu
+Member ⇒ Membro
+Members ⇒ Membros
+Members get ⇒ Membros recebem
+Memory ⇒ Memória
+Memory evaluation ⇒ Avaliação da memória
+Memory review ⇒ Revisão da memória
+Memory written ⇒ Memória escrita
+Merges received ⇒ Merges recebidos
+Mine, as others see them ⇒ As minhas, como os outros veem
+Misses of the last run ⇒ Erros da última rodada
+Model ⇒ Modelo
+Model cost by week ⇒ Custo de modelos por semana
+Models ⇒ Modelos
+Models of each task ⇒ Modelos de cada tarefa
+Monthly budget (US$, empty for no limit) ⇒ Orçamento mensal (US$, vazio para sem limite)
+Name ⇒ Nome
+Needs review ⇒ Precisa de revisão
+New card in ⇒ Novo card em
+New password link ⇒ Novo link de senha
+New project ⇒ Novo projeto
+New secret ⇒ Novo segredo
+New skill ⇒ Nova skill
+New team ⇒ Novo time
+New token ⇒ Novo token
+New version ⇒ Nova versão
+No active tokens or sign-ins. ⇒ Nenhum token ou login ativo.
+No calls yet this month. ⇒ Nenhuma chamada neste mês ainda.
+No calls yet. ⇒ Nenhuma chamada ainda.
+No card this week. ⇒ Nenhum card nesta semana.
+No cards. ⇒ Nenhum card.
+No cases yet. ⇒ Nenhum caso ainda.
+No code runs yet. ⇒ Nenhuma execução de código ainda.
+No connector is granted to you ⇒ Nenhum conector foi concedido a você
+No connectors yet. Add one below. ⇒ Nenhum conector ainda. Adicione um abaixo.
+No direct grants. ⇒ Nenhuma concessão direta.
+No events yet. ⇒ Nenhum evento ainda.
+No members yet. ⇒ Nenhum membro ainda.
+No model: this task is off. ⇒ Sem modelo: esta tarefa está desligada.
+No profiles yet. ⇒ Nenhum perfil ainda.
+No projects you can see. ⇒ Nenhum projeto que você possa ver.
+No proposal waits for you. ⇒ Nenhuma proposta espera por você.
+No providers yet. Add one below. ⇒ Nenhum provedor ainda. Adicione um abaixo.
+No repositories: agents must name the project themselves. ⇒ Sem repositórios: os agentes precisam dizer o projeto.
+No sessions yet. They come from the hooks: ⇒ Nenhuma sessão ainda. Elas vêm dos hooks:
+No skills here yet. ⇒ Nenhuma skill aqui ainda.
+No teams yet. ⇒ Nenhum time ainda.
+No tools read yet. Read them below. ⇒ Nenhuma ferramenta lida ainda. Leia abaixo.
+Nobody ⇒ Ninguém
+Nobody connected yet. ⇒ Ninguém conectou ainda.
+Nobody yet. ⇒ Ninguém ainda.
+Nobody yet: no agent sees these tools. ⇒ Ninguém ainda: nenhum agente vê estas ferramentas.
+None ⇒ Nenhum
+None linked to these cards this week. ⇒ Nenhum ligado a estes cards nesta semana.
+None yet. ⇒ Nenhum ainda.
+None you can see this week. ⇒ Nenhum que você possa ver nesta semana.
+None. ⇒ Nenhum.
+Not allowed ⇒ Não permitido
+Not found ⇒ Não encontrado
+Note ⇒ Nota
+Note (optional; the author sees it) ⇒ Nota (opcional; o autor a vê)
+Nothing ⇒ Nada
+Nothing found for “ ⇒ Nada encontrado para “
+Nothing here yet. ⇒ Nada aqui ainda.
+Nothing here. ⇒ Nada aqui.
+Nothing linked yet: a branch, pull request or agent session that names ⇒ Nada ligado ainda: uma branch, pull request ou sessão de agente que cite
+Nothing waits for you. ⇒ Nada espera por você.
+Nothing yet. After you turn a webhook on, merged pull requests show up here. ⇒ Nada ainda. Depois que você ligar um webhook, os pull requests mergeados aparecem aqui.
+Nothing you can see this week. ⇒ Nada que você possa ver nesta semana.
+Now ⇒ Agora
+OAuth app registered by hand (only if the server registers no clients on its own) ⇒ App OAuth registrado à mão (só se o servidor não registra clientes sozinho)
+Off ⇒ Desligada
+Ollama runs open models (Llama, Qwen, Mistral) on your server: the text never leaves it. OpenRouter gives many models with one key. Gemini and OpenAI-compatible servers use the same protocol; Claude uses Anthropic's own. Saving a name again changes it. ⇒ O Ollama roda modelos abertos (Llama, Qwen, Mistral) no seu servidor: o texto nunca sai dele. O OpenRouter dá muitos modelos com uma chave. O Gemini e os servidores compatíveis com a OpenAI usam o mesmo protocolo; o Claude usa o da Anthropic. Salvar um nome de novo o altera.
+On ⇒ Ligada
+On, asks first ⇒ Ligada, pede aprovação
+Only an owner sets an organization account. ⇒ Só um dono define uma conta da organização.
+Only repositories linked to a project (Projects) are summarized; merges from others wait as ⇒ Só repositórios ligados a um projeto (Projetos) são resumidos; merges de outros esperam como
+Only tools that are on are offered. ⇒ Só as ferramentas ligadas são oferecidas.
+Only what you can see: sessions under each project's visibility, cards of projects you are in, memory shared with you. ⇒ Só o que você pode ver: sessões conforme a visibilidade de cada projeto, cards dos projetos em que você está, memória compartilhada com você.
+Only you see this item. Sharing it shows it to ⇒ Só você vê este item. Compartilhar o mostra para
+Open ⇒ Abertas
+Open cards assigned ⇒ Cards abertos atribuídos
+Open proposals ⇒ Propostas abertas
+OpenAPI ⇒ =
+OpenAPI 3 document, JSON or YAML (instead of its address ⇒ Documento OpenAPI 3, JSON ou YAML (em vez do endereço
+Organization ⇒ Organização
+Organization account ⇒ Conta da organização
+Organization token or key (sealed; empty keeps it) ⇒ Token ou chave da organização (selado; vazio mantém)
+Organization visibility ⇒ Visibilidade da organização
+Organizations ⇒ Organizações
+Organizations and accounts of this server. This page does not open an organization's skills or projects: to work in one, be its member. ⇒ Organizações e contas deste servidor. Esta página não abre as skills nem os projetos de uma organização: para trabalhar numa, seja membro dela.
+Other ⇒ Outros
+Other systems your agents reach through FireGuild: trackers, monitoring, docs. The hub calls them with the credential the organization set up, never your agent's token, offers only the tools an admin enabled, to the projects, teams and people granted, and records every call. ⇒ Outros sistemas que seus agentes alcançam pelo FireGuild: trackers, monitoramento, documentação. O hub os chama com a credencial que a organização configurou, nunca com o token do seu agente, oferece só as ferramentas que um admin ligou, aos projetos, times e pessoas com concessão, e registra cada chamada.
+Others see less of this page: ⇒ Os outros veem menos desta página:
+Others see none of your sessions. ⇒ Os outros não veem nenhuma das suas sessões.
+Outdated ⇒ Desatualizado
+Owner ⇒ Dono
+Owners and admins of the organization are maintainers of every project. ⇒ Donos e admins da organização são maintainers de todo projeto.
+PR ⇒ =
+PR and session summaries ⇒ Resumos de PR e de sessão
+PR: ⇒ =
+Panel ⇒ Painel
+People ⇒ Pessoas
+People and service accounts of the organization. ⇒ Pessoas e contas de serviço da organização.
+Permissions ⇒ Permissões
+Person ⇒ Pessoa
+Personal skills only affect their author. Turn this off to review every proposal. ⇒ Skills pessoais só afetam o autor. Desligue isto para revisar toda proposta.
+Policy ⇒ Política
+Policy saved. ⇒ Política salva.
+Português ⇒ =
+Profile ⇒ Perfil
+Profiles ⇒ Perfis
+Project ⇒ Projeto
+Project settings saved. ⇒ Configurações do projeto salvas.
+Projects ⇒ Projetos
+Prompts ⇒ =
+Proposal ⇒ Proposta
+Proposals ⇒ Propostas
+Proposals waiting for you ⇒ Propostas esperando por você
+Proposed ⇒ Proposto
+Proposed: ⇒ Proposto:
+Provider ⇒ Provedor
+Providers ⇒ Provedores
+Publish low-risk personal skills without review ⇒ Publicar skills pessoais de baixo risco sem revisão
+Pull request ⇒ =
+Pull requests ⇒ =
+Question ⇒ Pergunta
+Read ⇒ Ler
+Read the tools again ⇒ Ler as ferramentas de novo
+Reading the tools uses your account. ⇒ Ler as ferramentas usa a sua conta.
+Reason (kept in the history) ⇒ Motivo (fica no histórico)
+Received ⇒ Recebido
+Recent calls ⇒ Chamadas recentes
+Reconnect ⇒ Reconectar
+Recorded again ⇒ Gravado de novo
+Redirect URL for an OAuth app registered by hand: ⇒ URL de retorno para um app OAuth registrado à mão:
+Reject ⇒ Rejeitar
+Relation ⇒ Relação
+Reload the page and try again. ⇒ Recarregue a página e tente de novo.
+Remove ⇒ Remover
+Removed by this version ⇒ Removido por esta versão
+Repositories ⇒ Repositórios
+Repository ⇒ Repositório
+Repository (git remote) ⇒ Repositório (remoto git)
+Repository added. ⇒ Repositório adicionado.
+Repository removed. ⇒ Repositório removido.
+Restore ⇒ Restaurar
+Result ⇒ Resultado
+Retry ⇒ Tentar de novo
+Retry failed payments once ⇒ Tentar de novo pagamentos que falharam, uma vez
+Revoke ⇒ Revogar
+Risk ⇒ Risco
+Role ⇒ Papel
+Run ⇒ Rodar
+Run again if it already ran ⇒ Rodar de novo se já rodou
+Run now ⇒ Rodar agora
+Runs ⇒ Rodadas
+Runs on our machines ⇒ Roda nas nossas máquinas
+Save ⇒ Salvar
+Save columns ⇒ Salvar colunas
+Save policy ⇒ Salvar política
+Save profile ⇒ Salvar perfil
+Save provider ⇒ Salvar provedor
+Save token ⇒ Salvar token
+Save tools ⇒ Salvar ferramentas
+Saved where merged cards go. ⇒ Salvo para onde vão os cards mergeados.
+Search ⇒ Buscar
+Search runs with the configured weights ⇒ A busca roda com os pesos configurados
+Search team memory ⇒ Buscar na memória do time
+Search titles and text ⇒ Buscar em títulos e texto
+Search, as an agent would ⇒ Buscar como um agente buscaria
+Secret ⇒ Segredo
+Secret of the ⇒ Segredo do webhook do
+See all of it ⇒ Ver tudo
+See it as others do ⇒ Ver como os outros veem
+Send text only to providers that run on our machines ⇒ Mandar texto só para provedores que rodam nas nossas máquinas
+Send this link through a private channel. It sets the password, works once and expires in ⇒ Mande este link por um canal privado. Ele define a senha, funciona uma vez e expira em
+Session ⇒ Sessão
+Session of ⇒ Sessão de
+Sessions ⇒ Sessões
+Sessions I can see ⇒ Sessões que eu vejo
+Settings ⇒ Configurações
+Setup ⇒ Configuração
+Share ⇒ Compartilhar
+Shared: the curators of its scope review it now. ⇒ Compartilhado: os curadores do escopo o revisam agora.
+Sign out ⇒ Sair
+Since ⇒ Desde
+Skill ⇒ =
+Skill changes proposed by people and agents. Nobody approves their own. ⇒ Mudanças de skills propostas por pessoas e agentes. Ninguém aprova a própria.
+Skills ⇒ =
+Skills that did not load ⇒ Skills que não carregaram
+Skills you can see ⇒ Skills que você vê
+Slug ⇒ =
+Someone flagged this item as possibly wrong or outdated. Agents still see it, with a warning. ⇒ Alguém marcou este item como possivelmente errado ou desatualizado. Os agentes ainda o veem, com um aviso.
+Something went wrong ⇒ Algo deu errado
+Source ⇒ Origem
+Spent ⇒ Gasto
+Started ⇒ Início
+State ⇒ Estado
+Status ⇒ =
+Suggested from your notes ⇒ Sugerido das suas notas
+Superseded by ⇒ Substituído por
+Target ⇒ Alvo
+Task ⇒ Tarefa
+Team ⇒ Time
+Team role ⇒ Papel no time
+Teams ⇒ Times
+Teams have their own skill layer; maintainers manage members and approve the team's skills. ⇒ Os times têm a própria camada de skills; os maintainers cuidam dos membros e aprovam as skills do time.
+Test ⇒ Testar
+Thanks: marked as useful. ⇒ Obrigado: marcado como útil.
+The arguments are not kept, only their fingerprint (SHA-256), to tell repeated calls apart. ⇒ Os argumentos não são guardados, só a impressão digital deles (SHA-256), para distinguir chamadas repetidas.
+The daily consolidation read your working notes and sessions and found these. Only you see them: share the ones worth keeping, so the curators can approve them, and archive the rest. ⇒ A consolidação diária leu suas notas de trabalho e sessões e achou isto. Só você vê: compartilhe o que vale guardar, para os curadores aprovarem, e arquive o resto.
+The daily run is off on this server (memory.consolidation_hour: -1). ⇒ A rodada diária está desligada neste servidor (memory.consolidation_hour: -1).
+The language models FireGuild uses for this organization: summaries, knowledge extraction and contradiction checks. Text is masked for secrets before it leaves the server, and every call is counted. ⇒ Os modelos de linguagem que o FireGuild usa nesta organização: resumos, extração de conhecimento e verificação de contradições. O texto tem os segredos mascarados antes de sair do servidor, e cada chamada é contada.
+The last read failed: ⇒ A última leitura falhou:
+The last run is worse than the one before. Keep the change that caused it only on purpose. ⇒ A última rodada está pior que a anterior. Mantenha a mudança que causou isso só se for de propósito.
+The latest administrative events in ⇒ Os eventos administrativos mais recentes em
+The name prefixes the tools agents see ( ⇒ O nome prefixa as ferramentas que os agentes veem (
+The organization ⇒ A organização
+The projects you can work in. Agents find the project from the folder's git remote. ⇒ Os projetos em que você pode trabalhar. Os agentes acham o projeto pelo remoto git da pasta.
+The reference set: real questions and the items that should answer them. Each run searches as the person who asked and measures whether the right item comes back. Run it after changing weights, the embedding model or curating. ⇒ O conjunto de referência: perguntas reais e os itens que deveriam respondê-las. Cada rodada busca como a pessoa que perguntou e mede se o item certo volta. Rode depois de mudar pesos, o modelo de embeddings ou de curar.
+The server changed this tool since it was approved; it is held until you enable it again. Read its description first. ⇒ O servidor mudou esta ferramenta desde que foi aprovada; ela fica retida até você ligá-la de novo. Leia a descrição antes.
+The server has no master key ( ⇒ O servidor não tem chave mestra (
+The tokens and keys are sealed; nobody, admins included, sees them. ⇒ Os tokens e chaves são selados; ninguém, nem os admins, os vê.
+The weekly curation has ⇒ A curadoria semanal tem
+The weekly run is off on this server (memory.curation_weekday: off) ⇒ A rodada semanal está desligada neste servidor (memory.curation_weekday: off)
+This connector holds the organization's credential: only an owner changes its address or credential, or removes it. ⇒ Este conector guarda a credencial da organização: só um dono muda o endereço ou a credencial, ou o remove.
+This is what a member of each project sees of your sessions. Sessions in a private project, or with no project, are hidden from them. The organization's admins see every session, for audit. ⇒ Isto é o que um membro de cada projeto vê das suas sessões. Sessões num projeto privado, ou sem projeto, ficam escondidas deles. Os admins da organização veem todas as sessões, para auditoria.
+This item does not exist or you cannot see it. ⇒ Este item não existe ou você não pode vê-lo.
+This month ⇒ Este mês
+This organization does not exist or you are not a member of it. ⇒ Esta organização não existe ou você não é membro dela.
+This project does not exist or you cannot see it. ⇒ Este projeto não existe ou você não pode vê-lo.
+This proposal does not exist or you cannot see it. ⇒ Esta proposta não existe ou você não pode vê-la.
+This skill does not exist or you cannot see it. ⇒ Esta skill não existe ou você não pode vê-la.
+Time ⇒ Hora
+Timeline ⇒ Linha do tempo
+Title ⇒ Título
+Title (optional) ⇒ Título (opcional)
+To ⇒ Para
+Token ⇒ =
+Token revoked. ⇒ Token revogado.
+Tokens ⇒ =
+Tokens in / out ⇒ Tokens de entrada / saída
+Tool ⇒ Ferramenta
+Tool agents see ⇒ Ferramenta que os agentes veem
+Tool calls ⇒ Chamadas de ferramenta
+Tools ⇒ Ferramentas
+Tools (connector__tool or connector__* for all of a connector; commas or lines). Saving a name that exists replaces it. ⇒ Ferramentas (conector__ferramenta ou conector__* para todas de um conector; vírgulas ou linhas). Salvar um nome que existe o substitui.
+Tools your agents see ⇒ Ferramentas que seus agentes veem
+Tools: ⇒ Ferramentas:
+Total ⇒ =
+Try again. ⇒ Tente de novo.
+Turn off ⇒ Desligar
+Turn on ⇒ Ligar
+Type the connector's name to remove it ⇒ Digite o nome do conector para removê-lo
+URI ⇒ =
+US$ ⇒ =
+Undo ⇒ Desfazer
+Undone ⇒ Desfeitas
+Updated ⇒ Atualizado
+Use ⇒ Uso
+Use by kind ⇒ Uso por tipo
+Use it as ⇒ Use como
+Useful ⇒ Útil
+User id ⇒ Id do usuário
+Using the server's default: ⇒ Usando o padrão do servidor:
+Version ⇒ Versão
+Visibility ⇒ Visibilidade
+Waiting for your approval ⇒ Esperando sua aprovação
+Waiting for your review ⇒ Esperando sua revisão
+Week ⇒ Semana
+Week of ⇒ Semana de
+Weekly runs ⇒ Rodadas semanais
+What ⇒ O quê
+What each person and their agents did in a week: sessions, cards and pull requests. There is no ranking here, on purpose: this is to follow each other's work, not to compare it. ⇒ O que cada pessoa e seus agentes fizeram numa semana: sessões, cards e pull requests. Não há ranking aqui, de propósito: é para acompanhar o trabalho uns dos outros, não para comparar.
+What happened ⇒ O que aconteceu
+What is wrong or outdated? A curator reads this. ⇒ O que está errado ou desatualizado? Um curador lê isto.
+What it does ⇒ O que faz
+What people and agents recorded and you can see: decisions, gotchas, rules, facts and session summaries. Search ranks like an agent's ⇒ O que pessoas e agentes registraram e você pode ver: decisões, armadilhas, regras, fatos e resumos de sessão. A busca ordena como a do agente
+What the agents did, from their hooks: prompts, tool calls and files touched, with secrets already masked. Each project chooses how much its members see. Model reasoning is shown only when a client sends it, and none does yet. ⇒ O que os agentes fizeram, a partir dos hooks: prompts, chamadas de ferramenta e arquivos tocados, com os segredos já mascarados. Cada projeto escolhe quanto os membros veem. O raciocínio do modelo só aparece quando um cliente o envia, e nenhum envia ainda.
+What the weekly curation found in the knowledge you curate. Merges, rules and archiving decisions wait for you; flags and the archive of unused facts were applied already and are listed for the record. Low and medium risk proposals can be approved in a batch; high risk ones (rules, archiving a decision) one at a time. ⇒ O que a curadoria semanal achou no conhecimento que você cura. Mesclas, regras e arquivamento de decisões esperam por você; marcações e o arquivamento de fatos sem uso já foram aplicados e estão listados para registro. Propostas de risco baixo e médio podem ser aprovadas em lote; as de risco alto (regras, arquivar uma decisão), uma de cada vez.
+When ⇒ Quando
+When a pull request is merged, the provider tells FireGuild, which writes a summary of it in the memory of the repository's project, linked to the files, the merge commit and the card the branch names. With a model for ⇒ Quando um pull request é mergeado, o provedor avisa o FireGuild, que escreve um resumo dele na memória do projeto do repositório, ligado aos arquivos, ao commit de merge e ao card que a branch cita. Com um modelo para
+When a pull request that names a card merges, move the card to ⇒ Quando um pull request que cita um card é mergeado, mover o card para
+When the budget is used up, the model tasks stop until next month; search and the rest go on. A new embedding model re-embeds the organization's memory in the background. ⇒ Quando o orçamento acaba, as tarefas de modelo param até o mês seguinte; a busca e o resto continuam. Um modelo de embeddings novo reembeda a memória da organização em segundo plano.
+Where ⇒ Onde
+Where it came from ⇒ De onde veio
+Where you are a member. ⇒ Onde você é membro.
+Who ⇒ Quem
+Who sees sessions ⇒ Quem vê as sessões
+Why ⇒ Por quê
+Why archive it? ⇒ Por que arquivar?
+With ⇒ Com
+Wrong ⇒ Errado
+You are ⇒ Você é
+You are in no project yet. ⇒ Você ainda não está em nenhum projeto.
+You are not in any organization yet. ⇒ Você ainda não está em nenhuma organização.
+You are seeing this session as a member of ⇒ Você está vendo esta sessão como um membro de
+Your account ⇒ Sua conta
+Your agent called tools that ask first. Read the arguments: approve to let that exact call run once (ask the agent to call again within 30 minutes), or deny it. ⇒ Seu agente chamou ferramentas que pedem aprovação. Leia os argumentos: aprove para deixar aquela chamada exata rodar uma vez (peça ao agente para chamar de novo em até 30 minutos), ou negue.
+Your item ⇒ Seu item
+Your projects ⇒ Seus projetos
+Your role ⇒ Seu papel
+Yours ⇒ Seus
+a service account cannot be an owner ⇒ uma conta de serviço não pode ser dona
+acme ⇒ =
+active ⇒ ativo
+active items ⇒ itens ativos
+admin ⇒ =
+again if it already ran ⇒ de novo se já rodou
+agent sessions working on it now ⇒ sessões de agente trabalhando nele agora
+an uploaded OpenAPI document ⇒ um documento OpenAPI enviado
+ana ⇒ =
+and ⇒ e
+and notes with ⇒ e notas com
+answers with ⇒ responde com
+any ⇒ qualquer
+any (per folder) ⇒ qualquer (por pasta)
+approved in ⇒ aprovou em
+approved it; the forge is still merging the pull request. It is published as soon as the merge lands. ⇒ aprovou; o forge ainda está fazendo o merge do pull request. Ela é publicada assim que o merge chegar.
+archived ⇒ arquivado
+as ⇒ como
+as the organization ⇒ como a organização
+assigned to ⇒ atribuídos a
+backend ⇒ =
+batches ⇒ lotes
+by ⇒ por
+card_create ⇒ =
+card_update ⇒ =
+cards are not available on this server ⇒ cards não estão disponíveis neste servidor
+cards_list ⇒ =
+changed ⇒ alterado
+choose how long the token lasts; only service accounts may have tokens that never expire ⇒ escolha quanto tempo o token dura; só contas de serviço podem ter tokens que nunca expiram
+cloud ⇒ nuvem
+code ⇒ código
+code_run ⇒ =
+columns ⇒ colunas
+connect again ⇒ conecte de novo
+connected ⇒ conectado
+connectors are not available on this server ⇒ conectores não estão disponíveis neste servidor
+connectors:use ⇒ =
+contradictions ⇒ =
+contributor ⇒ =
+days ⇒ dias
+days. It is not shown again. ⇒ dias. Ele não aparece de novo.
+declined ⇒ recusada
+denied ⇒ negada
+dev ⇒ =
+disabled ⇒ desativada
+does: ⇒ faz:
+done ⇒ concluído
+each person (OAuth) ⇒ cada pessoa (OAuth)
+each person (key) ⇒ cada pessoa (chave)
+each person signs in (OAuth) ⇒ cada pessoa entra (OAuth)
+each person's key in ⇒ a chave de cada pessoa em
+error ⇒ erro
+evaluation is not available on this server ⇒ a avaliação não está disponível neste servidor
+everyone who sees project ⇒ todos que veem o projeto
+everyone who sees the project ⇒ todos que veem o projeto
+extract ⇒ =
+failed ⇒ falhou
+failed calls ⇒ chamadas que falharam
+feat/ ⇒ =
+fireguild eval add ⇒ =
+fireguild eval import ⇒ =
+fireguild eval run -weights text=1,vector=1,graph=0.5 ⇒ =
+fireguild setup ⇒ =
+fireguild setup -hooks ⇒ =
+fireguild setup -profile dev ⇒ =
+fireguild setup -token-env FIREGUILD_TOKEN ⇒ =
+folded into an existing item, ⇒ dobrados num item existente,
+for a column where work is done. A column keeps its cards while its name stays; one that goes away must be empty. ⇒ numa coluna em que o trabalho está feito. Uma coluna mantém os cards enquanto o nome continua; uma que sai precisa estar vazia.
+from code ⇒ a partir de código
+from the organization ⇒ da organização
+full ⇒ completa
+git webhooks are not available on this server ⇒ webhooks de git não estão disponíveis neste servidor
+git@github.com:acme/site.git ⇒ =
+give the token a name, such as the machine or job that uses it ⇒ dê um nome ao token, como a máquina ou o job que o usa
+gone ⇒ sumiu
+guest ⇒ =
+header that ⇒ header que
+header, or ⇒ header, ou
+held as near duplicates ⇒ retidos como quase duplicatas
+hit@5 ⇒ =
+how others see your sessions ⇒ como os outros veem suas sessões
+http://ollama:11434/v1 ⇒ =
+https://api.example.com/v1 ⇒ =
+https://mcp.example.com/mcp ⇒ =
+ignored ⇒ ignorada
+in ⇒ em
+in Models) reads the previous day's notes, sessions and merged pull requests and proposes decisions, gotchas, rules and facts as drafts. What comes from a person's private notes is shown to that person first. ⇒ em Modelos) lê as notas, sessões e pull requests mergeados do dia anterior e propõe decisões, armadilhas, regras e fatos como rascunhos. O que vem das notas privadas de uma pessoa aparece primeiro para ela.
+in US$/M ⇒ entrada US$/M
+instance page ⇒ página da instância
+internal: every member ⇒ interno: todo membro
+items, ⇒ itens,
+key ⇒ chave
+label ⇒ etiqueta
+laptop, ci, pre-commit hook ⇒ notebook, ci, hook de pre-commit
+late ⇒ atrasadas
+lets it change permissions. Grant them on purpose. ⇒ deixa mudar permissões. Conceda de propósito.
+lets the agent publish skills; ⇒ deixa o agente publicar skills;
+linear ⇒ =
+linear__create_issue ⇒ =
+links here. ⇒ se liga aqui.
+local ⇒ =
+maintainer ⇒ =
+me ( ⇒ eu (
+member ⇒ =
+memory is not available on this server ⇒ a memória não está disponível neste servidor
+memory_feedback ⇒ =
+memory_record ⇒ =
+memory_search ⇒ =
+model, like llama3.1:8b ⇒ modelo, como llama3.1:8b
+models are not available on this server ⇒ modelos não estão disponíveis neste servidor
+models. ⇒ modelos.
+more time(s) by ⇒ vez(es) a mais por
+ms ⇒ =
+needs FIREGUILD_SECRET_KEY on the server ⇒ precisa de FIREGUILD_SECRET_KEY no servidor
+never (service accounts only) ⇒ nunca (só contas de serviço)
+next week → ⇒ próxima semana →
+no account ⇒ sem conta
+no credential ⇒ sem credencial
+no embeddings ⇒ sem embeddings
+nobody ⇒ ninguém
+nobody assigned ⇒ sem responsável
+none ⇒ nenhum
+none enabled yet ⇒ nenhuma ligada ainda
+none needed ⇒ nenhuma necessária
+none older than ⇒ nenhuma com mais de
+not in the top 10 ⇒ fora dos 10 primeiros
+nothing waits ⇒ nada esperando
+nowhere: leave it ⇒ lugar nenhum: deixar onde está
+of ⇒ de
+off ⇒ desligada
+ok ⇒ =
+older than ⇒ com mais de
+on ⇒ ligada
+on average ⇒ em média
+only ⇒ só
+only an owner removes a connector that holds the organization's credential ⇒ só um dono remove um conector que guarda a credencial da organização
+open ⇒ aberta
+openapi: 3.0.0 ⇒ =
+openrouter ⇒ =
+or to one of your teams ⇒ ou a um dos seus times
+org ⇒ =
+organization ⇒ organização
+organization credential in ⇒ credencial da organização em
+out US$/M ⇒ saída US$/M
+pick at least one permission ⇒ escolha pelo menos uma permissão
+pr-reviewer ⇒ =
+private ⇒ privada
+private: only grants ⇒ privado: só concessões
+project ⇒ projeto
+prompts, ⇒ =
+proposal(s) for you: ⇒ proposta(s) para você:
+pull request ⇒ =
+pull request # ⇒ =
+query ⇒ pergunta
+rank ⇒ posição
+read-only ⇒ só leitura
+reader ⇒ =
+required ⇒ obrigatória
+review them in Curation ⇒ revise em Curadoria
+risk ⇒ risco
+running ⇒ rodando
+scope; new tools show up in the agent's next session. ⇒ ; ferramentas novas aparecem na próxima sessão do agente.
+select at least one proposal ⇒ selecione pelo menos uma proposta
+server ⇒ servidor
+server default ⇒ padrão do servidor
+sessions are not available on this server ⇒ sessões não estão disponíveis neste servidor
+shows a summary of sessions: no prompts or commands. ⇒ mostra um resumo das sessões: sem prompts nem comandos.
+since run ⇒ desde a rodada
+site ⇒ =
+skills:review ⇒ =
+skills_propose ⇒ =
+skipped ⇒ pulada
+skipped) ⇒ puladas)
+summarize ⇒ =
+summary ⇒ resumo
+task (Models); the other checks run without one. ⇒ (Modelos); as outras verificações rodam sem modelo.
+team ⇒ time
+text ⇒ texto
+text-embedding-3-small, nomic-embed-text ⇒ =
+the client ⇒ o cliente
+the first done column ⇒ a primeira coluna concluída
+the form is incomplete ⇒ o formulário está incompleto
+the hub ⇒ o hub
+the organization ⇒ a organização
+the organization's ⇒ a da organização
+the organization's account ⇒ a conta da organização
+the panel ⇒ o painel
+the project ⇒ o projeto
+the weekly curation is not available on this server ⇒ a curadoria semanal não está disponível neste servidor
+this item ⇒ este item
+this week ⇒ nesta semana
+to ⇒ para
+tool calls ⇒ chamadas de ferramenta
+tool error ⇒ erro da ferramenta
+tool; approved ones show up here. ⇒ ; as aprovadas aparecem aqui.
+tools_search ⇒ =
+tracker__*, monitoring__search_logs ⇒ =
+tracker__getIssue ⇒ =
+type the connector's name to remove it ⇒ digite o nome do conector para removê-lo
+unknown action ⇒ ação desconhecida
+until you link the repository and retry. ⇒ até você ligar o repositório e tentar de novo.
+via ⇒ =
+waiting ⇒ esperando
+waiting for approval ⇒ esperando aprovação
+waiting more than ⇒ esperando há mais de
+webhook. ⇒ .
+whole organization ⇒ organização inteira
+with ⇒ com
+working_note_append ⇒ =
+writes). Tokens need the ⇒ escreve). Os tokens precisam do escopo
+writes: ⇒ escreve:
+yet ⇒ ainda
+you can review ⇒ que você pode revisar
+you cannot disable your own account here; use the CLI on the server ⇒ você não pode desativar a própria conta aqui; use a CLI no servidor
+you do not have permission for this ⇒ você não tem permissão para isso
+· FireGuild ⇒ =
+· cards ⇒ =
+· created by ⇒ · criado por
+· graph ⇒ · grafo
+· owner ⇒ · dono
+· project visibility ⇒ · visibilidade do projeto
+· risk ⇒ · risco
+· tags ⇒ =
+· tools read ⇒ · ferramentas lidas
+· vector ⇒ · vetor
+· verified ⇒ · verificado
+· version ⇒ · versão
+· visible to ⇒ · visível para
+× · confidence ⇒ × · confiança
+× · useful ⇒ × · útil
+×, useful ⇒ ×, útil
+← Memory ⇒ ← Memória
+← Projects ⇒ ← Projetos
+← Proposals ⇒ ← Propostas
+← Skills ⇒ =
+← previous week ⇒ ← semana anterior
+bug, checkout ⇒ =
+# Confirmations and errors built in Go (formats keep their verbs).
+%.0f days ⇒ %.0f dias
+%s %d proposal(s). ⇒ %s %d proposta(s).
+%s %d; %d not: %s ⇒ %s %d; %d não: %s
+%s already had an account and was added as %s. ⇒ %s já tinha conta e foi adicionado como %s.
+%s created in %s. ⇒ %s criado em %s.
+%s is %s of %s. ⇒ %s é %s de %s.
+%s is %s of the project. ⇒ %s é %s do projeto.
+%s is already a member (%s) ⇒ %s já é membro (%s)
+%s is now %s. ⇒ %s agora é %s.
+%s left %s. ⇒ %s saiu de %s.
+%s saved. ⇒ %s salvo.
+%s was disabled and their tokens revoked. ⇒ %s foi desativado e teve os tokens revogados.
+%s was enabled. ⇒ %s foi ativado.
+%s was removed from the organization. ⇒ %s foi removido da organização.
+1 day ⇒ 1 dia
+API token of %s removed. ⇒ Token de API do %s removido.
+API token of %s saved. ⇒ Token de API do %s salvo.
+Approved ⇒ Aprovadas
+Approved. ⇒ Aprovada.
+Cards of %s are now named %s-1, %s-2… ⇒ Os cards de %s agora se chamam %s-1, %s-2…
+Connector %s removed; the record of its calls stays. ⇒ Conector %s removido; o registro das chamadas continua.
+Connector saved; %s found. Enable the ones agents may call, then grant the connector. ⇒ Conector salvo; %s encontradas. Ligue as que os agentes podem chamar e depois conceda o conector.
+Connector turned off: agents no longer see its tools. ⇒ Conector desligado: os agentes não veem mais as ferramentas dele.
+Connector turned on. ⇒ Conector ligado.
+Consolidation of %s started. Reload to see the result. ⇒ Consolidação de %s iniciada. Recarregue para ver o resultado.
+Curation of %s started. Reload to see the result. ⇒ Curadoria de %s iniciada. Recarregue para ver o resultado.
+Dismissed. ⇒ Descartada.
+Grant to %s %s removed. ⇒ Concessão a %s %s removida.
+Granted to %s %s. ⇒ Concedido a %s %s.
+Models of %s saved. ⇒ Modelos de %s salvos.
+Organization %s created with %s as owner. ⇒ Organização %s criada com %s como dono.
+Project %s created. ⇒ Projeto %s criado.
+Project %s now follows the organization. ⇒ O projeto %s agora segue a organização.
+Provider %s removed. ⇒ Provedor %s removido.
+Provider %s saved. ⇒ Provedor %s salvo.
+Restored. ⇒ Restaurada.
+Run %d finished. ⇒ Rodada %d concluída.
+Service account %s created. Issue it a token on the Tokens page. ⇒ Conta de serviço %s criada. Emita um token para ela na página Tokens.
+Sessions of the organization are now %s. ⇒ As sessões da organização agora são %s.
+Sessions of project %s are now %s. ⇒ As sessões do projeto %s agora são %s.
+Status changed to %s. ⇒ Status mudou para %s.
+Team %s created. ⇒ Time %s criado.
+Tools saved: %s on. ⇒ Ferramentas salvas: %s ligadas.
+Webhook of %s removed. ⇒ Webhook do %s removido.
+Your %s account is connected. ⇒ Sua conta %s está conectada.
+Your %s account is disconnected. ⇒ Sua conta %s foi desconectada.
+Your key for %s is saved. ⇒ Sua chave para %s foi salva.
+a connector named %s exists; change it on its page ⇒ já existe um conector chamado %s; mude-o na página dele
+dimensions is a whole number ⇒ dimensões é um número inteiro
+less than a day ⇒ menos de um dia
+prices are numbers, in US dollars per million tokens ⇒ preços são números, em dólares por milhão de tokens
+saved, but the tools could not be read: %s ⇒ salvo, mas não foi possível ler as ferramentas: %s
+the budget is an amount in US dollars ⇒ o orçamento é um valor em dólares
+tool ⇒ ferramenta
+tools ⇒ ferramentas
+# Sign-in, consent and invite pages (internal/oauth).
+%d minutes ⇒ %d minutos
+. Use at least ⇒ . Use pelo menos
+Administer the organization. Only owners and admins can grant it. ⇒ Administrar a organização. Só donos e admins podem conceder isto.
+Allow ⇒ Permitir
+Allow access ⇒ Permitir acesso
+Any project (chosen per folder) ⇒ Qualquer projeto (escolhido pela pasta)
+Approve or reject proposals you are allowed to review. Publishing affects your whole team. ⇒ Aprovar ou rejeitar propostas que você pode revisar. Publicar afeta o time inteiro.
+Bad request ⇒ Pedido inválido
+Call the tools of the connectors (other systems, like trackers or monitoring) your organization grants you, with the credential it set up. ⇒ Chamar as ferramentas dos conectores (outros sistemas, como trackers ou monitoramento) que a organização concede a você, com a credencial que ela configurou.
+Choose at least one permission. ⇒ Escolha pelo menos uma permissão.
+Done, %s. Connect your agent to %s and it will ask you to sign in, or open the panel to see your organization. ⇒ Pronto, %s. Conecte seu agente a %s e ele vai pedir para você entrar, ou abra o painel para ver sua organização.
+Go back to your application and connect again. ⇒ Volte ao seu aplicativo e conecte de novo.
+It will act as ⇒ Ele vai agir como
+Link not valid ⇒ Link inválido
+New password ⇒ Nova senha
+No organization ⇒ Sem organização
+Open the invite link again. ⇒ Abra o link de convite de novo.
+Open the panel ⇒ Abrir o painel
+Password ⇒ Senha
+Password saved ⇒ Senha salva
+Propose new skills and new versions. ⇒ Propor skills novas e versões novas.
+Read the skills that apply to you. ⇒ Ler as skills que valem para você.
+Read the team memory you can see: decisions, gotchas, rules, facts and your working notes. ⇒ Ler a memória do time que você vê: decisões, armadilhas, regras, fatos e suas notas de trabalho.
+Record decisions, gotchas, rules and facts, write your working notes and flag items. ⇒ Registrar decisões, armadilhas, regras e fatos, escrever suas notas de trabalho e marcar itens.
+Repeat it ⇒ Repita
+Save password ⇒ Salvar senha
+Set your password ⇒ Defina sua senha
+Sign in ⇒ Entrar
+Sign in to FireGuild. ⇒ Entre no FireGuild.
+Signed in ⇒ Você entrou
+Signed in as ⇒ Conectado como
+Signed out ⇒ Você saiu
+The application asked to return to an address it did not register. ⇒ O aplicativo pediu para voltar a um endereço que ele não registrou.
+The form could not be read. ⇒ Não foi possível ler o formulário.
+The passwords do not match. ⇒ As senhas não batem.
+Too many failed attempts. Wait %s and try again. ⇒ Tentativas demais. Espere %s e tente de novo.
+Unknown application ⇒ Aplicativo desconhecido
+User or e-mail ⇒ Usuário ou e-mail
+Wrong return address ⇒ Endereço de retorno errado
+Wrong user or password. ⇒ Usuário ou senha errados.
+You can close this page and go back to your application. ⇒ Você pode fechar esta página e voltar ao seu aplicativo.
+You can close this page. ⇒ Você pode fechar esta página.
+Your account is not a member of any organization yet. Ask an admin to add you. ⇒ Sua conta ainda não é membro de nenhuma organização. Peça a um admin para adicionar você.
+Your session expired. Sign in again. ⇒ Sua sessão expirou. Entre de novo.
+a minute ⇒ um minuto
+and return to ⇒ e voltar para
+characters. ⇒ caracteres.
+the password needs at least 12 characters ⇒ a senha precisa de pelo menos 12 caracteres
+this link is invalid, used or expired; ask an admin for a new one ⇒ este link é inválido, já foi usado ou expirou; peça um novo a um admin
+use another account ⇒ usar outra conta
+wants to connect to FireGuild. ⇒ quer se conectar ao FireGuild.
+wrong user or password ⇒ usuário ou senha errados

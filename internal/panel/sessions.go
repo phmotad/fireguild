@@ -84,13 +84,12 @@ func (pn *Panel) sessionsAction(q *req) error {
 	if err := pn.Sessions.SetMode(q.r.Context(), q.p, project, mode); err != nil {
 		return q.back(back, err)
 	}
-	what := "the organization"
+	msg := q.t("Sessions of the organization are now %s.", mode)
 	if project != "" {
-		what = "project " + project
+		msg = q.t("Sessions of project %s are now %s.", project, mode)
 	}
-	msg := "Sessions of " + what + " are now " + mode + "."
 	if mode == "" {
-		msg = "Project " + project + " now follows the organization."
+		msg = q.t("Project %s now follows the organization.", project)
 	}
 	target := project
 	if target == "" {

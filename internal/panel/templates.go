@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/phmotad/fireguild/internal/i18n"
 )
 
 var funcs = template.FuncMap{
@@ -118,16 +120,33 @@ func toString(v any) string {
 	}
 }
 
-var pages = template.Must(template.New("panel").Funcs(funcs).Parse(layout + pageTemplates + memoryTemplates + curationTemplates + llmTemplates + gitTemplates + connectTemplates + cardsTemplates + sessionsTemplates + peopleTemplates))
+// pageSource is every panel template; pages holds it parsed once per
+// language, with the visible text already translated (internal/i18n).
+var pageSource = layout + pageTemplates + memoryTemplates + curationTemplates + llmTemplates + gitTemplates + connectTemplates + cardsTemplates + sessionsTemplates + peopleTemplates
 
-// writePage renders a page with headers that keep it out of frames and caches.
-func writePage(w http.ResponseWriter, status int, name string, data map[string]any) error {
+var pages = func() map[string]*template.Template {
+	m := map[string]*template.Template{}
+	for _, lang := range i18n.Langs {
+		m[lang] = template.Must(i18n.Localize("panel", pageSource, lang, funcs))
+	}
+	return m
+}()
+
+// writePage renders a page in lang with headers that keep it out of
+// frames and caches.
+func writePage(w http.ResponseWriter, lang string, status int, name string, data map[string]any) error {
+	t := pages[lang]
+	if t == nil {
+		lang, t = i18n.English, pages[i18n.English]
+	}
 	var buf bytes.Buffer
-	if err := pages.ExecuteTemplate(&buf, name, data); err != nil {
+	if err := t.ExecuteTemplate(&buf, name, data); err != nil {
 		return err
 	}
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Language", lang)
+	h.Add("Vary", "Accept-Language, Cookie")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
@@ -163,7 +182,7 @@ a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
 .side nav a:hover{background:var(--side-hover);color:#fff;text-decoration:none}.side nav a.on{background:var(--side-on);color:#fff;font-weight:600}.side nav a.on .i{color:#FF7A45}
 .side .group{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--side-muted);padding:16px 10px 6px}
 .count{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--flame);color:#1A0A03;font-size:11px;font-weight:700;display:grid;place-items:center}
-.me{display:flex;align-items:center;gap:10px;margin-top:auto;padding:14px 6px 0;border-top:1px solid var(--side-line)}.side nav+.me{margin-top:auto}.me form{margin:0}
+.me{display:flex;align-items:center;gap:10px;margin-top:auto;padding:14px 6px 0;border-top:1px solid var(--side-line)}.side nav+.me{margin-top:auto}.me form{margin:0}.langsw{padding:8px 6px 0;font-size:12px}.langsw a{color:var(--side-muted,inherit);opacity:.8}.langsw a:hover{opacity:1}
 .iconbtn{width:34px;height:34px;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--side-muted)}.iconbtn:hover{background:var(--side-hover);color:#fff}
 .content{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:12px;padding:12px 32px;min-height:65px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
@@ -211,11 +230,11 @@ tr.late td{background:var(--warn-soft)}
 @media (max-width:860px){.app{flex-direction:column}.side{position:static;width:auto;height:auto;flex:none;padding:12px}.side nav{flex-direction:row;flex-wrap:wrap}.side .group{display:none}.me{margin-top:12px}.top{padding:10px 16px;position:static}main{padding:20px 16px 40px}}
 </style>{{end}}
 
-{{define "navlink"}}{{$h := index . 0}}<a href="/panel/o/{{$h.Org}}/{{index . 1}}" {{if eq $h.Nav (index . 2)}}class="on" aria-current="page"{{end}}>{{icon (index . 3)}}<span>{{index . 4}}</span>{{with index . 5}}<span class="count">{{.}}</span>{{end}}</a>{{end}}
+{{define "navlink"}}{{$h := index . 0}}<a href="/panel/o/{{$h.Org}}/{{index . 1}}" {{if eq $h.Nav (index . 2)}}class="on" aria-current="page"{{end}}>{{icon (index . 3)}}<span>{{T (index . 4)}}</span>{{with index . 5}}<span class="count">{{.}}</span>{{end}}</a>{{end}}
 
 {{define "head"}}<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}} · FireGuild</title>{{template "css"}}</head><body><div class="app">
+<html lang="{{lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{T .Title}} · FireGuild</title>{{template "css"}}</head><body><div class="app">
 <aside class="side">
 <a class="logo" href="/panel/">{{brand}}<span>FireGuild</span></a>
 {{if .Org}}<details class="orgsw"><summary><span class="avatar sq">{{initials .Org}}</span><span class="who"><strong>{{.Org}}</strong><small>{{.Role}}</small></span>{{icon "switch"}}</summary>
@@ -246,21 +265,22 @@ tr.late td{background:var(--warn-soft)}
 </nav>{{else}}<nav aria-label="Panel"><a href="/panel/" {{if eq .Nav "home"}}class="on" aria-current="page"{{end}}>{{icon "org"}}<span>Organizations</span></a>{{if .User.Superadmin}}<a href="/panel/instance" {{if eq .Nav "instance"}}class="on" aria-current="page"{{end}}>{{icon "server"}}<span>Instance</span></a><a href="/panel/instance/audit">{{icon "audit"}}<span>Instance audit</span></a>{{end}}</nav>{{end}}
 <div class="me">{{$name := .User.ID}}{{if .User.Name}}{{$name = .User.Name}}{{end}}<span class="avatar">{{initials $name}}</span><span class="who"><strong>{{$name}}</strong><small>{{if .User.Superadmin}}superadmin{{else if .Role}}{{.Role}}{{else}}{{.User.ID}}{{end}}</small></span>
 <form method="post" action="/oauth/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="continue" value="/panel/"><button class="iconbtn" type="submit" aria-label="Sign out" title="Sign out">{{icon "signout"}}</button></form></div>
+<div class="langsw">{{if eq lang "pt-BR"}}<a href="/panel/lang?l=en&amp;next={{.Path}}" lang="en">English</a>{{else}}<a href="/panel/lang?l=pt-BR&amp;next={{.Path}}" lang="pt-BR">Português</a>{{end}}</div>
 </aside>
 <div class="content"><header class="top">
-{{if and .Org .MemoryOn}}<form class="search" method="get" action="/panel/o/{{.Org}}/memory" role="search">{{icon "search"}}<input type="search" name="q" placeholder="Search team memory" aria-label="Search team memory"></form>{{else}}<span class="crumb">{{.Title}}</span>{{end}}
+{{if and .Org .MemoryOn}}<form class="search" method="get" action="/panel/o/{{.Org}}/memory" role="search">{{icon "search"}}<input type="search" name="q" placeholder="Search team memory" aria-label="Search team memory"></form>{{else}}<span class="crumb">{{T .Title}}</span>{{end}}
 <span class="spacer"></span>
 {{if .User.Superadmin}}<a class="toplink" href="/panel/instance">{{icon "server"}}Instance</a>{{end}}
 </header>
 <main>
-{{if .OK}}<div class="flash ok" role="status">{{.OK}}</div>{{end}}{{if .Err}}<div class="flash err" role="alert">{{.Err}}</div>{{end}}
+{{if .OK}}<div class="flash ok" role="status">{{T .OK}}</div>{{end}}{{if .Err}}<div class="flash err" role="alert">{{T .Err}}</div>{{end}}
 {{end}}
 
 {{define "foot"}}</main></div></div></body></html>{{end}}
 
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.}}">{{end}}
 
-{{define "message"}}<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}} · FireGuild</title>{{template "css"}}</head><body><main style="margin:12vh auto;max-width:480px">
-<div class="card" style="padding:28px"><a class="logo" href="/panel/" style="color:var(--text);padding:0 0 18px">{{brand}}<span>FireGuild</span></a><h1>{{.Title}}</h1><p class="muted">{{.Message}}</p><p><a href="/panel/">Back to the panel</a></p></div></main></body></html>{{end}}
+{{define "message"}}<!DOCTYPE html><html lang="{{lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{T .Title}} · FireGuild</title>{{template "css"}}</head><body><main style="margin:12vh auto;max-width:480px">
+<div class="card" style="padding:28px"><a class="logo" href="/panel/" style="color:var(--text);padding:0 0 18px">{{brand}}<span>FireGuild</span></a><h1>{{T .Title}}</h1><p class="muted">{{T .Message}}</p><p><a href="/panel/">Back to the panel</a></p></div></main></body></html>{{end}}
 `

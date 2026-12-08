@@ -6,6 +6,11 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 ## [Unreleased]
 
+### Added
+
+- The panel and the sign-in, consent and invite pages speak Brazilian Portuguese. The language follows the browser (`Accept-Language`); each person can switch it in the panel's sidebar, and the choice is kept in a cookie. Names that must match the CLI and the docs (roles, kinds, tools, commands) stay in English.
+- `internal/i18n`: translations live in `internal/i18n/catalog/pt-BR.txt`, one line per text. Tests fail when a text of the panel or the sign-in pages has no translation.
+
 ## [1.0.0] - 2026-12-08
 
 Stability: what already worked becomes reliable to run and to upgrade ([spec 09](docs/spec/09-roadmap.md#v10-stability)). From this version on, the public contract only breaks in a major version.

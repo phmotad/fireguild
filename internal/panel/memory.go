@@ -156,7 +156,7 @@ func (pn *Panel) memoryReviewAction(q *req) error {
 			return q.back(back, err)
 		}
 		go pn.Consolidation.Finish(context.Background(), run)
-		q.flash("ok:Consolidation of " + day + " started. Reload to see the result.")
+		q.flash("ok:" + q.t("Consolidation of %s started. Reload to see the result.", day))
 		http.Redirect(q.w, q.r, back, http.StatusSeeOther)
 		return nil
 	}
@@ -169,7 +169,7 @@ func (pn *Panel) memoryShow(q *req) error {
 	}
 	d, err := pn.Memory.Get(q.r.Context(), q.p, q.r.PathValue("id"))
 	if errors.Is(err, memory.ErrNotFound) {
-		fail(q.w, http.StatusNotFound, "Not found", "This item does not exist or you cannot see it.")
+		fail(q.w, q.lang, http.StatusNotFound, "Not found", "This item does not exist or you cannot see it.")
 		return nil
 	}
 	if err != nil {
@@ -198,7 +198,7 @@ func (pn *Panel) memoryAction(q *req) error {
 			return q.back(back, err)
 		}
 		if signal == memory.SignalUseful {
-			q.flash("ok:Thanks: marked as useful.")
+			q.flash("ok:" + q.t("Thanks: marked as useful."))
 			http.Redirect(q.w, q.r, back, http.StatusSeeOther)
 			return nil
 		}
@@ -217,7 +217,7 @@ func (pn *Panel) memoryAction(q *req) error {
 		if _, err := pn.Memory.SetStatus(ctx, q.p, id, status, q.form("reason")); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, "Status changed to "+status+".", "memory.status", id, map[string]any{"status": status, "reason": q.form("reason")})
+		return q.done(back, q.t("Status changed to %s.", status), "memory.status", id, map[string]any{"status": status, "reason": q.form("reason")})
 	}
 	return q.back(back, errBadForm)
 }
@@ -267,7 +267,7 @@ func (pn *Panel) memoryEvalAction(q *req) error {
 		if err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, "Run "+strconv.FormatInt(r.ID, 10)+" finished.", "memory.eval.run", strconv.FormatInt(r.ID, 10),
+		return q.done(back, q.t("Run %d finished.", r.ID), "memory.eval.run", strconv.FormatInt(r.ID, 10),
 			map[string]any{"cases": r.Cases, "hit_at_5": r.HitAt5, "mrr": r.MRR})
 	case "remove":
 		id, err := strconv.ParseInt(q.form("id"), 10, 64)

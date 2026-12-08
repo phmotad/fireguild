@@ -2,7 +2,6 @@ package panel
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"sort"
@@ -68,7 +67,7 @@ func (pn *Panel) memberAction(q *req) error {
 		if err := pn.Store.SetMember(q.org, user, role); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, user+" is now "+role+".", "member.set", user, map[string]any{"role": role})
+		return q.done(back, q.t("%s is now %s.", user, role), "member.set", user, map[string]any{"role": role})
 	case "remove":
 		if !q.canManageMember(current, "") {
 			return errForbidden
@@ -76,7 +75,7 @@ func (pn *Panel) memberAction(q *req) error {
 		if err := pn.Store.RemoveMember(q.org, user); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, user+" was removed from the organization.", "member.remove", user, nil)
+		return q.done(back, q.t("%s was removed from the organization.", user), "member.remove", user, nil)
 	case "service":
 		if !q.admin() {
 			return errForbidden
@@ -96,7 +95,7 @@ func (pn *Panel) memberAction(q *req) error {
 		if err := q.record("user.create", user, map[string]any{"kind": identity.KindService}); err != nil {
 			return err
 		}
-		return q.done(back, "Service account "+user+" created. Issue it a token on the Tokens page.", "member.set", user, map[string]any{"role": role})
+		return q.done(back, q.t("Service account %s created. Issue it a token on the Tokens page.", user), "member.set", user, map[string]any{"role": role})
 	}
 	return q.back(back, errBadForm)
 }
@@ -113,7 +112,7 @@ func (pn *Panel) invite(q *req) error {
 		return errForbidden
 	}
 	if current := q.memberRole(user); current != "" {
-		return q.back(back, fmt.Errorf("%s is already a member (%s)", user, current))
+		return q.back(back, errors.New(q.t("%s is already a member (%s)", user, current)))
 	}
 	created := false
 	if _, err := pn.Store.GetUser(user); errors.Is(err, store.ErrNotFound) {
@@ -134,7 +133,7 @@ func (pn *Panel) invite(q *req) error {
 		return err
 	}
 	if !created {
-		q.flash("ok:" + user + " already had an account and was added as " + role + ".")
+		q.flash("ok:" + q.t("%s already had an account and was added as %s.", user, role))
 		http.Redirect(q.w, q.r, back, http.StatusSeeOther)
 		return nil
 	}
@@ -193,7 +192,7 @@ func (pn *Panel) teamAction(q *req) error {
 		if err := pn.Store.CreateTeam(q.org, team, q.form("name")); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, "Team "+team+" created.", "team.create", team, nil)
+		return q.done(back, q.t("Team %s created.", team), "team.create", team, nil)
 	case "member":
 		if !q.canManageTeam(team) {
 			return errForbidden
@@ -202,7 +201,7 @@ func (pn *Panel) teamAction(q *req) error {
 		if err := pn.Store.SetTeamMember(q.org, team, user, role); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, user+" is "+role+" of "+team+".", "team.member.set", team, map[string]any{"user": user, "role": role})
+		return q.done(back, q.t("%s is %s of %s.", user, role, team), "team.member.set", team, map[string]any{"user": user, "role": role})
 	case "unmember":
 		if !q.canManageTeam(team) {
 			return errForbidden
@@ -210,7 +209,7 @@ func (pn *Panel) teamAction(q *req) error {
 		if err := pn.Store.RemoveTeamMember(q.org, team, user); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, user+" left "+team+".", "team.member.remove", team, map[string]any{"user": user})
+		return q.done(back, q.t("%s left %s.", user, team), "team.member.remove", team, map[string]any{"user": user})
 	}
 	return q.back(back, errBadForm)
 }
@@ -251,14 +250,14 @@ func (pn *Panel) projectCreate(q *req) error {
 	if err != nil {
 		return q.back(back, err)
 	}
-	return q.done(back+"/"+created.Slug, "Project "+created.Slug+" created.", "project.create", created.Slug,
+	return q.done(back+"/"+created.Slug, q.t("Project %s created.", created.Slug), "project.create", created.Slug,
 		map[string]any{"visibility": created.Visibility, "default_role": created.DefaultRole, "repos": created.Repos})
 }
 
 func (pn *Panel) projectShow(q *req) error {
 	slug := q.r.PathValue("project")
 	if q.p.ProjectRole(slug) == "" {
-		fail(q.w, http.StatusNotFound, "Not found", "This project does not exist or you cannot see it.")
+		fail(q.w, q.lang, http.StatusNotFound, "Not found", "This project does not exist or you cannot see it.")
 		return nil
 	}
 	p, err := pn.Store.GetProject(q.org, slug)
@@ -309,7 +308,7 @@ func (pn *Panel) projectAction(q *req) error {
 		if err := pn.Store.Grant(q.org, slug, subject, role); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, subject+" is "+role+" of the project.", "project.grant", slug, map[string]any{"subject": subject, "role": role})
+		return q.done(back, q.t("%s is %s of the project.", subject, role), "project.grant", slug, map[string]any{"subject": subject, "role": role})
 	case "revoke":
 		subject := q.form("subject")
 		if err := pn.Store.Revoke(q.org, slug, subject); err != nil {

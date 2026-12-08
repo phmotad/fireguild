@@ -37,7 +37,7 @@ func (pn *Panel) instanceCreateOrg(q *req) error {
 		return err
 	}
 	q.org = o.Slug
-	return q.done(back, "Organization "+o.Slug+" created with "+owner+" as owner.", "org.create", o.Slug, map[string]any{"owner": owner})
+	return q.done(back, q.t("Organization %s created with %s as owner.", o.Slug, owner), "org.create", o.Slug, map[string]any{"owner": owner})
 }
 
 func (pn *Panel) instanceCreateUser(q *req) error {
@@ -76,12 +76,12 @@ func (pn *Panel) instanceUserAction(q *req) error {
 		if err := pn.Store.SetUserDisabled(user, true); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, user+" was disabled and their tokens revoked.", "user.disable", user, nil)
+		return q.done(back, q.t("%s was disabled and their tokens revoked.", user), "user.disable", user, nil)
 	case "enable":
 		if err := pn.Store.SetUserDisabled(user, false); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, user+" was enabled.", "user.enable", user, nil)
+		return q.done(back, q.t("%s was enabled.", user), "user.enable", user, nil)
 	case "invite":
 		return pn.sendInvite(q, user, back)
 	}
@@ -97,6 +97,6 @@ func (pn *Panel) instanceAudit(q *req) error {
 }
 
 // fail writes a standalone error page.
-func fail(w http.ResponseWriter, status int, title, msg string) {
-	_ = writePage(w, status, "message", map[string]any{"Title": title, "Message": msg})
+func fail(w http.ResponseWriter, lang string, status int, title, msg string) {
+	_ = writePage(w, lang, status, "message", map[string]any{"Title": title, "Message": msg})
 }

@@ -121,7 +121,7 @@ func (pn *Panel) connectorsAction(q *req) error {
 	in := connect.Input{Slug: q.form("slug"), Title: q.form("title"), Kind: q.form("kind"), URL: q.form("url"), BaseURL: q.form("base_url"), Spec: q.r.PostFormValue("spec"),
 		Auth: q.form("auth"), Header: q.form("header"), Secret: q.r.PostFormValue("secret"), ClientID: q.form("client_id"), ClientSecret: q.r.PostFormValue("client_secret")}
 	if _, err := pn.Connect.Get(q.r.Context(), q.org, in.Slug); err == nil {
-		return q.back(back, errors.New("a connector named "+in.Slug+" exists; change it on its page"))
+		return q.back(back, errors.New(q.t("a connector named %s exists; change it on its page", in.Slug)))
 	}
 	c, err := pn.Connect.Save(q.r.Context(), q.org, in, q.user.ID, q.owner())
 	if err != nil {
@@ -132,15 +132,15 @@ func (pn *Panel) connectorsAction(q *req) error {
 	}
 	page := back + "/" + c.Slug
 	if c.SyncNeedsAccount() {
-		q.flash("ok:Connector saved. Each person connects their own account; connect yours below to read the tools.")
+		q.flash("ok:" + q.t("Connector saved. Each person connects their own account; connect yours below to read the tools."))
 		http.Redirect(q.w, q.r, page, http.StatusSeeOther)
 		return nil
 	}
 	res, err := pn.Connect.Sync(q.r.Context(), q.org, c.Slug, q.user.ID)
 	if err != nil {
-		return q.back(page, errors.New("saved, but the tools could not be read: "+err.Error()))
+		return q.back(page, errors.New(q.t("saved, but the tools could not be read: %s", err.Error())))
 	}
-	return q.done(page, "Connector saved; "+plural(res.Tools, "tool", "tools")+" found. Enable the ones agents may call, then grant the connector.",
+	return q.done(page, q.t("Connector saved; %s found. Enable the ones agents may call, then grant the connector.", plural(res.Tools, q.t("tool"), q.t("tools"))),
 		"connector.sync", c.Slug, map[string]any{"tools": res.Tools, "added": res.Added})
 }
 
@@ -263,7 +263,7 @@ func (pn *Panel) connectorAction(q *req) error {
 		if _, err := pn.Connect.SetPolicies(ctx, q.org, slug, policies); err != nil {
 			return q.back(page, err)
 		}
-		return q.done(page, "Tools saved: "+plural(on, "tool", "tools")+" on.", "connector.tools", slug, map[string]any{"policies": policies})
+		return q.done(page, q.t("Tools saved: %s on.", plural(on, q.t("tool"), q.t("tools"))), "connector.tools", slug, map[string]any{"policies": policies})
 	case "grant":
 		kind, subject, err := connect.ParseGrant(q.form("grant"))
 		if err != nil {
@@ -272,7 +272,7 @@ func (pn *Panel) connectorAction(q *req) error {
 		if err := pn.Connect.Grant(ctx, q.org, slug, kind, subject, q.user.ID); err != nil {
 			return q.back(page, err)
 		}
-		return q.done(page, "Granted to "+kind+" "+subject+".", "connector.grant", slug, map[string]any{"kind": kind, "subject": subject})
+		return q.done(page, q.t("Granted to %s %s.", kind, subject), "connector.grant", slug, map[string]any{"kind": kind, "subject": subject})
 	case "revoke":
 		kind, subject, err := connect.ParseGrant(q.form("grant"))
 		if err != nil {
@@ -281,15 +281,15 @@ func (pn *Panel) connectorAction(q *req) error {
 		if err := pn.Connect.Revoke(ctx, q.org, slug, kind, subject); err != nil {
 			return q.back(page, err)
 		}
-		return q.done(page, "Grant to "+kind+" "+subject+" removed.", "connector.revoke", slug, map[string]any{"kind": kind, "subject": subject})
+		return q.done(page, q.t("Grant to %s %s removed.", kind, subject), "connector.revoke", slug, map[string]any{"kind": kind, "subject": subject})
 	case "off", "on":
 		off := q.form("action") == "off"
 		if err := pn.Connect.SetDisabled(ctx, q.org, slug, off, q.user.ID); err != nil {
 			return q.back(page, err)
 		}
-		msg := "Connector turned on."
+		msg := q.t("Connector turned on.")
 		if off {
-			msg = "Connector turned off: agents no longer see its tools."
+			msg = q.t("Connector turned off: agents no longer see its tools.")
 		}
 		return q.done(page, msg, "connector."+q.form("action"), slug, nil)
 	case "remove":
@@ -302,7 +302,7 @@ func (pn *Panel) connectorAction(q *req) error {
 		if err := pn.Connect.Remove(ctx, q.org, slug); err != nil {
 			return q.back(page, err)
 		}
-		return q.done("/panel/o/"+q.org+"/connectors", "Connector "+slug+" removed; the record of its calls stays.", "connector.remove", slug, nil)
+		return q.done("/panel/o/"+q.org+"/connectors", q.t("Connector %s removed; the record of its calls stays.", slug), "connector.remove", slug, nil)
 	}
 	return q.back(page, errBadForm)
 }
@@ -356,12 +356,12 @@ func (pn *Panel) connectorAccount(q *req) error {
 		if err := pn.Connect.SaveKey(ctx, q.org, slug, q.user.ID, q.r.PostFormValue("key")); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, "Your key for "+c.Name()+" is saved.", "connector.account", slug, map[string]any{"kind": connect.AccountKey})
+		return q.done(back, q.t("Your key for %s is saved.", c.Name()), "connector.account", slug, map[string]any{"kind": connect.AccountKey})
 	case "disconnect":
 		if err := pn.Connect.Disconnect(ctx, q.org, slug, q.user.ID); err != nil && !errors.Is(err, connect.ErrNotFound) {
 			return q.back(back, err)
 		}
-		return q.done(back, "Your "+c.Name()+" account is disconnected.", "connector.account.remove", slug, nil)
+		return q.done(back, q.t("Your %s account is disconnected.", c.Name()), "connector.account.remove", slug, nil)
 	}
 	return q.back(back, errBadForm)
 }
@@ -382,5 +382,5 @@ func (pn *Panel) connectorCallback(q *req) error {
 		return q.back(back, err)
 	}
 	q.org = org
-	return q.done(back, "Your "+slug+" account is connected.", "connector.account", slug, map[string]any{"kind": connect.AccountOAuth})
+	return q.done(back, q.t("Your %s account is connected.", slug), "connector.account", slug, map[string]any{"kind": connect.AccountOAuth})
 }

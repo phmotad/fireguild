@@ -114,12 +114,12 @@ func layerOrder(l string) string {
 func (pn *Panel) skillShow(q *req) error {
 	layer, err := skills.ParseLayer(q.r.URL.Query().Get("layer"))
 	if err != nil || !q.seesLayer(layer) {
-		fail(q.w, http.StatusNotFound, "Not found", "This skill does not exist or you cannot see it.")
+		fail(q.w, q.lang, http.StatusNotFound, "Not found", "This skill does not exist or you cannot see it.")
 		return nil
 	}
 	s := q.rt.Catalog.Find(layer, q.r.URL.Query().Get("name"))
 	if s == nil {
-		fail(q.w, http.StatusNotFound, "Not found", "This skill does not exist or you cannot see it.")
+		fail(q.w, q.lang, http.StatusNotFound, "Not found", "This skill does not exist or you cannot see it.")
 		return nil
 	}
 	file := q.r.URL.Query().Get("file")
@@ -171,7 +171,7 @@ type proposalFile struct {
 func (pn *Panel) proposalShow(q *req) error {
 	p, err := q.rt.Proposals.Get(q.r.PathValue("id"))
 	if err != nil || !q.canSeeProposal(p) {
-		fail(q.w, http.StatusNotFound, "Not found", "This proposal does not exist or you cannot see it.")
+		fail(q.w, q.lang, http.StatusNotFound, "Not found", "This proposal does not exist or you cannot see it.")
 		return nil
 	}
 	layer, _ := skills.ParseLayer(p.Layer)
@@ -245,7 +245,7 @@ func (pn *Panel) proposalDecide(q *req) error {
 		return q.back(back, err)
 	}
 	// The proposals service writes the audit event itself.
-	q.flash("ok:Decision saved.")
+	q.flash("ok:" + q.t("Decision saved."))
 	http.Redirect(q.w, q.r, back, http.StatusSeeOther)
 	return nil
 }

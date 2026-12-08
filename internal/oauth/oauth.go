@@ -20,7 +20,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -32,6 +31,7 @@ import (
 	"time"
 
 	"github.com/phmotad/fireguild/internal/audit"
+	"github.com/phmotad/fireguild/internal/i18n"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/store"
 )
@@ -304,7 +304,7 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 	v := r.URL.Query()
 	ar, title, msg, ok := s.checkRequest(r, v)
 	if !ok {
-		message(w, http.StatusBadRequest, title, msg)
+		message(w, r, http.StatusBadRequest, title, msg)
 		return
 	}
 	if code, desc := s.protocolError(v); code != "" {
@@ -342,7 +342,7 @@ func (s *Server) showLogin(w http.ResponseWriter, r *http.Request, clientName, l
 	if r.Method == http.MethodPost {
 		cont = r.PostFormValue("continue")
 	}
-	render(w, status, "login", map[string]any{"Title": "Sign in", "ClientName": clientName, "CSRF": csrf,
+	render(w, r, status, "login", map[string]any{"Title": "Sign in", "ClientName": clientName, "CSRF": csrf,
 		"Continue": cont, "Login": login, "Error": errMsg})
 }
 
@@ -369,14 +369,14 @@ func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
 	}
 	csrf := randomString()
 	s.setCookie(w, loginCSRF, csrf, 3600)
-	render(w, http.StatusOK, "login", map[string]any{"Title": "Sign in", "CSRF": csrf, "Continue": cont})
+	render(w, r, http.StatusOK, "login", map[string]any{"Title": "Sign in", "CSRF": csrf, "Continue": cont})
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	cont := safeContinue(r.PostFormValue("continue"))
 	c, err := r.Cookie(loginCSRF)
 	if err != nil || subtle.ConstantTimeCompare([]byte(c.Value), []byte(r.PostFormValue("csrf"))) != 1 {
-		message(w, http.StatusForbidden, "Expired form", "Go back to your application and connect again.")
+		message(w, r, http.StatusForbidden, "Expired form", "Go back to your application and connect again.")
 		return
 	}
 	login := strings.TrimSpace(r.PostFormValue("login"))
@@ -393,13 +393,13 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	until, err := s.Store.LoginLock(now, account, address)
 	if err != nil {
-		message(w, http.StatusInternalServerError, "Something went wrong", "Try again.")
+		message(w, r, http.StatusInternalServerError, "Something went wrong", "Try again.")
 		return
 	}
 	if !until.IsZero() {
 		_ = s.Audit.Record(audit.Event{Actor: login, Action: "auth.login.throttled", Detail: map[string]any{"ip": ip, "until": until.UTC().Format(time.RFC3339)}})
 		w.Header().Set("Retry-After", strconv.Itoa(int(until.Sub(now).Seconds())+1))
-		s.showLogin(w, r, name, login, "Too many failed attempts. Wait "+waitText(until.Sub(now))+" and try again.", http.StatusTooManyRequests)
+		s.showLogin(w, r, name, login, i18n.T(i18n.Pick(r), "Too many failed attempts. Wait %s and try again.", waitText(i18n.Pick(r), until.Sub(now))), http.StatusTooManyRequests)
 		return
 	}
 	u, err := s.Store.CheckPassword(login, r.PostFormValue("password"))
@@ -424,14 +424,14 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	_ = s.Store.LoginSucceeded(account)
 	cookie, err := s.Store.CreateWebSession(u.ID, webSessionTTL)
 	if err != nil {
-		message(w, http.StatusInternalServerError, "Something went wrong", "Try again.")
+		message(w, r, http.StatusInternalServerError, "Something went wrong", "Try again.")
 		return
 	}
 	_ = s.Audit.Record(audit.Event{Actor: u.ID, Action: "auth.login", Detail: map[string]any{"ip": s.clientIP(r)}})
 	s.setCookie(w, sessionCookie, cookie, int(webSessionTTL.Seconds()))
 	s.setCookie(w, loginCSRF, "", -1)
 	if cont == "" {
-		message(w, http.StatusOK, "Signed in", "You can close this page and go back to your application.")
+		message(w, r, http.StatusOK, "Signed in", "You can close this page and go back to your application.")
 		return
 	}
 	http.Redirect(w, r, cont, http.StatusSeeOther)
@@ -447,7 +447,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, cont, http.StatusSeeOther)
 		return
 	}
-	message(w, http.StatusOK, "Signed out", "You can close this page.")
+	message(w, r, http.StatusOK, "Signed out", "You can close this page.")
 }
 
 type scopeOption struct {
@@ -472,7 +472,7 @@ func requestedScopes(raw string) []string {
 func (s *Server) showConsent(w http.ResponseWriter, r *http.Request, ar *authRequest, ws store.WebSession, errMsg string) {
 	orgs, err := s.Store.UserOrgs(ws.UserID)
 	if err != nil || len(orgs) == 0 {
-		message(w, http.StatusForbidden, "No organization", "Your account is not a member of any organization yet. Ask an admin to add you.")
+		message(w, r, http.StatusForbidden, "No organization", "Your account is not a member of any organization yet. Ask an admin to add you.")
 		return
 	}
 	var projects []string
@@ -501,14 +501,14 @@ func (s *Server) showConsent(w http.ResponseWriter, r *http.Request, ar *authReq
 	redirect, _ := url.Parse(ar.values.Get("redirect_uri"))
 	host := redirect.Scheme + "://" + redirect.Host
 	cont := "/oauth/authorize?" + ar.values.Encode()
-	render(w, http.StatusOK, "consent", map[string]any{"Title": "Allow access", "ClientName": ar.client.Name,
+	render(w, r, http.StatusOK, "consent", map[string]any{"Title": "Allow access", "ClientName": ar.client.Name,
 		"User": ws.UserID, "RedirectHost": host, "CSRF": ws.CSRF, "Params": params, "Orgs": orgs,
 		"Projects": projects, "Scopes": scopes, "Continue": cont, "Error": errMsg})
 }
 
 func (s *Server) consent(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		message(w, http.StatusBadRequest, "Bad request", "The form could not be read.")
+		message(w, r, http.StatusBadRequest, "Bad request", "The form could not be read.")
 		return
 	}
 	v := url.Values{}
@@ -519,7 +519,7 @@ func (s *Server) consent(w http.ResponseWriter, r *http.Request) {
 	}
 	ar, title, msg, ok := s.checkRequest(r, v)
 	if !ok {
-		message(w, http.StatusBadRequest, title, msg)
+		message(w, r, http.StatusBadRequest, title, msg)
 		return
 	}
 	ws, _, err := s.session(r)
@@ -528,7 +528,7 @@ func (s *Server) consent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(ws.CSRF), []byte(r.PostForm.Get("csrf"))) != 1 {
-		message(w, http.StatusForbidden, "Expired form", "Go back to your application and connect again.")
+		message(w, r, http.StatusForbidden, "Expired form", "Go back to your application and connect again.")
 		return
 	}
 	if code, desc := s.protocolError(v); code != "" {
@@ -653,24 +653,24 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request) {
 	code := r.PathValue("code")
 	user, err := s.Store.InviteUser(code)
 	if err != nil {
-		message(w, http.StatusNotFound, "Link not valid", err.Error())
+		message(w, r, http.StatusNotFound, "Link not valid", err.Error())
 		return
 	}
 	if r.Method == http.MethodGet {
 		csrf := randomString()
 		s.setCookie(w, loginCSRF, csrf, 3600)
-		render(w, http.StatusOK, "invite", map[string]any{"Title": "Set your password", "User": user, "Min": store.MinPasswordLength, "CSRF": csrf})
+		render(w, r, http.StatusOK, "invite", map[string]any{"Title": "Set your password", "User": user, "Min": store.MinPasswordLength, "CSRF": csrf})
 		return
 	}
 	c, err := r.Cookie(loginCSRF)
 	if err != nil || subtle.ConstantTimeCompare([]byte(c.Value), []byte(r.PostFormValue("csrf"))) != 1 {
-		message(w, http.StatusForbidden, "Expired form", "Open the invite link again.")
+		message(w, r, http.StatusForbidden, "Expired form", "Open the invite link again.")
 		return
 	}
 	again := func(msg string) {
 		csrf := randomString()
 		s.setCookie(w, loginCSRF, csrf, 3600)
-		render(w, http.StatusBadRequest, "invite", map[string]any{"Title": "Set your password", "User": user, "Min": store.MinPasswordLength, "CSRF": csrf, "Error": msg})
+		render(w, r, http.StatusBadRequest, "invite", map[string]any{"Title": "Set your password", "User": user, "Min": store.MinPasswordLength, "CSRF": csrf, "Error": msg})
 	}
 	if r.PostFormValue("password") != r.PostFormValue("confirm") {
 		again("The passwords do not match.")
@@ -682,8 +682,8 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.Audit.Record(audit.Event{Actor: user, Action: "auth.password.set"})
 	s.setCookie(w, loginCSRF, "", -1)
-	render(w, http.StatusOK, "message", map[string]any{"Title": "Password saved",
-		"Message": fmt.Sprintf("Done, %s. Connect your agent to %s and it will ask you to sign in, or open the panel to see your organization.", user, s.Resource),
+	render(w, r, http.StatusOK, "message", map[string]any{"Title": "Password saved",
+		"Message": i18n.T(i18n.Pick(r), "Done, %s. Connect your agent to %s and it will ask you to sign in, or open the panel to see your organization.", user, s.Resource),
 		"Link":    "/panel/", "LinkText": "Open the panel"})
 }
 
@@ -742,11 +742,11 @@ func (p lockPolicy) wait(failures int) time.Duration {
 	return min(d, p.max)
 }
 
-func waitText(d time.Duration) string {
+func waitText(lang string, d time.Duration) string {
 	if m := int(d.Round(time.Minute).Minutes()); m > 1 {
-		return strconv.Itoa(m) + " minutes"
+		return i18n.T(lang, "%d minutes", m)
 	}
-	return "a minute"
+	return i18n.T(lang, "a minute")
 }
 
 // limiter is a small sliding-window rate limiter for registrations.

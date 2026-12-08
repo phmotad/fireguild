@@ -2,7 +2,6 @@ package panel
 
 import (
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -96,13 +95,13 @@ func (pn *Panel) llmAction(q *req) error {
 		if err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, "Provider "+p.Name+" saved.", "llm.provider.save", p.Name,
+		return q.done(back, q.t("Provider %s saved.", p.Name), "llm.provider.save", p.Name,
 			map[string]any{"preset": p.Preset, "base_url": p.BaseURL, "key_changed": strings.TrimSpace(q.r.PostFormValue("key")) != "", "local": p.Local})
 	case "remove":
 		if err := pn.LLM.RemoveProvider(ctx, q.org, q.form("name")); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, "Provider "+q.form("name")+" removed.", "llm.provider.remove", q.form("name"), nil)
+		return q.done(back, q.t("Provider %s removed.", q.form("name")), "llm.provider.remove", q.form("name"), nil)
 	case "test":
 		data, err := pn.llmData(q)
 		if err != nil {
@@ -132,7 +131,7 @@ func (pn *Panel) llmAction(q *req) error {
 				t.PriceOut, err2 = strconv.ParseFloat(strings.ReplaceAll(v, ",", "."), 64)
 			}
 			if err1 != nil || err2 != nil {
-				return q.back(back, fmt.Errorf("prices are numbers, in US dollars per million tokens"))
+				return q.back(back, errors.New("prices are numbers, in US dollars per million tokens"))
 			}
 			targets = append(targets, t)
 		}
@@ -146,13 +145,13 @@ func (pn *Panel) llmAction(q *req) error {
 		for i, t := range targets {
 			models[i] = t.Provider + ":" + t.Model
 		}
-		return q.done(back, "Models of "+task+" saved.", "llm.route", task, map[string]any{"models": models})
+		return q.done(back, q.t("Models of %s saved.", task), "llm.route", task, map[string]any{"models": models})
 	case "settings":
 		st := llm.Settings{LocalOnly: q.form("local_only") == "on"}
 		var err error
 		if v := q.form("budget"); v != "" {
 			if st.MonthlyBudget, err = strconv.ParseFloat(strings.ReplaceAll(v, ",", "."), 64); err != nil {
-				return q.back(back, fmt.Errorf("the budget is an amount in US dollars"))
+				return q.back(back, errors.New("the budget is an amount in US dollars"))
 			}
 		}
 		if v := q.form("embed"); v != "" {
@@ -160,7 +159,7 @@ func (pn *Panel) llmAction(q *req) error {
 		}
 		if v := q.form("dimensions"); v != "" {
 			if st.EmbedDimensions, err = strconv.Atoi(v); err != nil {
-				return q.back(back, fmt.Errorf("dimensions is a whole number"))
+				return q.back(back, errors.New("dimensions is a whole number"))
 			}
 		}
 		if err := pn.LLM.SaveSettings(ctx, q.org, st); err != nil {

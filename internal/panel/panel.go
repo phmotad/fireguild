@@ -21,6 +21,7 @@ import (
 	"github.com/phmotad/fireguild/internal/consolidate"
 	"github.com/phmotad/fireguild/internal/curate"
 	"github.com/phmotad/fireguild/internal/gitevents"
+	"github.com/phmotad/fireguild/internal/i18n"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/llm"
 	"github.com/phmotad/fireguild/internal/memory"
@@ -76,6 +77,7 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", redirectTo("/panel/"))
 	mux.HandleFunc("GET /panel", redirectTo("/panel/"))
 	mux.HandleFunc("GET /panel/{$}", pn.signedIn(pn.home))
+	mux.HandleFunc("GET /panel/lang", setLang)
 
 	mux.HandleFunc("GET "+connect.CallbackPath, pn.signedIn(pn.connectorCallback))
 	mux.HandleFunc("GET "+connect.ClientMetadataPath, func(w http.ResponseWriter, _ *http.Request) {
@@ -163,11 +165,28 @@ type req struct {
 	user store.User
 	csrf string
 	orgs []store.Member
+	lang string // the page's language (internal/i18n)
 
 	// Set on organization pages.
 	org string
 	p   identity.Principal
 	rt  Runtime
+}
+
+// setLang keeps the chosen language in a cookie for a year and goes back
+// to the panel page it was chosen on.
+func setLang(w http.ResponseWriter, r *http.Request) {
+	lang := r.URL.Query().Get("l")
+	if !i18n.Supported(lang) {
+		lang = i18n.English
+	}
+	http.SetCookie(w, &http.Cookie{Name: i18n.Cookie, Value: lang, Path: "/", MaxAge: 365 * 24 * 3600,
+		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
+	next := r.URL.Query().Get("next")
+	if !strings.HasPrefix(next, "/panel/") || strings.Contains(next, "//") || strings.ContainsAny(next, "\\\r\n") {
+		next = "/panel/"
+	}
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 // errForbidden makes a handler answer 403.
@@ -195,19 +214,19 @@ func (pn *Panel) signedIn(h func(*req) error) http.HandlerFunc {
 		}
 		u, err := pn.Store.GetUser(ws.UserID)
 		if err != nil {
-			fail(w, http.StatusInternalServerError, "Something went wrong", "Try again.")
+			fail(w, i18n.Pick(r), http.StatusInternalServerError, "Something went wrong", "Try again.")
 			return
 		}
-		q := &req{w: w, r: r, pn: pn, user: u, csrf: ws.CSRF}
+		q := &req{w: w, r: r, pn: pn, user: u, csrf: ws.CSRF, lang: i18n.Pick(r)}
 		if r.Method == http.MethodPost {
 			if err := r.ParseForm(); err != nil || !sameOrigin(r) ||
 				subtle.ConstantTimeCompare([]byte(r.PostFormValue("csrf")), []byte(ws.CSRF)) != 1 {
-				fail(w, http.StatusForbidden, "Expired form", "Reload the page and try again.")
+				fail(w, i18n.Pick(r), http.StatusForbidden, "Expired form", "Reload the page and try again.")
 				return
 			}
 		}
 		if q.orgs, err = pn.Store.UserOrgs(u.ID); err != nil {
-			fail(w, http.StatusInternalServerError, "Something went wrong", "Try again.")
+			fail(w, i18n.Pick(r), http.StatusInternalServerError, "Something went wrong", "Try again.")
 			return
 		}
 		if err := h(q); err != nil {
@@ -240,7 +259,7 @@ func (pn *Panel) member(h func(*req) error) func(*req) error {
 		q.org = q.r.PathValue("org")
 		p, err := pn.Store.Principal(q.org, q.user.ID)
 		if err != nil {
-			fail(q.w, http.StatusNotFound, "Not found", "This organization does not exist or you are not a member of it.")
+			fail(q.w, q.lang, http.StatusNotFound, "Not found", "This organization does not exist or you are not a member of it.")
 			return nil
 		}
 		// The person acts in the browser; review rights still follow their roles.
@@ -270,14 +289,14 @@ func (q *req) done(back, msg, action, target string, detail map[string]any) erro
 	if err := q.record(action, target, detail); err != nil {
 		return err
 	}
-	q.flash("ok:" + msg)
+	q.flash("ok:" + q.t(msg))
 	http.Redirect(q.w, q.r, back, http.StatusSeeOther)
 	return nil
 }
 
 // back returns to a page with an error the person can fix.
 func (q *req) back(path string, err error) error {
-	q.flash("err:" + humanError(err))
+	q.flash("err:" + q.t(humanError(err)))
 	http.Redirect(q.w, q.r, path, http.StatusSeeOther)
 	return nil
 }
@@ -311,11 +330,11 @@ func humanError(err error) string {
 func (q *req) fail(err error) {
 	switch {
 	case errors.Is(err, errForbidden), errors.Is(err, identity.ErrForbidden):
-		fail(q.w, http.StatusForbidden, "Not allowed", humanError(err))
+		fail(q.w, q.lang, http.StatusForbidden, "Not allowed", humanError(err))
 	case errors.Is(err, store.ErrNotFound), errors.Is(err, cards.ErrNotFound), errors.Is(err, sessions.ErrNotFound):
-		fail(q.w, http.StatusNotFound, "Not found", humanError(err))
+		fail(q.w, q.lang, http.StatusNotFound, "Not found", humanError(err))
 	default:
-		fail(q.w, http.StatusInternalServerError, "Something went wrong", humanError(err))
+		fail(q.w, q.lang, http.StatusInternalServerError, "Something went wrong", humanError(err))
 	}
 }
 
@@ -341,14 +360,17 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 			v["CurationPending"] = len(q.curation())
 		}
 	}
-	return writePage(q.w, http.StatusOK, page, v)
+	return writePage(q.w, q.lang, http.StatusOK, page, v)
 }
 
 // renderPart writes a piece of a page (the board, refreshed in place),
 // leaving the flash message for the next whole page.
 func (q *req) renderPart(name string, data map[string]any) error {
-	return writePage(q.w, http.StatusOK, name, map[string]any{"Org": q.org, "CSRF": q.csrf, "User": q.user, "D": data})
+	return writePage(q.w, q.lang, http.StatusOK, name, map[string]any{"Org": q.org, "CSRF": q.csrf, "User": q.user, "D": data})
 }
+
+// t translates a text for the person, formatting it with args.
+func (q *req) t(text string, args ...any) string { return i18n.T(q.lang, text, args...) }
 
 func (q *req) form(name string) string { return strings.TrimSpace(q.r.PostFormValue(name)) }
 
