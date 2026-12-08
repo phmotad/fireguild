@@ -6,6 +6,10 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
+The interface and the docs in Brazilian Portuguese. No change to the contract or the database schema: upgrading from 1.0.0 is replacing the image.
+
 ### Added
 
 - The panel and the sign-in, consent and invite pages speak Brazilian Portuguese. The language follows the browser (`Accept-Language`); each person can switch it in the panel's sidebar, and the choice is kept in a cookie. Names that must match the CLI and the docs (roles, kinds, tools, commands) stay in English.
@@ -112,5 +116,6 @@ Skills hub.
 - Panel: catalog, proposals, members, projects and audit log.
 - Proposals as pull requests (GitHub, GitLab, Azure Repos), backup and restore.
 
-[Unreleased]: https://github.com/phmotad/fireguild/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/phmotad/fireguild/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/phmotad/fireguild/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/phmotad/fireguild/releases/tag/v1.0.0

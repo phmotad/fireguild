@@ -28,14 +28,14 @@ cp .env.example .env
 FIREGUILD_DOMAIN=guild.yourcompany.com
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 FIREGUILD_SECRET_KEY=$(openssl rand -hex 32)
-FIREGUILD_VERSION=1.0.0
+FIREGUILD_VERSION=1.1.0
 ```
 
 Generate both secrets with `openssl` and paste the values into the file. The compose file refuses to start without them.
 
 - **`POSTGRES_PASSWORD`**: the database password, used by both containers. The database is not exposed outside.
 - **`FIREGUILD_SECRET_KEY`**: the master key that seals the API keys, webhook secrets and connector credentials the organizations store (AES-256-GCM). **Keep a copy off the server and away from the backups.** Without it, the stored keys do not open and must be entered again. To rotate it, see [operations](operations.md#rotating-fireguild_secret_key).
-- **`FIREGUILD_VERSION`**: `latest` is the last published version, `edge` follows the `main` branch, and `1.0.0` pins a version. In production, pin it.
+- **`FIREGUILD_VERSION`**: `latest` is the last published version, `edge` follows the `main` branch, and `1.1.0` pins a version. In production, pin it.
 
 ## 3. Start it
 

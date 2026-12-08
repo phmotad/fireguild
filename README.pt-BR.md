@@ -6,7 +6,7 @@
 
 Projeto open source pessoal. Ele não pertence a nenhuma empresa nem é derivado de produto de empresa.
 
-> Estado: 1.0.0 (skills, memória do time, painel, modelos de linguagem, conectores, cards, isolamento por RLS, métricas, chart do Helm e releases assinadas). Licença: [MIT](LICENSE). O que muda em cada versão está no [CHANGELOG](CHANGELOG.md), e o que é contrato estável, em [docs/versioning.md](docs/pt-BR/versioning.md). Achou uma falha de segurança? Veja [SECURITY.md](SECURITY.md), nunca uma issue pública. Servidor em Go, imagem pública em `ghcr.io/phmotad/fireguild`.
+> Estado: 1.1.0 (skills, memória do time, painel, modelos de linguagem, conectores, cards, isolamento por RLS, métricas, chart do Helm e releases assinadas; interface e documentação também em português). Licença: [MIT](LICENSE). O que muda em cada versão está no [CHANGELOG](CHANGELOG.md), e o que é contrato estável, em [docs/versioning.md](docs/pt-BR/versioning.md). Achou uma falha de segurança? Veja [SECURITY.md](SECURITY.md), nunca uma issue pública. Servidor em Go, imagem pública em `ghcr.io/phmotad/fireguild`.
 >
 > Os guias e as specs estão em português em [docs/pt-BR](docs/pt-BR) (o original em inglês fica em [docs](docs)). O painel, as telas de login e a CLI falam português: o painel segue o idioma do navegador e tem a troca na barra lateral; a CLI usa `FIREGUILD_LANG=pt-BR` ou o locale do sistema (decisão D3).
 

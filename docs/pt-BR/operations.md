@@ -18,12 +18,12 @@ Releases e imagens são assinadas com cosign keyless (decisão D17): a assinatur
 **Imagem:**
 
 ```sh
-cosign verify ghcr.io/phmotad/fireguild:1.0.0 \
+cosign verify ghcr.io/phmotad/fireguild:1.1.0 \
   --certificate-identity-regexp '^https://github.com/phmotad/fireguild/\.github/workflows/image\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-A imagem também carrega o SBOM (SPDX) e a proveniência do build. Para ler: `docker buildx imagetools inspect ghcr.io/phmotad/fireguild:1.0.0 --format '{{ json .SBOM }}'`.
+A imagem também carrega o SBOM (SPDX) e a proveniência do build. Para ler: `docker buildx imagetools inspect ghcr.io/phmotad/fireguild:1.1.0 --format '{{ json .SBOM }}'`.
 
 **Binários, chart e SBOM da release:** baixe da página da release os arquivos que vai usar, mais `SHA256SUMS` e `SHA256SUMS.sigstore.json`, e confira:
 
@@ -53,7 +53,7 @@ O chart está em `deploy/helm/fireguild` e vai junto de cada release (`fireguild
 2. Instale:
 
    ```sh
-   helm install fireguild ./fireguild-1.0.0.tgz \
+   helm install fireguild ./fireguild-1.1.0.tgz \
      --set publicURL=https://guild.example.com \
      --set existingSecret=fireguild \
      --set ingress.enabled=true --set ingress.host=guild.example.com

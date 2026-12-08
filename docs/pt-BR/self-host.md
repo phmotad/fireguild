@@ -35,7 +35,7 @@ Gere os dois segredos com o `openssl` e cole os valores no arquivo. O compose se
 
 - **`POSTGRES_PASSWORD`**: senha do banco, usada pelos dois containers. O banco não é exposto para fora.
 - **`FIREGUILD_SECRET_KEY`**: chave mestra que sela as chaves de API que as organizações cadastram no painel (AES-256-GCM). **Guarde uma cópia fora do servidor e longe dos backups.** Sem ela, as chaves gravadas não abrem e precisam ser cadastradas de novo.
-- **`FIREGUILD_VERSION`**: `latest` é a última versão publicada, `edge` acompanha o branch `main`, e `1.0.0` fixa uma versão. Em produção, prefira fixar.
+- **`FIREGUILD_VERSION`**: `latest` é a última versão publicada, `edge` acompanha o branch `main`, e `1.1.0` fixa uma versão. Em produção, prefira fixar.
 
 ## 3. Suba
 

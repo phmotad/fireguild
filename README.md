@@ -6,7 +6,7 @@
 
 A personal open source project. It belongs to no company and is not derived from any company's product.
 
-> Status: 1.0.0 (skills, team memory, panel, language models, connectors, cards, RLS isolation, metrics, Helm chart and signed releases). License: [MIT](LICENSE). What changes in each version is in the [CHANGELOG](CHANGELOG.md), and what is a stable contract, in [docs/versioning.md](docs/versioning.md). Found a vulnerability? See [SECURITY.md](SECURITY.md), never a public issue. Server in Go, public image at `ghcr.io/phmotad/fireguild`.
+> Status: 1.1.0 (skills, team memory, panel, language models, connectors, cards, RLS isolation, metrics, Helm chart and signed releases; interface and docs also in Portuguese). License: [MIT](LICENSE). What changes in each version is in the [CHANGELOG](CHANGELOG.md), and what is a stable contract, in [docs/versioning.md](docs/versioning.md). Found a vulnerability? See [SECURITY.md](SECURITY.md), never a public issue. Server in Go, public image at `ghcr.io/phmotad/fireguild`.
 
 **Why it exists, what it is for and what it solves:** [docs/why-fireguild.md](docs/why-fireguild.md). **Run it on your server:** [docs/self-host.md](docs/self-host.md). **Run it in production** (Helm, signatures, upgrades, backup, key rotation): [docs/operations.md](docs/operations.md). **Harden it and learn what each role sees:** [docs/security.md](docs/security.md).
 

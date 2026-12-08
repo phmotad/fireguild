@@ -2,8 +2,8 @@ apiVersion: v2
 name: fireguild
 description: Self-hosted MCP hub for teams - shared skills, team memory and one endpoint for every agent.
 type: application
-version: 1.0.0
-appVersion: "1.0.0"
+version: 1.1.0
+appVersion: "1.1.0"
 home: https://github.com/phmotad/fireguild
 sources:
   - https://github.com/phmotad/fireguild
