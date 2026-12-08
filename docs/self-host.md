@@ -210,6 +210,35 @@ docker compose exec fireguild fireguild users erase -user ana -confirm ana
   - os eventos antigos da auditoria, mantidos como registro legal.
 - **O que impede a exclusão:** o comando recusa apagar o último dono de uma organização ou o último superadmin.
 
+## Monitoramento
+
+- `GET /healthz` responde `ok` enquanto o processo vive. É o que o `HEALTHCHECK` da imagem usa.
+- `GET /readyz` responde `ready` quando o banco responde, e `503` quando não. Use no balanceador ou no `readinessProbe` do Kubernetes, para não mandar tráfego a um hub sem banco.
+- `GET /metrics` fica desligado por padrão. Ligue com `metrics: {enabled: true}` no `fireguild.yaml` ou `FIREGUILD_METRICS=true`, e defina `FIREGUILD_METRICS_TOKEN` com um token aleatório de pelo menos 16 caracteres (`openssl rand -hex 24`). Sem o token, o hub não sobe. O Prometheus manda o token como bearer:
+
+```yaml
+scrape_configs:
+  - job_name: fireguild
+    scheme: https
+    authorization:
+      credentials_file: /etc/prometheus/fireguild-token
+    static_configs:
+      - targets: ["guild.example.com"]
+```
+
+As métricas não falam de pessoas, só contam; o rótulo mais fino é a organização (decisão D18):
+
+| Métrica | O que mede |
+|---|---|
+| `fireguild_http_requests_total{route,code}` e `fireguild_http_request_duration_seconds{route}` | Requisições por rota (o padrão, como `GET /panel/o/{org}/cards`) e classe de status (`2xx`, `5xx`) |
+| `fireguild_gateway_calls_total{org,connector,status}` e `fireguild_gateway_call_duration_seconds{org,connector}` | Chamadas às ferramentas dos conectores: `ok`, `tool_error`, `failed`, `denied`, `no_account`, `needs_approval`, `declined` |
+| `fireguild_code_runs_total{result}` e `fireguild_code_run_duration_seconds` | Execuções do Code Mode: `ok`, `error`, `failed`, `busy` |
+| `fireguild_queue_depth{queue,org,state}` | O que espera nas filas: `git_deliveries` (`pending`, `failed`) e `embeddings` (`pending`) |
+| `fireguild_hook_events_total{org,event}` | Eventos de hook recebidos dos agentes |
+| `fireguild_build_info{version}`, `process_start_time_seconds`, `go_goroutines`, `go_memstats_heap_alloc_bytes` | Versão e saúde do processo |
+
+Alertas que valem a pena: `5xx` subindo em `fireguild_http_requests_total`; `fireguild_queue_depth{state="failed"}` acima de zero (webhooks que desistiram, veja a tela Git webhooks); `embeddings` crescendo sem parar (o provedor de embeddings está fora); `busy` no Code Mode (aumente o limite de execuções simultâneas ou a máquina).
+
 ## Backup
 
 ```sh

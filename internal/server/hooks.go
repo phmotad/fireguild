@@ -66,6 +66,7 @@ func (h *Hub) hooks(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent) // hooks the hub does not keep
 		return
 	}
+	hookEvents.Inc(p.Org, typ)
 	session, _ := raw["session_id"].(string)
 	ev := memory.Event{Client: client, SessionID: session, Project: project, Type: typ, Payload: h.Memory.CleanEvent(raw)}
 	res, err := h.Memory.RecordEvent(r.Context(), p, ev)

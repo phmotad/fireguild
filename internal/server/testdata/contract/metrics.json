@@ -1,0 +1,37 @@
+{
+  "fireguild_build_info": [
+    "version"
+  ],
+  "fireguild_code_run_duration_seconds": [],
+  "fireguild_code_runs_total": [
+    "result"
+  ],
+  "fireguild_gateway_call_duration_seconds": [
+    "org",
+    "connector"
+  ],
+  "fireguild_gateway_calls_total": [
+    "org",
+    "connector",
+    "status"
+  ],
+  "fireguild_hook_events_total": [
+    "org",
+    "event"
+  ],
+  "fireguild_http_request_duration_seconds": [
+    "route"
+  ],
+  "fireguild_http_requests_total": [
+    "route",
+    "code"
+  ],
+  "fireguild_queue_depth": [
+    "queue",
+    "org",
+    "state"
+  ],
+  "go_goroutines": [],
+  "go_memstats_heap_alloc_bytes": [],
+  "process_start_time_seconds": []
+}

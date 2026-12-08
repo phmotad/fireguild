@@ -49,6 +49,8 @@
   "memory.weights.k": "float64",
   "memory.weights.text": "float64",
   "memory.weights.vector": "float64",
+  "metrics": "object",
+  "metrics.enabled": "bool",
   "public_url": "string",
   "remotes": "map",
   "remotes.*": "object",

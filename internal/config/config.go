@@ -52,7 +52,19 @@ type Config struct {
 	// CodeMode lets agents run code against their connector tools
 	// (docs/spec/04). Off unless enabled.
 	CodeMode CodeMode `yaml:"code_mode"`
+	// Metrics serves /metrics in the Prometheus format (D18). Off unless
+	// enabled; it then needs FIREGUILD_METRICS_TOKEN, which scrapers send
+	// as a bearer token.
+	Metrics Metrics `yaml:"metrics"`
 }
+
+// Metrics configures /metrics.
+type Metrics struct {
+	Enabled bool `yaml:"enabled"`
+}
+
+// MetricsTokenEnv holds the token /metrics asks for.
+const MetricsTokenEnv = "FIREGUILD_METRICS_TOKEN"
 
 // CodeMode configures code_run.
 type CodeMode struct {
@@ -113,6 +125,9 @@ func (c *Config) fill(base string) {
 	}
 	if v := os.Getenv("FIREGUILD_CODE_MODE"); v == "true" || v == "1" {
 		c.CodeMode.Enabled = true
+	}
+	if v := os.Getenv("FIREGUILD_METRICS"); v == "true" || v == "1" {
+		c.Metrics.Enabled = true
 	}
 	if v := os.Getenv("FIREGUILD_TRUST_PROXY"); v == "true" || v == "1" {
 		c.TrustProxy = true

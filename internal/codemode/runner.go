@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/metrics"
 	"os"
 	"os/exec"
 	"runtime"
@@ -97,6 +98,32 @@ var ErrBusy = errors.New("too many code runs at once; try again shortly")
 // Run runs code with the named tools. The sandbox is treated as untrusted:
 // the hub checks every call's tool and counts them itself.
 func (rn *Runner) Run(ctx context.Context, code string, tools []string, call CallFunc) (Result, error) {
+	start := time.Now()
+	res, err := rn.run(ctx, code, tools, call)
+	result := "ok"
+	switch {
+	case errors.Is(err, ErrBusy):
+		result = "busy"
+	case err != nil:
+		result = "failed"
+	case res.Error != "":
+		result = "error"
+	}
+	runs.Inc(result)
+	if result != "busy" {
+		runDuration.Observe(time.Since(start).Seconds())
+	}
+	return res, err
+}
+
+// Code Mode metrics (D18): results are ok, error (the code threw or hit a
+// limit), failed (the sandbox did not run) and busy.
+var (
+	runs        = metrics.Default.NewCounter("fireguild_code_runs_total", "Code Mode runs, by result.", "result")
+	runDuration = metrics.Default.NewHistogram("fireguild_code_run_duration_seconds", "How long Code Mode runs took.", metrics.DurationBuckets)
+)
+
+func (rn *Runner) run(ctx context.Context, code string, tools []string, call CallFunc) (Result, error) {
 	start := time.Now()
 	lim := rn.Limits.withDefaults()
 	res := Result{Calls: []Call{}}

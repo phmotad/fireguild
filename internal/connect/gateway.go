@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/metrics"
 	"github.com/phmotad/fireguild/internal/tenant"
 	"net/http"
 	"strings"
@@ -533,7 +534,15 @@ type callRecord struct {
 	run                   string
 }
 
+// Gateway metrics (D18): by organization and connector, never by person.
+var (
+	gatewayCalls    = metrics.Default.NewCounter("fireguild_gateway_calls_total", "Connector tool calls through the gateway, by result.", "org", "connector", "status")
+	gatewayDuration = metrics.Default.NewHistogram("fireguild_gateway_call_duration_seconds", "How long connector tool calls took.", metrics.DurationBuckets, "org", "connector")
+)
+
 func (s *Service) record(ctx context.Context, r callRecord, status string, err error, start time.Time) {
+	gatewayCalls.Inc(r.p.Org, r.connector, status)
+	gatewayDuration.Observe(s.now().Sub(start).Seconds(), r.p.Org, r.connector)
 	msg := ""
 	if err != nil {
 		msg = truncate(err.Error(), 500)

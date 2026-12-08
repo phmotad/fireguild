@@ -60,10 +60,12 @@ type Org struct {
 // Hub serves every organization in the registry.
 type Hub struct {
 	Config *config.Config
-	Store  *store.Store
-	Audit  *audit.Log
-	Logger *slog.Logger
-	Memory *memory.Service
+	// metricsToken is what /metrics asks scrapers for.
+	metricsToken string
+	Store        *store.Store
+	Audit        *audit.Log
+	Logger       *slog.Logger
+	Memory       *memory.Service
 	// LLM holds each organization's model providers and runs their tasks.
 	LLM *llm.Service
 	// Git turns merged pull requests into memory.
@@ -91,10 +93,15 @@ type Hub struct {
 
 // New opens the registry and the audit log.
 func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
+	metricsToken := strings.TrimSpace(os.Getenv(metricsTokenEnv))
+	if cfg.Metrics.Enabled && len(metricsToken) < 16 {
+		return nil, fmt.Errorf("metrics are on: set %s to a random token of at least 16 characters, which scrapers send as a bearer token", metricsTokenEnv)
+	}
 	st, err := store.Open(cfg.DatabaseURL)
 	if err != nil {
 		return nil, err
 	}
+	queues.Store(st)
 	log, err := audit.Open(filepath.Join(cfg.DataDir, "audit.log"))
 	if err != nil {
 		st.Close()
@@ -164,7 +171,7 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 	if cfg.CodeMode.Enabled {
 		code = &codemode.Runner{Limits: cfg.CodeMode.Limits}
 	}
-	return &Hub{Config: cfg, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, Git: git, Consolidation: cons, Curation: cur,
+	return &Hub{Config: cfg, metricsToken: metricsToken, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, Git: git, Consolidation: cons, Curation: cur,
 		Connect: conn, Cards: cardSvc, Sessions: sessions.New(st.DB()), Code: code, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
 }
 
@@ -350,7 +357,10 @@ func (h *Hub) sessionProject(p identity.Principal, r *http.Request) (string, err
 }
 
 // Handler returns the HTTP routes: /mcp (authenticated) and /healthz.
-func (h *Hub) Handler() http.Handler {
+func (h *Hub) Handler() http.Handler { return measured(h.Routes()) }
+
+// Routes is the hub's mux, without the request metrics.
+func (h *Hub) Routes() *http.ServeMux {
 	mcpHandler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		p, ok := identity.FromTokenInfo(auth.TokenInfoFromContext(r.Context()))
 		if !ok {
@@ -399,6 +409,10 @@ func (h *Hub) Handler() http.Handler {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprintln(w, "ok")
 	})
+	mux.HandleFunc("GET /readyz", h.ready)
+	if h.Config.Metrics.Enabled {
+		mux.HandleFunc("GET /metrics", h.serveMetrics)
+	}
 	return mux
 }
 

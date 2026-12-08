@@ -43,6 +43,9 @@ func (d db) QueryRow(q string, args ...any) *sql.Row {
 func (d db) ExecContext(ctx context.Context, q string, args ...any) (sql.Result, error) {
 	return d.DB.ExecContext(d.scoped(ctx), rebind(q), args...)
 }
+func (d db) QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+	return d.DB.QueryContext(d.scoped(ctx), rebind(q), args...)
+}
 func (d db) QueryRowContext(ctx context.Context, q string, args ...any) *sql.Row {
 	return d.DB.QueryRowContext(d.scoped(ctx), rebind(q), args...)
 }

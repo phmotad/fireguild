@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
-	"net/http"
 	"net/http/httptest"
 	"sort"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/phmotad/fireguild/internal/gitevents"
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/memory"
+	"github.com/phmotad/fireguild/internal/metrics"
 	"github.com/phmotad/fireguild/internal/store"
 )
 
@@ -106,7 +106,7 @@ var publicRoutes = []string{
 	"GET /mcp", "POST /mcp", "DELETE /mcp",
 	"POST /hooks/claude-code",
 	"POST /webhooks/acme/github",
-	"GET /healthz",
+	"GET /healthz", "GET /readyz", "GET /metrics",
 	"GET /.well-known/oauth-protected-resource",
 	"GET /.well-known/oauth-protected-resource/mcp",
 	"GET /.well-known/oauth-authorization-server",
@@ -119,10 +119,8 @@ var publicRoutes = []string{
 
 func TestContractRoutes(t *testing.T) {
 	f := setup(t)
-	mux, ok := f.hub.Handler().(*http.ServeMux)
-	if !ok {
-		t.Fatalf("the hub's handler is a %T, not a ServeMux", f.hub.Handler())
-	}
+	f.hub.Config.Metrics.Enabled = true // /metrics is part of the contract when on
+	mux := f.hub.Routes()
 	contract.Frozen(t, *update, "routes.json", publicRoutes, func(prev []string) []string {
 		var out []string
 		for _, route := range prev {
@@ -132,6 +130,26 @@ func TestContractRoutes(t *testing.T) {
 				out = append(out, "route "+route+" is gone")
 			}
 		}
+		return out
+	})
+}
+
+// Metric names and their labels are API: dashboards and alerts use them.
+func TestContractMetrics(t *testing.T) {
+	now := metrics.Default.Describe()
+	contract.Frozen(t, *update, "metrics.json", now, func(prev map[string][]string) []string {
+		var out []string
+		for name, labels := range prev {
+			cur, ok := now[name]
+			if !ok {
+				out = append(out, "metric "+name+" was removed")
+				continue
+			}
+			if strings.Join(cur, ",") != strings.Join(labels, ",") {
+				out = append(out, "metric "+name+" changed its labels from "+strings.Join(labels, ",")+" to "+strings.Join(cur, ","))
+			}
+		}
+		sort.Strings(out)
 		return out
 	})
 }

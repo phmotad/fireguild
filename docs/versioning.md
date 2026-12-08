@@ -17,7 +17,7 @@ Antes da 1.0 (as versões 0.x), qualquer versão podia quebrar. Daqui em diante,
 | Ferramentas MCP | Os nomes; os esquemas dos argumentos (campos, tipos, obrigatórios, valores aceitos); os esquemas dos resultados (campos, tipos, o que sempre vem) | `internal/server/testdata/contract/tools.json` |
 | Hooks | `POST /hooks/{client}` e os eventos aceitos (`SessionStart`, `UserPromptSubmit`, `PostToolUse`, `PreCompact`, `SessionEnd`) | `internal/server/testdata/contract/hook_events.json` |
 | Webhooks de git | `POST /webhooks/{org}/{provider}` e os provedores (`github`, `gitlab`, `azure`) | `internal/server/testdata/contract/webhook_providers.json` |
-| Endpoints HTTP | `/mcp`, `/healthz`, OAuth (`/oauth/*`, `/.well-known/*`), convites (`/invite/{code}`) e o documento do cliente dos conectores | `internal/server/testdata/contract/routes.json` |
+| Endpoints HTTP | `/mcp`, `/healthz`, `/readyz`, `/metrics` (os nomes e rótulos das métricas também), OAuth (`/oauth/*`, `/.well-known/*`), convites (`/invite/{code}`) e o documento do cliente dos conectores | `internal/server/testdata/contract/routes.json` e `metrics.json` |
 | CLI | Os comandos (`fireguild users add`…) e as flags | `cmd/fireguild/testdata/contract/commands.json` e `flags.json` |
 | Configuração | As chaves do `fireguild.yaml` e seus tipos; as variáveis `FIREGUILD_*` | `internal/config/testdata/contract/config.json` e `env.json` |
 | Arquivos | O formato do backup e o do export (campo `format` do `manifest.json`): uma 1.x restaura o backup de qualquer 1.x anterior | `backup.Format`, `datarights.Format` |

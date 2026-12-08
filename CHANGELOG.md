@@ -10,6 +10,8 @@ O caminho para a 1.0.0 ([spec 09](docs/spec/09-roadmap.md#v10-estabilidade)).
 
 ### Added
 
+- `/metrics` no formato do Prometheus, desligado por padrão e protegido por `FIREGUILD_METRICS_TOKEN`: requisições, chamadas do gateway, Code Mode, filas de webhooks e embeddings, eventos de hook. Sem dados de pessoas (D18).
+- `/readyz`, que responde `503` quando o banco não responde.
 - Política de versões e contrato público ([docs/versioning.md](docs/versioning.md)). Testes `TestContract*` congelam as ferramentas MCP e seus esquemas, os eventos de hook, os provedores de webhook, as rotas HTTP, os comandos e flags da CLI, as chaves da configuração e as variáveis `FIREGUILD_*`.
 - `fireguild migrate` com `-check`, que diz o que vai rodar. Antes de migrar, o `serve` e o `migrate` fazem um backup e conferem que ele restaura (`-skip-backup` para quem faz backup por fora).
 - Uma instância por banco, garantida por trava no Postgres (D15).
