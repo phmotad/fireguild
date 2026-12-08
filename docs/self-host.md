@@ -171,6 +171,45 @@ O hub isola as organizações também no banco, com Row-Level Security. Ao subir
 - Com o Postgres do compose, o usuário é superusuário. O hub cria sozinho o papel `fireguild_app` e roda as consultas com ele. Não há nada a fazer.
 - Num Postgres gerenciado (RDS, Cloud SQL, Azure), use um usuário dono do banco que **não** tenha `BYPASSRLS`, e crie antes a extensão `vector` com o usuário administrador (`CREATE EXTENSION vector;`). Se o usuário tiver `BYPASSRLS`, o hub não sobe e explica o motivo.
 
+## Exportar e apagar dados (LGPD)
+
+Para levar tudo de uma organização (sair do FireGuild, guardar ou auditar), rode no servidor:
+
+```sh
+docker compose exec fireguild fireguild export -org acme -out /srv/data/backups/acme.tar.gz
+```
+
+O arquivo traz:
+
+- cada tabela da organização em JSON Lines;
+- a memória em markdown;
+- os eventos de auditoria;
+- o repositório de skills com o histórico (`git clone skills.bundle`);
+- os registros de propostas.
+
+Ficam de fora tokens, credenciais (de conectores, modelos e webhooks) e a memória privada de cada pessoa: a exportação leva o que um admin da organização vê. Mesmo assim, o arquivo tem dados pessoais do time: guarde-o como guardaria o backup.
+
+Quando uma pessoa pede a exclusão dos dados dela:
+
+```sh
+docker compose exec fireguild fireguild users erase -user ana -confirm ana
+```
+
+É definitivo, e a exclusão fica registrada na auditoria.
+
+- **O que é apagado:**
+  - a conta, os vínculos e os tokens;
+  - os eventos brutos das sessões (com os prompts);
+  - as notas de trabalho, os resumos de sessão e a memória privada dela;
+  - os feedbacks, as credenciais de conectores, as aprovações e as execuções de código;
+  - as skills pessoais, que saem do `main` do repositório.
+- **O que fica com um pseudônimo aleatório** (`erased-…`), por ser trabalho do time: decisões e fatos compartilhados, cards, execuções e chamadas.
+- **O que fica como estava:**
+  - o texto que ela escreveu dentro de itens compartilhados; edite o item se ele citar a pessoa;
+  - o histórico do git das skills; reescrever o histórico, se o pedido exigir, é manual (`git filter-repo`);
+  - os eventos antigos da auditoria, mantidos como registro legal.
+- **O que impede a exclusão:** o comando recusa apagar o último dono de uma organização ou o último superadmin.
+
 ## Backup
 
 ```sh

@@ -26,6 +26,7 @@ import (
 	"github.com/phmotad/fireguild/internal/backup"
 	"github.com/phmotad/fireguild/internal/codemode"
 	"github.com/phmotad/fireguild/internal/config"
+	"github.com/phmotad/fireguild/internal/datarights"
 	"github.com/phmotad/fireguild/internal/forge"
 	"github.com/phmotad/fireguild/internal/gitrepo"
 	"github.com/phmotad/fireguild/internal/identity"
@@ -63,6 +64,11 @@ Accounts (instance)
   fireguild users disable  -user <id>                          revokes all tokens
   fireguild users enable   -user <id>
   fireguild users superadmin -user <id> [-off]
+  fireguild users erase    -user <id> -confirm <id>
+      At the person's request (LGPD, GDPR), for good: their account, tokens,
+      raw sessions, working notes, session summaries, private memory,
+      credentials and personal skills go; the team's work stays under a
+      random pseudonym. Recorded in the audit log.
 
 Organizations
   fireguild orgs add       -org <slug> -owner <user> [-name n] [-auto-publish=false]
@@ -195,6 +201,12 @@ Cards (each project's own; ids like APP-12). Commands act as -user, with their p
       * marks a column where work is done. A column keeps its cards while its name stays;
       one that goes away must be empty. The key changes only while the project has no cards.
 
+Export (everything an organization has, to leave or to keep)
+  fireguild export -org o [-out file.tar.gz]
+      Tables as JSON lines, memory as markdown, the audit events, the skills
+      repository as a git bundle and the proposals. Never credentials,
+      tokens, or memory private to one person.
+
 Backup
   fireguild backup  [-out file.tar.gz]      database, skills repositories, proposals, audit
   fireguild restore -in file.tar.gz [-force]  into data_dir and an empty database_url (server stopped)
@@ -235,6 +247,8 @@ func run(args []string, out io.Writer) error {
 		return cmdHook(os.Stdin, out, os.Stderr, rest)
 	case "backup":
 		return admin(out, "backup", rest, cmdBackup)
+	case "export":
+		return admin(out, "export", rest, cmdExport)
 	case "restore":
 		return cmdRestore(out, rest)
 	}
@@ -361,7 +375,7 @@ var stringFlags = []string{"config", "user", "name", "email", "org", "owner", "r
 	"query", "expect", "in", "weights",
 	"preset", "base-url", "key-env", "task", "models", "budget", "embed", "dimensions", "provider", "day",
 	"url", "title", "header", "tools", "limit", "auth", "client-id", "client-secret-env", "kind", "spec", "policy", "profile",
-	"card", "column", "assignee", "labels", "body", "text", "key", "columns"}
+	"card", "column", "assignee", "labels", "body", "text", "key", "columns", "confirm"}
 
 func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := &env{out: out, cmd: cmd, str: map[string]*string{}, bools: map[string]*bool{}, multi: map[string]*multiFlag{}}
@@ -483,6 +497,29 @@ var commands = map[string]handler{
 		e.record("", "user.disable", e.s("user"), nil)
 		fmt.Fprintf(e.out, "%s disabled; all of their tokens are revoked.\n", e.s("user"))
 		return nil
+	},
+	"users erase": func(e *env) error {
+		if err := e.need("user"); err != nil {
+			return err
+		}
+		user := e.s("user")
+		rep, err := datarights.Erase(context.Background(), e.hub.Config, e.st, user, e.s("confirm"))
+		if errors.Is(err, datarights.ErrConfirm) {
+			return fmt.Errorf("erasing %s cannot be undone: run it again with -confirm %s", user, user)
+		}
+		if err != nil {
+			return err
+		}
+		detail := map[string]any{"pseudonym": rep.Pseudonym, "deleted": rep.Deleted, "pseudonymized": rep.Renamed}
+		e.record("", "user.erase", user, detail)
+		for _, o := range rep.Orgs {
+			e.record(o, "user.erase", user, map[string]any{"pseudonym": rep.Pseudonym})
+		}
+		fmt.Fprintf(e.out, "%s is erased. Their work kept by the team now says %s.\n", user, rep.Pseudonym)
+		for _, w := range rep.Warnings {
+			fmt.Fprintln(e.out, "warning:", w)
+		}
+		return e.print(rep)
 	},
 	"users enable": func(e *env) error {
 		if err := e.need("user"); err != nil {
@@ -915,6 +952,41 @@ func cmdBackup(e *env) error {
 	e.record("", "instance.backup", out, map[string]any{"orgs": m.Orgs, "files": m.Files})
 	fmt.Fprintf(e.out, "Backup written to %s: %d files, organizations %s, schema %d.\nIt holds password and token hashes: keep it private.\n",
 		out, m.Files, strings.Join(m.Orgs, ", "), m.Schema)
+	return nil
+}
+
+func cmdExport(e *env) error {
+	if err := e.need("org"); err != nil {
+		return err
+	}
+	org := e.s("org")
+	out := e.s("out")
+	if out == "" {
+		out = "fireguild-export-" + org + "-" + time.Now().UTC().Format("20060102-150405") + ".tar.gz"
+	}
+	tmp := out + ".partial"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	m, err := datarights.Export(context.Background(), e.hub.Config, e.st, e.hub.Audit, org, server.Version, f)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, out); err != nil {
+		return err
+	}
+	rows := 0
+	for _, n := range m.Tables {
+		rows += n
+	}
+	e.record(org, "org.export", out, map[string]any{"rows": rows, "memory": m.Memory, "audit": m.Audit})
+	fmt.Fprintf(e.out, "Export of %s written to %s: %d rows in %d tables, %d memory items, %d audit events.\nIt holds the organization's personal data: keep it private.\n",
+		org, out, rows, len(m.Tables), m.Memory, m.Audit)
 	return nil
 }
 

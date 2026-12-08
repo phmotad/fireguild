@@ -88,3 +88,29 @@ func (l *Log) Read(match func(Event) bool, limit int) ([]Event, error) {
 	slices.Reverse(ring)
 	return ring, sc.Err()
 }
+
+// Each calls fn with every event that matches, oldest first.
+func (l *Log) Each(match func(Event) bool, fn func(Event) error) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	f, err := os.Open(l.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
+	for sc.Scan() {
+		var e Event
+		if json.Unmarshal(sc.Bytes(), &e) != nil || (match != nil && !match(e)) {
+			continue
+		}
+		if err := fn(e); err != nil {
+			return err
+		}
+	}
+	return sc.Err()
+}
