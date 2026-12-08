@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"time"
 
 	"github.com/phmotad/fireguild/internal/identity"
@@ -34,6 +35,7 @@ func scanProposal(sc interface{ Scan(...any) error }) (Proposal, error) {
 // Proposals lists an organization's proposals in the statuses (all when
 // none), newest first. It does not check who may see them: Visible does.
 func (s *Service) Proposals(ctx context.Context, org string, statuses []string, limit int) ([]Proposal, error) {
+	ctx = tenant.Org(ctx, org)
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
@@ -63,6 +65,7 @@ func (s *Service) Proposals(ctx context.Context, org string, statuses []string, 
 
 // Proposal returns one proposal.
 func (s *Service) Proposal(ctx context.Context, org string, id int64) (Proposal, error) {
+	ctx = tenant.Org(ctx, org)
 	p, err := scanProposal(s.db.QueryRowContext(ctx, `SELECT `+proposalColumns+` FROM curation_proposals WHERE org = $1 AND id = $2`, org, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrNotFound
@@ -73,6 +76,7 @@ func (s *Service) Proposal(ctx context.Context, org string, id int64) (Proposal,
 // Curates reports whether the principal curates every item of the
 // proposal: only then does it see and decide it.
 func (s *Service) Curates(ctx context.Context, p identity.Principal, pr Proposal) bool {
+	ctx = tenant.Org(ctx, p.Org)
 	for _, id := range pr.Items {
 		d, err := s.mem.Get(ctx, p, id)
 		if err != nil || !memory.CanCurate(p, d.Item) {
@@ -83,6 +87,7 @@ func (s *Service) Curates(ctx context.Context, p identity.Principal, pr Proposal
 }
 
 func (s *Service) decidable(ctx context.Context, p identity.Principal, id int64, status string) (Proposal, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	pr, err := s.Proposal(ctx, p.Org, id)
 	if err != nil {
 		return pr, err
@@ -112,6 +117,7 @@ func (s *Service) decide(ctx context.Context, pr Proposal, from, to, by string) 
 // items: a merge activates the merged page, which supersedes (archives) the
 // items; a promotion activates the rule; an archive proposal archives.
 func (s *Service) Approve(ctx context.Context, p identity.Principal, id int64) (Proposal, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	pr, err := s.decidable(ctx, p, id, Open)
 	if err != nil {
 		return pr, err
@@ -144,6 +150,7 @@ func (s *Service) Approve(ctx context.Context, p identity.Principal, id int64) (
 
 // Dismiss rejects an open proposal; its draft, if any, is archived.
 func (s *Service) Dismiss(ctx context.Context, p identity.Principal, id int64) (Proposal, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	pr, err := s.decidable(ctx, p, id, Open)
 	if err != nil {
 		return pr, err
@@ -159,6 +166,7 @@ func (s *Service) Dismiss(ctx context.Context, p identity.Principal, id int64) (
 // Undo restores an item the curation archived on its own, within
 // UndoWindow.
 func (s *Service) Undo(ctx context.Context, p identity.Principal, id int64) (Proposal, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	pr, err := s.decidable(ctx, p, id, Applied)
 	if err != nil {
 		return pr, err

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"net/http"
 	"strings"
 	"time"
@@ -76,6 +77,7 @@ func (s *Service) Close() {
 // credential returns the header a call carries: the organization's, the
 // person's, or none.
 func (s *Service) credential(ctx context.Context, c Connector, user string) (header, value string, err error) {
+	ctx = tenant.Org(ctx, c.Org)
 	if PerPerson(c.Auth) {
 		return s.userCredential(ctx, c, user)
 	}
@@ -113,6 +115,7 @@ func (t withHeader) RoundTrip(r *http.Request) (*http.Response, error) {
 // session returns an open session with the connector, opening one if
 // needed.
 func (s *Service) session(ctx context.Context, c Connector, user string) (*mcp.ClientSession, error) {
+	ctx = tenant.Org(ctx, c.Org)
 	if !PerPerson(c.Auth) {
 		user = ""
 	}
@@ -187,6 +190,7 @@ type SyncResult struct {
 // person brings a credential. New tools come disabled; an enabled tool
 // whose definition changed is held until someone approves it again.
 func (s *Service) Sync(ctx context.Context, org, slug, user string) (SyncResult, error) {
+	ctx = tenant.Org(ctx, org)
 	c, err := s.Get(ctx, org, slug)
 	if err != nil {
 		return SyncResult{}, err
@@ -205,6 +209,7 @@ func (s *Service) Sync(ctx context.Context, org, slug, user string) (SyncResult,
 
 // mcpTools lists the tools of an MCP connector.
 func (s *Service) mcpTools(ctx context.Context, c Connector, user string) ([]toolDef, error) {
+	ctx = tenant.Org(ctx, c.Org)
 	var listed []*mcp.Tool
 	for attempt := 0; ; attempt++ {
 		sess, err := s.session(ctx, c, user)
@@ -237,6 +242,7 @@ func (s *Service) mcpTools(ctx context.Context, c Connector, user string) ([]too
 }
 
 func (s *Service) sync(ctx context.Context, c Connector, user string) (SyncResult, error) {
+	ctx = tenant.Org(ctx, c.Org)
 	var listed []toolDef
 	var res SyncResult
 	var err error
@@ -369,6 +375,7 @@ func grantArgs(p identity.Principal) []any {
 // of connectors granted to the person, one of their teams or the session's
 // project. It does not check the token's scope: the caller does.
 func (s *Service) Usable(ctx context.Context, p identity.Principal) ([]Tool, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	rows, err := s.db.QueryContext(ctx, usableQuery+` ORDER BY t.connector, t.name`, grantArgs(p)...)
 	if err != nil {
 		return nil, err
@@ -380,6 +387,7 @@ func (s *Service) Usable(ctx context.Context, p identity.Principal) ([]Tool, err
 // usable returns one tool if the principal may call it now: grants, the
 // tool's approval and the connector's state are read again on every call.
 func (s *Service) usable(ctx context.Context, p identity.Principal, slug, name string) (Tool, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	rows, err := s.db.QueryContext(ctx, usableQuery+` AND t.connector = $5 AND t.name = $6`, append(grantArgs(p), slug, name)...)
 	if err != nil {
 		return Tool{}, err
@@ -420,6 +428,7 @@ type CallInfo struct {
 // Call calls connector__tool as the principal and records the call. A tool
 // error comes back as the result, as the server sent it.
 func (s *Service) Call(ctx context.Context, p identity.Principal, fullName string, args json.RawMessage, info CallInfo) (*mcp.CallToolResult, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	start := s.now()
 	slug, name, _ := strings.Cut(fullName, Separator)
 	rec := callRecord{p: p, info: info, connector: slug, tool: name, args: argsHash(args), credential: AuthNone}
@@ -562,6 +571,7 @@ type CallRow struct {
 // Calls lists an organization's recent calls, newest first; connector
 // narrows them to one.
 func (s *Service) Calls(ctx context.Context, org, connector string, limit int) ([]CallRow, error) {
+	ctx = tenant.Org(ctx, org)
 	if limit <= 0 || limit > 1000 {
 		limit = 100
 	}

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/phmotad/fireguild/internal/tenant"
 )
 
 func TestBoard(t *testing.T) {
@@ -85,7 +87,7 @@ func TestBoard(t *testing.T) {
 		session, typ string
 		ts           int64
 	}{{"live-1", "SessionStart", now - 60}, {"old-1", "SessionStart", now - 7200}, {"live-2", "SessionStart", now}} {
-		_, err := s.db.Exec(`INSERT INTO memory_events(org, user_id, client, session_id, project, type, payload, ts) VALUES('acme','ana','claude-code',$1,'app',$2,'{}',$3)`,
+		_, err := s.db.ExecContext(admin, `INSERT INTO memory_events(org, user_id, client, session_id, project, type, payload, ts) VALUES('acme','ana','claude-code',$1,'app',$2,'{}',$3)`,
 			ev.session, ev.typ, ev.ts)
 		must(t, err)
 	}
@@ -98,7 +100,7 @@ func TestBoard(t *testing.T) {
 	if two := b[2]; two != nil && len(two.Working) > 0 {
 		t.Fatalf("an idle session is not working: %+v", two)
 	}
-	_, err = s.db.Exec(`INSERT INTO memory_events(org, user_id, client, session_id, project, type, payload, ts) VALUES('acme','ana','claude-code','live-1','app','SessionEnd','{}',$1)`, now)
+	_, err = s.db.ExecContext(admin, `INSERT INTO memory_events(org, user_id, client, session_id, project, type, payload, ts) VALUES('acme','ana','claude-code','live-1','app','SessionEnd','{}',$1)`, now)
 	must(t, err)
 	must(t, s.SessionTouched(ctx, "acme", "ana", "live-1"))
 	if !heard() {
@@ -111,3 +113,7 @@ func TestBoard(t *testing.T) {
 		t.Fatalf("private board: %v", err)
 	}
 }
+
+// admin scopes the tests' own SQL to every organization (row-level
+// security holds in tests too).
+var admin = tenant.All(context.Background(), tenant.Admin)

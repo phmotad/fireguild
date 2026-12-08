@@ -3,6 +3,7 @@ package connect
 import (
 	"context"
 	"errors"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"time"
 
 	"github.com/phmotad/fireguild/internal/identity"
@@ -32,6 +33,7 @@ type Run struct {
 // CodeTools lists the tools the principal may call from code: the live,
 // granted ones that do not ask first.
 func (s *Service) CodeTools(ctx context.Context, p identity.Principal) ([]Tool, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	all, err := s.Usable(ctx, p)
 	if err != nil {
 		return nil, err
@@ -48,6 +50,7 @@ func (s *Service) CodeTools(ctx context.Context, p identity.Principal) ([]Tool, 
 // StartRun records a run before it starts, so the code is kept even if
 // the hub stops during it.
 func (s *Service) StartRun(ctx context.Context, p identity.Principal, client, code string) (string, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	id := randomString()
 	if len(code) > maxRunCode {
 		code = code[:maxRunCode]
@@ -58,7 +61,8 @@ func (s *Service) StartRun(ctx context.Context, p identity.Principal, client, co
 }
 
 // FinishRun records how a run ended.
-func (s *Service) FinishRun(ctx context.Context, id, errMsg string, calls int, duration time.Duration) error {
+func (s *Service) FinishRun(ctx context.Context, org, id, errMsg string, calls int, duration time.Duration) error {
+	ctx = tenant.Org(ctx, org)
 	status := "ok"
 	if errMsg != "" {
 		status = "error"
@@ -70,6 +74,7 @@ func (s *Service) FinishRun(ctx context.Context, id, errMsg string, calls int, d
 
 // Runs lists an organization's recent runs, newest first.
 func (s *Service) Runs(ctx context.Context, org string, limit int) ([]Run, error) {
+	ctx = tenant.Org(ctx, org)
 	if limit <= 0 || limit > 200 {
 		limit = 20
 	}

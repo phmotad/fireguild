@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -259,6 +260,7 @@ func scanConnector(sc interface{ Scan(...any) error }) (Connector, error) {
 
 // List returns an organization's connectors.
 func (s *Service) List(ctx context.Context, org string) ([]Connector, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT `+connectorColumns+` FROM connectors WHERE org = $1 ORDER BY slug`, org)
 	if err != nil {
 		return nil, err
@@ -277,6 +279,7 @@ func (s *Service) List(ctx context.Context, org string) ([]Connector, error) {
 
 // Get returns one connector.
 func (s *Service) Get(ctx context.Context, org, slug string) (Connector, error) {
+	ctx = tenant.Org(ctx, org)
 	c, err := scanConnector(s.db.QueryRowContext(ctx, `SELECT `+connectorColumns+` FROM connectors WHERE org = $1 AND slug = $2`, org, slug))
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, ErrNotFound
@@ -289,6 +292,7 @@ func (s *Service) Get(ctx context.Context, org, slug string) (Connector, error) 
 // sends it: an admin could otherwise point the team's credential at another
 // server.
 func (s *Service) Save(ctx context.Context, org string, in Input, by string, owner bool) (Connector, error) {
+	ctx = tenant.Org(ctx, org)
 	in.Slug, in.Title = strings.TrimSpace(in.Slug), strings.TrimSpace(in.Title)
 	in.URL, in.Header, in.Secret = strings.TrimSpace(in.URL), strings.TrimSpace(in.Header), strings.TrimSpace(in.Secret)
 	in.ClientID, in.ClientSecret = strings.TrimSpace(in.ClientID), strings.TrimSpace(in.ClientSecret)
@@ -449,6 +453,7 @@ func webURL(raw string) bool {
 // given, the one stored, or the document's first server. A sync never
 // changes it: the document does not decide where the credential goes.
 func (s *Service) checkOpenAPI(ctx context.Context, org string, in *Input, old Connector, exists bool) error {
+	ctx = tenant.Org(ctx, org)
 	if in.Auth == AuthUser {
 		return invalid("an OpenAPI connector takes no credential, the organization's or each person's key; signing in with OAuth is for MCP servers")
 	}
@@ -504,6 +509,7 @@ func reservedHeader(h string) bool {
 
 // SetDisabled turns a connector off or on: an off connector offers nothing.
 func (s *Service) SetDisabled(ctx context.Context, org, slug string, off bool, by string) error {
+	ctx = tenant.Org(ctx, org)
 	res, err := s.db.ExecContext(ctx, `UPDATE connectors SET disabled = $1, updated_by = $2, updated_at = $3 WHERE org = $4 AND slug = $5`,
 		off, by, s.now().Unix(), org, slug)
 	if err != nil {
@@ -519,6 +525,7 @@ func (s *Service) SetDisabled(ctx context.Context, org, slug string, off bool, b
 // Remove deletes a connector with its tools and grants. The record of its
 // calls stays.
 func (s *Service) Remove(ctx context.Context, org, slug string) error {
+	ctx = tenant.Org(ctx, org)
 	res, err := s.db.ExecContext(ctx, `DELETE FROM connectors WHERE org = $1 AND slug = $2`, org, slug)
 	if err != nil {
 		return err
@@ -532,6 +539,7 @@ func (s *Service) Remove(ctx context.Context, org, slug string) error {
 
 // Tools lists a connector's tools.
 func (s *Service) Tools(ctx context.Context, org, slug string) ([]Tool, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT connector, name, title, description, input_schema, annotations, hash, enabled, approved_hash, gone, seen_at, op, policy
 		FROM connector_tools WHERE org = $1 AND connector = $2 ORDER BY gone, name`, org, slug)
 	if err != nil {
@@ -571,6 +579,7 @@ func scanTools(rows *sql.Rows) ([]Tool, error) {
 // with all), approving their definitions as they are now. It returns the
 // names it did not find.
 func (s *Service) SetTools(ctx context.Context, org, slug string, names []string, all bool) (missing []string, err error) {
+	ctx = tenant.Org(ctx, org)
 	if _, err := s.Get(ctx, org, slug); err != nil {
 		return nil, err
 	}
@@ -615,6 +624,7 @@ func (s *Service) SetTools(ctx context.Context, org, slug string, names []string
 
 // Grants lists who may use a connector.
 func (s *Service) Grants(ctx context.Context, org, slug string) ([]Grant, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT connector, kind, subject, created_by, created_at FROM connector_grants
 		WHERE org = $1 AND connector = $2 ORDER BY kind, subject`, org, slug)
 	if err != nil {
@@ -645,6 +655,7 @@ func ParseGrant(s string) (kind, subject string, err error) {
 
 // Grant gives a project, team or member the use of a connector.
 func (s *Service) Grant(ctx context.Context, org, slug, kind, subject, by string) error {
+	ctx = tenant.Org(ctx, org)
 	if _, err := s.Get(ctx, org, slug); err != nil {
 		return err
 	}
@@ -673,6 +684,7 @@ func (s *Service) Grant(ctx context.Context, org, slug, kind, subject, by string
 
 // Revoke takes a grant back.
 func (s *Service) Revoke(ctx context.Context, org, slug, kind, subject string) error {
+	ctx = tenant.Org(ctx, org)
 	res, err := s.db.ExecContext(ctx, `DELETE FROM connector_grants WHERE org = $1 AND connector = $2 AND kind = $3 AND subject = $4`, org, slug, kind, subject)
 	if err != nil {
 		return err
@@ -720,6 +732,7 @@ type Offer struct {
 // Offers lists the connectors granted to a person, with their live tools,
 // for the person to see what their agents can call.
 func (s *Service) Offers(ctx context.Context, p identity.Principal) ([]Offer, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	list, err := s.List(ctx, p.Org)
 	if err != nil {
 		return nil, err

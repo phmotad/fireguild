@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"regexp"
 	"slices"
 	"strconv"
@@ -159,6 +160,7 @@ func deriveKey(slug string) string {
 // ensure sets a project up for cards on first use: a key and the default
 // columns. It returns the key.
 func (s *Service) ensure(ctx context.Context, org, project string) (string, error) {
+	ctx = tenant.Org(ctx, org)
 	var key string
 	err := s.db.QueryRowContext(ctx, `SELECT key FROM card_projects WHERE org = $1 AND project = $2`, org, project).Scan(&key)
 	if err == nil {
@@ -255,6 +257,7 @@ func columnID(name string, used map[string]bool) string {
 
 // Key returns the project's card key, setting the project up if needed.
 func (s *Service) Key(ctx context.Context, p identity.Principal, project string) (string, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if !canRead(p, project) {
 		return "", ErrNotFound
 	}
@@ -264,6 +267,7 @@ func (s *Service) Key(ctx context.Context, p identity.Principal, project string)
 // SetKey changes a project's card key, while it has no cards: ids already
 // written in branches and PRs would stop pointing at them.
 func (s *Service) SetKey(ctx context.Context, p identity.Principal, project, key string) error {
+	ctx = tenant.Org(ctx, p.Org)
 	if !canRead(p, project) {
 		return ErrNotFound
 	}
@@ -298,6 +302,7 @@ func (s *Service) SetKey(ctx context.Context, p identity.Principal, project, key
 // Columns lists a project's columns in order, with how many open cards
 // each holds.
 func (s *Service) Columns(ctx context.Context, p identity.Principal, project string) ([]Column, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if !canRead(p, project) {
 		return nil, ErrNotFound
 	}
@@ -326,6 +331,7 @@ func (s *Service) Columns(ctx context.Context, p identity.Principal, project str
 // (and its cards) when its name stays the same, ignoring case; a column
 // that goes away must be empty.
 func (s *Service) SetColumns(ctx context.Context, p identity.Principal, project string, cols []ColumnInput) error {
+	ctx = tenant.Org(ctx, p.Org)
 	if !canRead(p, project) {
 		return ErrNotFound
 	}
@@ -404,6 +410,7 @@ type Input struct {
 
 // Create adds a card at the bottom of its column.
 func (s *Service) Create(ctx context.Context, p identity.Principal, client string, in Input) (Card, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if in.Project == "" {
 		return Card{}, invalid("which project? (none given, and the session has none)")
 	}
@@ -479,6 +486,7 @@ type Patch struct {
 
 // Update changes a card and records each change.
 func (s *Service) Update(ctx context.Context, p identity.Principal, client, ref, defaultProject string, ch Patch) (Card, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	c, err := s.resolve(ctx, p, ref, defaultProject)
 	if err != nil {
 		return Card{}, err
@@ -613,6 +621,7 @@ func (s *Service) Update(ctx context.Context, p identity.Principal, client, ref,
 // Get returns a card and its history. ref is APP-12, or #12 or 12 in
 // defaultProject.
 func (s *Service) Get(ctx context.Context, p identity.Principal, ref, defaultProject string) (Detail, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	c, err := s.resolve(ctx, p, ref, defaultProject)
 	if err != nil {
 		return Detail{}, err
@@ -656,6 +665,7 @@ type Filter struct {
 
 // List returns cards by project and column order.
 func (s *Service) List(ctx context.Context, p identity.Principal, f Filter) ([]Card, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	where := []string{"k.org = $1", "k.archived = $2"}
 	args := []any{p.Org, f.Archived}
 	add := func(cond string, v any) {
@@ -750,6 +760,7 @@ func scanCards(rows *sql.Rows) ([]Card, error) {
 }
 
 func (s *Service) get(ctx context.Context, org, project, _ string, number int) (Card, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, cardSelect+` WHERE k.org = $1 AND k.project = $2 AND k.number = $3`, org, project, number)
 	if err != nil {
 		return Card{}, err
@@ -768,6 +779,7 @@ var refRE = regexp.MustCompile(`^(?:([A-Za-z][A-Za-z0-9]{1,9})-|#)?(\d{1,9})$`)
 
 // resolve finds the card ref names that the principal can read.
 func (s *Service) resolve(ctx context.Context, p identity.Principal, ref, defaultProject string) (Card, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	m := refRE.FindStringSubmatch(strings.TrimSpace(ref))
 	if m == nil {
 		return Card{}, invalid("a card is named like APP-12 (or #12 in the session's project)")
@@ -794,6 +806,7 @@ func (s *Service) resolve(ctx context.Context, p identity.Principal, ref, defaul
 
 // column finds a project's column by id or name; empty is the first one.
 func (s *Service) column(ctx context.Context, org, project, name string) (Column, error) {
+	ctx = tenant.Org(ctx, org)
 	var c Column
 	q := `SELECT id, name, position, done FROM card_columns WHERE org = $1 AND project = $2 ORDER BY position LIMIT 1`
 	args := []any{org, project}
@@ -810,6 +823,7 @@ func (s *Service) column(ctx context.Context, org, project, name string) (Column
 }
 
 func (s *Service) columnNames(ctx context.Context, org, project string) ([]string, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT name FROM card_columns WHERE org = $1 AND project = $2 ORDER BY position`, org, project)
 	if err != nil {
 		return nil, err
@@ -827,6 +841,7 @@ func (s *Service) columnNames(ctx context.Context, org, project string) ([]strin
 // member checks an assignee: a member of the organization. "me" is the
 // caller; "" is nobody.
 func (s *Service) member(ctx context.Context, p identity.Principal, who string) (string, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	who = strings.TrimSpace(who)
 	switch who {
 	case "":

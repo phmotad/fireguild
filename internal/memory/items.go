@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"strings"
 
 	"github.com/phmotad/fireguild/internal/identity"
@@ -41,6 +42,7 @@ type Detail struct {
 // Get returns an item the principal can see, with versions and edges.
 // Items out of reach are reported as not found.
 func (s *Service) Get(ctx context.Context, p identity.Principal, id string) (Detail, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	it, err := getItem(ctx, s.db, id, false)
 	if err != nil {
 		return Detail{}, err
@@ -74,6 +76,7 @@ func (s *Service) Get(ctx context.Context, p identity.Principal, id string) (Det
 // edges lists an item's links, leaving out memory items the principal
 // cannot see.
 func (s *Service) edges(ctx context.Context, p identity.Principal, id string) ([]Edge, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	rows, err := s.db.QueryContext(ctx, `SELECT src_type, src_id, rel, dst_type, dst_id, created_by, created_at FROM memory_edges
 		WHERE org = $1 AND ((src_type = 'memory' AND src_id = $2) OR (dst_type = 'memory' AND dst_id = $2))
 		ORDER BY created_at, rel`, p.Org, id)
@@ -133,6 +136,7 @@ func canEdit(p identity.Principal, it Item) error {
 // Update replaces an item's title and body, keeping the old text as a
 // version. It passes the same masking and size checks as Record.
 func (s *Service) Update(ctx context.Context, p identity.Principal, id, title, body, reason string) (Result, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	res := Result{Outcome: Created}
 	cur, err := getItem(ctx, s.db, id, false)
 	if err != nil {
@@ -182,6 +186,7 @@ func (s *Service) Update(ctx context.Context, p identity.Principal, id, title, b
 // reviewing and archiving others' items is for maintainers of the scope;
 // authors may archive their own items.
 func (s *Service) SetStatus(ctx context.Context, p identity.Principal, id, status, reason string) (Item, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if !ValidStatus(status) {
 		return Item{}, invalid("unknown status %q", status)
 	}
@@ -221,6 +226,7 @@ func (s *Service) SetStatus(ctx context.Context, p identity.Principal, id, statu
 // Link adds a typed edge from an item the principal may edit to another
 // node: a memory item it can see, or a commit, file, card, PR or entity.
 func (s *Service) Link(ctx context.Context, p identity.Principal, src, rel, dstType, dstID string) error {
+	ctx = tenant.Org(ctx, p.Org)
 	if !ValidRelation(rel) {
 		return invalid("unknown relation %q", rel)
 	}
@@ -272,6 +278,7 @@ func (s *Service) Link(ctx context.Context, p identity.Principal, src, rel, dstT
 // for today in project ("" for none), creating it on the first entry.
 // Working notes are private to their owner.
 func (s *Service) AppendWorking(ctx context.Context, p identity.Principal, project, text string) (Result, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	res := Result{Outcome: Created}
 	project = strings.TrimSpace(project)
 	if project == "" {
@@ -380,6 +387,7 @@ func (s *Service) rechunk(ctx context.Context, tx *sql.Tx, it Item) error {
 // Working returns the principal's working note for a day (YYYY-MM-DD,
 // default today) in a project.
 func (s *Service) Working(ctx context.Context, p identity.Principal, project, day string) (Item, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if day == "" {
 		day = s.now().In(s.loc).Format("2006-01-02")
 	}

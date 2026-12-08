@@ -17,6 +17,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"log/slog"
 	"slices"
 	"strings"
@@ -137,6 +138,7 @@ func (s *Service) Loop(ctx context.Context) {
 }
 
 func (s *Service) runAll(ctx context.Context) {
+	ctx = tenant.All(ctx, tenant.Worker)
 	day := s.Yesterday()
 	rows, err := s.db.QueryContext(ctx, `SELECT slug FROM orgs WHERE slug NOT IN (SELECT org FROM consolidation_runs WHERE day = $1) ORDER BY slug`, day)
 	if err != nil {
@@ -168,6 +170,7 @@ func (s *Service) runAll(ctx context.Context) {
 
 // Runs lists an organization's latest runs, newest day first.
 func (s *Service) Runs(ctx context.Context, org string, limit int) ([]Run, error) {
+	ctx = tenant.Org(ctx, org)
 	if limit <= 0 || limit > 100 {
 		limit = 14
 	}
@@ -197,6 +200,7 @@ func (s *Service) Runs(ctx context.Context, org string, limit int) ([]Run, error
 // it again (exact duplicates of earlier proposals fold into them). by is
 // who asked, "" for the daily run.
 func (s *Service) RunDay(ctx context.Context, org, day, by string, force bool) (Run, error) {
+	ctx = tenant.Org(ctx, org)
 	run, err := s.Claim(ctx, org, day, by, force)
 	if err != nil {
 		return run, err
@@ -208,6 +212,7 @@ func (s *Service) RunDay(ctx context.Context, org, day, by string, force bool) (
 // does the work. The panel claims while the person waits and finishes in
 // the background.
 func (s *Service) Claim(ctx context.Context, org, day, by string, force bool) (Run, error) {
+	ctx = tenant.Org(ctx, org)
 	if _, err := time.Parse("2006-01-02", day); err != nil {
 		return Run{}, fmt.Errorf("%w: day must be YYYY-MM-DD", ErrInvalid)
 	}
@@ -234,6 +239,7 @@ func (s *Service) Claim(ctx context.Context, org, day, by string, force bool) (R
 
 // Finish consolidates a claimed day and stores the outcome.
 func (s *Service) Finish(ctx context.Context, run Run) (Run, error) {
+	ctx = tenant.Org(ctx, run.Org)
 	org, day := run.Org, run.Day
 	err := s.consolidate(ctx, &run)
 	if err != nil {
@@ -283,6 +289,7 @@ func batches(items []memory.Item) []batch {
 }
 
 func (s *Service) consolidate(ctx context.Context, run *Run) error {
+	ctx = tenant.Org(ctx, run.Org)
 	items, err := s.mem.DayMaterial(ctx, run.Org, run.Day)
 	if err != nil {
 		return err
@@ -363,6 +370,7 @@ type proposal struct {
 }
 
 func (s *Service) extract(ctx context.Context, run *Run, b batch) (int, float64, error) {
+	ctx = tenant.Org(ctx, run.Org)
 	p, ok, err := s.writer(run.Org, b)
 	if err != nil || !ok {
 		return 0, 0, err

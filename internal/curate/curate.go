@@ -24,6 +24,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"log/slog"
 	"slices"
 	"strings"
@@ -213,6 +214,7 @@ func (s *Service) Loop(ctx context.Context) {
 }
 
 func (s *Service) runAll(ctx context.Context) {
+	ctx = tenant.All(ctx, tenant.Worker)
 	week := s.ThisWeek()
 	rows, err := s.db.QueryContext(ctx, `SELECT slug FROM orgs WHERE slug NOT IN (SELECT org FROM curation_runs WHERE week = $1) ORDER BY slug`, week)
 	if err != nil {
@@ -244,6 +246,7 @@ func (s *Service) runAll(ctx context.Context) {
 
 // Runs lists an organization's latest runs, newest first.
 func (s *Service) Runs(ctx context.Context, org string, limit int) ([]Run, error) {
+	ctx = tenant.Org(ctx, org)
 	if limit <= 0 || limit > 100 {
 		limit = 8
 	}
@@ -272,6 +275,7 @@ func (s *Service) Runs(ctx context.Context, org string, limit int) ([]Run, error
 // RunWeek curates an organization now, as this week's run. A week runs
 // once; force runs it again. by is who asked, "" for the weekly run.
 func (s *Service) RunWeek(ctx context.Context, org, by string, force bool) (Run, error) {
+	ctx = tenant.Org(ctx, org)
 	run, err := s.Claim(ctx, org, by, force)
 	if err != nil {
 		return run, err
@@ -282,6 +286,7 @@ func (s *Service) RunWeek(ctx context.Context, org, by string, force bool) (Run,
 // Claim marks this week as running, or says why it cannot run; Finish then
 // does the work.
 func (s *Service) Claim(ctx context.Context, org, by string, force bool) (Run, error) {
+	ctx = tenant.Org(ctx, org)
 	run := Run{Org: org, Week: s.ThisWeek(), Status: StatusRunning, StartedBy: by, StartedAt: s.now().UTC().Truncate(time.Second)}
 	q := `INSERT INTO curation_runs(org, week, status, started_by, started_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT (org, week) DO `
 	if force {
@@ -302,6 +307,7 @@ func (s *Service) Claim(ctx context.Context, org, by string, force bool) (Run, e
 
 // Finish curates a claimed week and stores the outcome.
 func (s *Service) Finish(ctx context.Context, run Run) (Run, error) {
+	ctx = tenant.Org(ctx, run.Org)
 	err := s.curate(ctx, &run)
 	run.Status = StatusDone
 	if err != nil {
@@ -317,6 +323,7 @@ func (s *Service) Finish(ctx context.Context, run Run) (Run, error) {
 }
 
 func (s *Service) curate(ctx context.Context, run *Run) error {
+	ctx = tenant.Org(ctx, run.Org)
 	for _, step := range []func(context.Context, *Run) error{s.staleCode, s.aged, s.promote, s.review} {
 		if err := step(ctx, run); err != nil {
 			return err
@@ -343,6 +350,7 @@ func actor(it memory.Item) identity.Principal {
 
 // propose stores a proposal.
 func (s *Service) propose(ctx context.Context, run *Run, p Proposal) error {
+	ctx = tenant.Org(ctx, run.Org)
 	p.Org, p.Week = run.Org, run.Week
 	decidedBy, decidedAt := "", int64(0)
 	if p.Status == Applied {
@@ -360,6 +368,7 @@ func (s *Service) propose(ctx context.Context, run *Run, p Proposal) error {
 // pending reports whether an item already has a proposal of a kind in one
 // of the statuses.
 func (s *Service) pending(ctx context.Context, org, kind, item string, statuses ...string) bool {
+	ctx = tenant.Org(ctx, org)
 	var n int
 	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM curation_proposals WHERE org = $1 AND kind = $2 AND $3 = ANY(items) AND status = ANY($4)`,
 		org, kind, item, statuses).Scan(&n)
@@ -369,6 +378,7 @@ func (s *Service) pending(ctx context.Context, org, kind, item string, statuses 
 // dismissedSince reports whether a curator dismissed a proposal of a kind
 // about the item after a time.
 func (s *Service) dismissedSince(ctx context.Context, org, kind, item string, since time.Time) bool {
+	ctx = tenant.Org(ctx, org)
 	var n int
 	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM curation_proposals WHERE org = $1 AND kind = $2 AND $3 = ANY(items) AND status = $4 AND decided_at > $5`,
 		org, kind, item, Dismissed, since.Unix()).Scan(&n)
@@ -377,6 +387,7 @@ func (s *Service) dismissedSince(ctx context.Context, org, kind, item string, si
 
 // staleCode flags knowledge about files that moved.
 func (s *Service) staleCode(ctx context.Context, run *Run) error {
+	ctx = tenant.Org(ctx, run.Org)
 	changes, err := s.mem.ChangedCode(ctx, run.Org, codeLines, maxPerStep)
 	if err != nil {
 		return err
@@ -410,6 +421,7 @@ func (s *Service) staleCode(ctx context.Context, run *Run) error {
 // aged archives knowledge nobody uses; decisions and rules wait for their
 // scope's owner.
 func (s *Service) aged(ctx context.Context, run *Run) error {
+	ctx = tenant.Org(ctx, run.Org)
 	items, err := s.mem.Aged(ctx, run.Org, s.now().Add(-agedAfter), agedBelow, maxPerStep)
 	if err != nil {
 		return err
@@ -442,6 +454,7 @@ func (s *Service) aged(ctx context.Context, run *Run) error {
 
 // promote proposes rules from knowledge the team keeps running into.
 func (s *Service) promote(ctx context.Context, run *Run) error {
+	ctx = tenant.Org(ctx, run.Org)
 	cands, err := s.mem.Promotable(ctx, run.Org, promoteMin, maxPerStep)
 	if err != nil {
 		return err
@@ -520,6 +533,7 @@ type judged struct{ hashA, hashB string }
 
 // review asks the model about groups of related items.
 func (s *Service) review(ctx context.Context, run *Run) error {
+	ctx = tenant.Org(ctx, run.Org)
 	similar, err := s.mem.SimilarPairs(ctx, run.Org, similarity, maxPairs)
 	if err != nil {
 		return err
@@ -601,6 +615,7 @@ func (s *Service) review(ctx context.Context, run *Run) error {
 }
 
 func (s *Service) judgedPairs(ctx context.Context, org string, ids []string) (map[pairKey]judged, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT a, b, hash_a, hash_b FROM curation_pairs WHERE org = $1 AND a = ANY($2) AND b = ANY($2)`, org, ids)
 	if err != nil {
 		return nil, err
@@ -621,6 +636,7 @@ func (s *Service) judgedPairs(ctx context.Context, org string, ids []string) (ma
 // remember stores the verdict on every pair of a group, with the text it
 // was given, so an unchanged group is not paid for again.
 func (s *Service) remember(ctx context.Context, org string, ids []string, hashes map[string]string, verdicts map[pairKey]string) error {
+	ctx = tenant.Org(ctx, org)
 	for i, a := range ids {
 		for _, b := range ids[i+1:] {
 			k := key(a, b)
@@ -653,6 +669,7 @@ type verdict struct {
 
 // judge sends one group to the model and acts on the answer.
 func (s *Service) judge(ctx context.Context, run *Run, group []memory.Item) (map[pairKey]string, float64, error) {
+	ctx = tenant.Org(ctx, run.Org)
 	res, err := s.llm.Complete(ctx, run.Org, "contradictions", llm.Request{System: reviewSystem, JSON: true, MaxTokens: 2000,
 		Messages: []llm.Message{{Role: "user", Content: reviewPrompt(group)}}})
 	if err != nil {
@@ -702,6 +719,7 @@ func (s *Service) judge(ctx context.Context, run *Run, group []memory.Item) (map
 
 // merge records the merged page as a draft that would supersede the items.
 func (s *Service) merge(ctx context.Context, run *Run, its []memory.Item, title, body, reason string) error {
+	ctx = tenant.Org(ctx, run.Org)
 	ids := make([]string, len(its))
 	var files []string
 	conf := 0.0
@@ -734,6 +752,7 @@ func (s *Service) merge(ctx context.Context, run *Run, its []memory.Item, title,
 
 // contradiction flags both items and links them; people pick the winner.
 func (s *Service) contradiction(ctx context.Context, run *Run, a, b memory.Item, reason string) error {
+	ctx = tenant.Org(ctx, run.Org)
 	if reason == "" {
 		reason = "they make opposite claims"
 	}

@@ -2,6 +2,7 @@ package cards
 
 import (
 	"context"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"strings"
 	"time"
 
@@ -24,6 +25,7 @@ const maxWork = 100
 // can read, most recent first. Acting is any line of a card's history
 // with user as the actor: created, moved, edited, an agent session.
 func (s *Service) Worked(ctx context.Context, p identity.Principal, user string, since, until time.Time) ([]Work, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	rows, err := s.db.QueryContext(ctx, `SELECT project, number, max(at) FROM card_activity
 		WHERE org = $1 AND actor = $2 AND at >= $3 AND at < $4 GROUP BY project, number ORDER BY max(at) DESC LIMIT $5`,
 		p.Org, user, since.Unix(), until.Unix(), maxWork*2)

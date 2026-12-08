@@ -20,6 +20,7 @@ import (
 	"github.com/phmotad/fireguild/internal/secret"
 	"github.com/phmotad/fireguild/internal/store"
 	"github.com/phmotad/fireguild/internal/store/pgtest"
+	"github.com/phmotad/fireguild/internal/tenant"
 )
 
 // model answers the summarize task, or fails with err.
@@ -207,7 +208,7 @@ func TestGitHubMerge(t *testing.T) {
 	// The curation learns which files moved: a rename under its old name,
 	// nothing for added files.
 	var changes []string
-	rows, err := e.st.DB().Query(`SELECT path || ':' || change || ':' || lines FROM repo_file_changes WHERE org = 'acme' AND project = 'site' ORDER BY path`)
+	rows, err := e.st.DB().QueryContext(admin, `SELECT path || ':' || change || ':' || lines FROM repo_file_changes WHERE org = 'acme' AND project = 'site' ORDER BY path`)
 	must(t, err)
 	for rows.Next() {
 		var c string
@@ -347,7 +348,7 @@ func TestFailureBacksOff(t *testing.T) {
 	must(t, err)
 	e.svc.project = func(org, repo string) (string, error) { return "", errors.New("database is down") }
 	for i := 1; i <= maxAttempts; i++ {
-		if _, err := e.st.DB().Exec(`UPDATE git_deliveries SET next_at=0`); err != nil {
+		if _, err := e.st.DB().ExecContext(admin, `UPDATE git_deliveries SET next_at=0`); err != nil {
 			t.Fatal(err)
 		}
 		if n, err := e.svc.ProcessPending(e.ctx); err != nil || n != 1 {
@@ -374,3 +375,7 @@ func TestFailureBacksOff(t *testing.T) {
 		t.Fatalf("after retry: %+v", ds[0])
 	}
 }
+
+// admin scopes the tests' own SQL to every organization (row-level
+// security holds in tests too).
+var admin = tenant.All(context.Background(), tenant.Admin)

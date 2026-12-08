@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"io"
 	"mime"
 	"net/http"
@@ -464,6 +465,7 @@ func cloneWith(m map[string]any, k string, v any) map[string]any {
 // specBytes returns a connector's OpenAPI document: the one uploaded, or
 // the one at its address.
 func (s *Service) specBytes(ctx context.Context, org, slug, specURL string) ([]byte, error) {
+	ctx = tenant.Org(ctx, org)
 	var stored string
 	if slug != "" {
 		if err := s.db.QueryRowContext(ctx, `SELECT spec FROM connectors WHERE org = $1 AND slug = $2`, org, slug).Scan(&stored); err != nil {
@@ -509,6 +511,7 @@ func (s *Service) fetchSpec(ctx context.Context, raw string) ([]byte, error) {
 
 // openAPITools reads a connector's operations.
 func (s *Service) openAPITools(ctx context.Context, c Connector) ([]toolDef, []string, error) {
+	ctx = tenant.Org(ctx, c.Org)
 	raw, err := s.specBytes(ctx, c.Org, c.Slug, c.URL)
 	if err != nil {
 		return nil, nil, err
@@ -656,6 +659,7 @@ func (s *Service) apiClient() *http.Client {
 
 // callOperation calls an OpenAPI tool as user.
 func (s *Service) callOperation(ctx context.Context, c Connector, t Tool, user string, args json.RawMessage) (*mcp.CallToolResult, error) {
+	ctx = tenant.Org(ctx, c.Org)
 	if t.Op == nil {
 		return nil, fmt.Errorf("%s has no operation: sync the connector again", t.FullName())
 	}

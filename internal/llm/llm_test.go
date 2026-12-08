@@ -15,6 +15,7 @@ import (
 	"github.com/phmotad/fireguild/internal/secret"
 	"github.com/phmotad/fireguild/internal/store"
 	"github.com/phmotad/fireguild/internal/store/pgtest"
+	"github.com/phmotad/fireguild/internal/tenant"
 )
 
 // fake answers both protocols and remembers the last request.
@@ -173,7 +174,7 @@ func TestService(t *testing.T) {
 		t.Fatalf("a cloud API is never local: %+v", claude)
 	}
 	var stored string
-	if err := st.DB().QueryRow(`SELECT api_key FROM llm_providers WHERE name = 'claude'`).Scan(&stored); err != nil || strings.Contains(stored, "sk-ant") {
+	if err := st.DB().QueryRowContext(admin, `SELECT api_key FROM llm_providers WHERE name = 'claude'`).Scan(&stored); err != nil || strings.Contains(stored, "sk-ant") {
 		t.Fatalf("the key is sealed in the database: %q %v", stored, err)
 	}
 	// Saving again without a key keeps it.
@@ -297,3 +298,7 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// admin scopes the tests' own SQL to every organization (row-level
+// security holds in tests too).
+var admin = tenant.All(context.Background(), tenant.Admin)

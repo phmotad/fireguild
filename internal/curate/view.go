@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"strings"
 	"time"
 
@@ -39,6 +40,7 @@ type Filter struct {
 
 // Views lists the proposals the principal curates, newest first.
 func (s *Service) Views(ctx context.Context, p identity.Principal, f Filter) ([]View, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	props, err := s.Proposals(ctx, p.Org, f.Statuses, 500)
 	if err != nil {
 		return nil, err
@@ -67,6 +69,7 @@ func (s *Service) Views(ctx context.Context, p identity.Principal, f Filter) ([]
 // view builds the view, or reports that the principal does not curate
 // every item of the proposal.
 func (s *Service) view(ctx context.Context, p identity.Principal, pr Proposal) (View, bool) {
+	ctx = tenant.Org(ctx, p.Org)
 	v := View{Proposal: pr, Undo: pr.CanUndo(s.now())}
 	for _, id := range pr.Items {
 		d, err := s.mem.Get(ctx, p, id)
@@ -129,6 +132,7 @@ var ErrHighRisk = errors.New("high-risk proposals are approved one at a time")
 // ApproveMany approves several proposals; high-risk ones are refused, each
 // needs its own approval.
 func (s *Service) ApproveMany(ctx context.Context, p identity.Principal, ids []int64) []Result {
+	ctx = tenant.Org(ctx, p.Org)
 	out := make([]Result, 0, len(ids))
 	for _, id := range ids {
 		pr, err := s.Proposal(ctx, p.Org, id)
@@ -145,6 +149,7 @@ func (s *Service) ApproveMany(ctx context.Context, p identity.Principal, ids []i
 
 // DismissMany dismisses several proposals.
 func (s *Service) DismissMany(ctx context.Context, p identity.Principal, ids []int64) []Result {
+	ctx = tenant.Org(ctx, p.Org)
 	out := make([]Result, 0, len(ids))
 	for _, id := range ids {
 		_, err := s.Dismiss(ctx, p, id)
@@ -155,6 +160,7 @@ func (s *Service) DismissMany(ctx context.Context, p identity.Principal, ids []i
 
 // Stats counts an organization's open and late proposals.
 func (s *Service) Stats(ctx context.Context, org string) (open, late int, err error) {
+	ctx = tenant.Org(ctx, org)
 	err = s.db.QueryRowContext(ctx, `SELECT count(*), count(*) FILTER (WHERE created_at < $2) FROM curation_proposals WHERE org = $1 AND status = $3`,
 		org, s.now().Add(-StaleAfter).Unix(), Open).Scan(&open, &late)
 	return open, late, err

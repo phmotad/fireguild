@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"strings"
 	"time"
 )
@@ -39,6 +40,7 @@ func scanItems(rows *sql.Rows) ([]Item, error) {
 // Curatable returns an organization's active, shared knowledge with the
 // hash of each item's text (which changes when the text does).
 func (s *Service) Curatable(ctx context.Context, org string, ids []string) ([]Item, map[string]string, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT `+prefixed("a", itemColumns)+`, a.content_hash FROM memory_items a
 		WHERE a.org = $1 AND a.id = ANY($2) AND `+curatable("a")+` ORDER BY a.created_at, a.id`, org, ids)
 	if err != nil {
@@ -63,6 +65,7 @@ func (s *Service) Curatable(ctx context.Context, org string, ids []string) ([]It
 // embeddings (of the first chunk) are at least min similar, most similar
 // first. Without embeddings it returns nothing.
 func (s *Service) SimilarPairs(ctx context.Context, org string, min float64, limit int) ([][2]string, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT a.id, b.id FROM (
 		SELECT ia.id AS a, ib.id AS b, CASE WHEN ca.dims = cb.dims THEN ca.embedding <=> cb.embedding END AS dist
 		FROM memory_chunks ca
@@ -82,6 +85,7 @@ func (s *Service) SimilarPairs(ctx context.Context, org string, min float64, lim
 // FilePairs returns pairs of curatable items in the same scope that name
 // the same file.
 func (s *Service) FilePairs(ctx context.Context, org string, limit int) ([][2]string, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT ia.id, ib.id FROM memory_edges ea
 		JOIN memory_edges eb ON eb.org = ea.org AND eb.rel = 'touches_file' AND eb.src_type = 'memory' AND eb.dst_type = 'file'
 			AND eb.dst_id = ea.dst_id AND eb.src_id > ea.src_id
@@ -112,6 +116,7 @@ func scanPairs(rows *sql.Rows) ([][2]string, error) {
 // Aged returns curatable items below a confidence that nobody retrieved,
 // received in a context pack, verified or changed since before.
 func (s *Service) Aged(ctx context.Context, org string, before time.Time, below float64, limit int) ([]Item, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT `+prefixed("a", itemColumns)+` FROM memory_items a
 		WHERE a.org = $1 AND `+curatable("a")+` AND a.confidence < $2
 			AND GREATEST(a.created_at, a.updated_at, a.last_retrieved_at, COALESCE(a.last_verified_at, 0)) < $3
@@ -132,6 +137,7 @@ type FileChange struct {
 // RecordFileChanges keeps the files a merged pull request changed, for the
 // weekly curation to find knowledge about code that moved.
 func (s *Service) RecordFileChanges(ctx context.Context, org, project, prURL string, changes []FileChange) error {
+	ctx = tenant.Org(ctx, org)
 	if project == "" || len(changes) == 0 {
 		return nil
 	}
@@ -168,6 +174,7 @@ type CodeChange struct {
 // renamed, or changed by at least minLines lines, since the item was last
 // written or verified.
 func (s *Service) ChangedCode(ctx context.Context, org string, minLines, limit int) ([]CodeChange, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT `+prefixed("a", itemColumns)+`, e.dst_id,
 			bool_or(c.change IN ('removed', 'renamed')), COALESCE(SUM(c.lines), 0), (array_agg(c.pr_url ORDER BY c.at DESC))[1]
 		FROM memory_items a
@@ -207,6 +214,7 @@ type Promotable struct {
 // provenance, folded duplicates and derived_from links), that no rule was
 // derived from yet.
 func (s *Service) Promotable(ctx context.Context, org string, min, limit int) ([]Promotable, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT `+prefixed("a", itemColumns)+` FROM memory_items a
 		WHERE a.org = $1 AND `+curatable("a")+` AND a.kind IN ('gotcha', 'decision', 'fact')
 			AND NOT EXISTS (SELECT 1 FROM memory_edges r JOIN memory_items ri ON ri.id = r.src_id
@@ -336,6 +344,7 @@ func (m Metrics) BackedRate() float64 {
 
 // CurationMetrics computes an organization's memory metrics.
 func (s *Service) CurationMetrics(ctx context.Context, org string) (Metrics, error) {
+	ctx = tenant.Org(ctx, org)
 	var m Metrics
 	var age float64
 	err := s.db.QueryRowContext(ctx, `SELECT

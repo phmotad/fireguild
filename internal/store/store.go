@@ -15,6 +15,7 @@ import (
 
 	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/skills"
+	"github.com/phmotad/fireguild/internal/tenant"
 )
 
 // ErrNotFound is returned when a record does not exist.
@@ -22,15 +23,24 @@ var ErrNotFound = errors.New("not found")
 
 // Store is the registry database.
 type Store struct {
-	db  db
-	now func() time.Time
+	db db
+	// owner is a small pool connected as the role that owns the tables,
+	// for schema statements.
+	owner *sql.DB
+	role  string // AppRole when queries switch to it
+	now   func() time.Time
 	// Resource is this server's canonical MCP URL. OAuth tokens bound to
 	// another resource are refused.
 	Resource string
 }
 
 // Close closes the database.
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error {
+	if s.owner != nil {
+		s.owner.Close()
+	}
+	return s.db.Close()
+}
 
 func unix(t time.Time) any {
 	if t.IsZero() {
@@ -131,7 +141,7 @@ func (s *Store) ListUsers() ([]User, error) {
 // SetUserDisabled disables or enables an account. Disabling revokes every
 // token of the account at once.
 func (s *Store) SetUserDisabled(id string, disabled bool) error {
-	tx, err := s.db.Begin()
+	tx, err := s.all(tenant.Instance).Begin()
 	if err != nil {
 		return err
 	}
@@ -183,7 +193,7 @@ func (s *Store) CreateOrg(o Org, owner string) (Org, error) {
 		return Org{}, fmt.Errorf("owner: %w", err)
 	}
 	o.CreatedAt = s.now().UTC().Truncate(time.Second)
-	tx, err := s.db.Begin()
+	tx, err := s.in(o.Slug).Begin()
 	if err != nil {
 		return Org{}, err
 	}
@@ -274,7 +284,7 @@ func (s *Store) SetMember(org, user, role string) error {
 			return err
 		}
 	}
-	_, err = s.db.Exec(`INSERT INTO members(org,user_id,role,created_at) VALUES(?,?,?,?)
+	_, err = s.in(org).Exec(`INSERT INTO members(org,user_id,role,created_at) VALUES(?,?,?,?)
 		ON CONFLICT(org,user_id) DO UPDATE SET role=excluded.role`, org, user, role, s.now().Unix())
 	return err
 }
@@ -282,10 +292,10 @@ func (s *Store) SetMember(org, user, role string) error {
 func (s *Store) keepOwner(org, user string) error {
 	var others int
 	var isOwner bool
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM members WHERE org=? AND role='owner' AND user_id<>?`, org, user).Scan(&others); err != nil {
+	if err := s.in(org).QueryRow(`SELECT COUNT(*) FROM members WHERE org=? AND role='owner' AND user_id<>?`, org, user).Scan(&others); err != nil {
 		return err
 	}
-	_ = s.db.QueryRow(`SELECT role='owner' FROM members WHERE org=? AND user_id=?`, org, user).Scan(&isOwner)
+	_ = s.in(org).QueryRow(`SELECT role='owner' FROM members WHERE org=? AND user_id=?`, org, user).Scan(&isOwner)
 	if isOwner && others == 0 {
 		return fmt.Errorf("org %s needs at least one owner", org)
 	}
@@ -298,7 +308,7 @@ func (s *Store) RemoveMember(org, user string) error {
 	if err := s.keepOwner(org, user); err != nil {
 		return err
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.in(org).Begin()
 	if err != nil {
 		return err
 	}
@@ -318,7 +328,7 @@ func (s *Store) RemoveMember(org, user string) error {
 
 // ListMembers returns an org's members with their teams.
 func (s *Store) ListMembers(org string) ([]Member, error) {
-	rows, err := s.db.Query(`SELECT m.user_id,u.name,u.kind,m.role FROM members m JOIN users u ON u.id=m.user_id
+	rows, err := s.in(org).Query(`SELECT m.user_id,u.name,u.kind,m.role FROM members m JOIN users u ON u.id=m.user_id
 		WHERE m.org=? ORDER BY m.user_id`, org)
 	if err != nil {
 		return nil, err
@@ -342,7 +352,7 @@ func (s *Store) ListMembers(org string) ([]Member, error) {
 }
 
 func (s *Store) userTeams(org, user string) (map[string]string, error) {
-	rows, err := s.db.Query(`SELECT team,role FROM team_members WHERE org=? AND user_id=?`, org, user)
+	rows, err := s.in(org).Query(`SELECT team,role FROM team_members WHERE org=? AND user_id=?`, org, user)
 	if err != nil {
 		return nil, err
 	}
@@ -373,7 +383,7 @@ func (s *Store) CreateTeam(org, slug, name string) error {
 	if err := skills.ValidateSlug(slug); err != nil {
 		return fmt.Errorf("team slug: %w", err)
 	}
-	_, err := s.db.Exec(`INSERT INTO teams(org,slug,name) VALUES(?,?,?)`, org, slug, name)
+	_, err := s.in(org).Exec(`INSERT INTO teams(org,slug,name) VALUES(?,?,?)`, org, slug, name)
 	return conflict(err, "team "+org+"/"+slug)
 }
 
@@ -382,14 +392,14 @@ func (s *Store) SetTeamMember(org, team, user, role string) error {
 	if !identity.ValidTeamRole(role) {
 		return fmt.Errorf("team role must be maintainer or member")
 	}
-	_, err := s.db.Exec(`INSERT INTO team_members(org,team,user_id,role) VALUES(?,?,?,?)
+	_, err := s.in(org).Exec(`INSERT INTO team_members(org,team,user_id,role) VALUES(?,?,?,?)
 		ON CONFLICT(org,team,user_id) DO UPDATE SET role=excluded.role`, org, team, user, role)
 	return conflict(err, "team member "+user+" (is the team created and the user a member of the org?)")
 }
 
 // RemoveTeamMember removes a member from a team.
 func (s *Store) RemoveTeamMember(org, team, user string) error {
-	res, err := s.db.Exec(`DELETE FROM team_members WHERE org=? AND team=? AND user_id=?`, org, team, user)
+	res, err := s.in(org).Exec(`DELETE FROM team_members WHERE org=? AND team=? AND user_id=?`, org, team, user)
 	if err != nil {
 		return err
 	}
@@ -401,7 +411,7 @@ func (s *Store) RemoveTeamMember(org, team, user string) error {
 
 // ListTeams returns an org's teams with their members.
 func (s *Store) ListTeams(org string) ([]Team, error) {
-	rows, err := s.db.Query(`SELECT slug,name FROM teams WHERE org=? ORDER BY slug`, org)
+	rows, err := s.in(org).Query(`SELECT slug,name FROM teams WHERE org=? ORDER BY slug`, org)
 	if err != nil {
 		return nil, err
 	}
@@ -416,7 +426,7 @@ func (s *Store) ListTeams(org string) ([]Team, error) {
 	}
 	rows.Close()
 	for i := range out {
-		mr, err := s.db.Query(`SELECT user_id,role FROM team_members WHERE org=? AND team=?`, org, out[i].Slug)
+		mr, err := s.in(org).Query(`SELECT user_id,role FROM team_members WHERE org=? AND team=?`, org, out[i].Slug)
 		if err != nil {
 			return nil, err
 		}
@@ -479,7 +489,7 @@ func (s *Store) CreateProject(p Project) (Project, error) {
 		return Project{}, err
 	}
 	p.CreatedAt = s.now().UTC().Truncate(time.Second)
-	_, err := s.db.Exec(`INSERT INTO projects(org,slug,name,description,visibility,default_role,created_at) VALUES(?,?,?,?,?,?,?)`,
+	_, err := s.in(p.Org).Exec(`INSERT INTO projects(org,slug,name,description,visibility,default_role,created_at) VALUES(?,?,?,?,?,?,?)`,
 		p.Org, p.Slug, p.Name, p.Description, p.Visibility, p.DefaultRole, p.CreatedAt.Unix())
 	if err != nil {
 		return Project{}, conflict(err, "project "+p.Org+"/"+p.Slug)
@@ -500,7 +510,7 @@ func (s *Store) UpdateProject(org, slug, visibility, defaultRole string) error {
 	if err := checkProjectSettings(visibility, defaultRole); err != nil {
 		return err
 	}
-	res, err := s.db.Exec(`UPDATE projects SET visibility=?, default_role=? WHERE org=? AND slug=?`, visibility, defaultRole, org, slug)
+	res, err := s.in(org).Exec(`UPDATE projects SET visibility=?, default_role=? WHERE org=? AND slug=?`, visibility, defaultRole, org, slug)
 	if err != nil {
 		return err
 	}
@@ -514,13 +524,13 @@ func (s *Store) UpdateProject(org, slug, visibility, defaultRole string) error {
 func (s *Store) GetProject(org, slug string) (Project, error) {
 	p := Project{Org: org, Repos: []string{}}
 	var created int64
-	err := s.db.QueryRow(`SELECT slug,name,description,visibility,default_role,created_at FROM projects WHERE org=? AND slug=?`, org, slug).
+	err := s.in(org).QueryRow(`SELECT slug,name,description,visibility,default_role,created_at FROM projects WHERE org=? AND slug=?`, org, slug).
 		Scan(&p.Slug, &p.Name, &p.Description, &p.Visibility, &p.DefaultRole, &created)
 	if err != nil {
 		return Project{}, exists(err, "project", org+"/"+slug)
 	}
 	p.CreatedAt = time.Unix(created, 0).UTC()
-	rows, err := s.db.Query(`SELECT repo FROM project_repos WHERE org=? AND project=? ORDER BY repo`, org, slug)
+	rows, err := s.in(org).Query(`SELECT repo FROM project_repos WHERE org=? AND project=? ORDER BY repo`, org, slug)
 	if err != nil {
 		return Project{}, err
 	}
@@ -533,7 +543,7 @@ func (s *Store) GetProject(org, slug string) (Project, error) {
 		p.Repos = append(p.Repos, r)
 	}
 	rows.Close()
-	rows, err = s.db.Query(`SELECT subject_kind,subject,role FROM project_grants WHERE org=? AND project=? ORDER BY subject_kind,subject`, org, slug)
+	rows, err = s.in(org).Query(`SELECT subject_kind,subject,role FROM project_grants WHERE org=? AND project=? ORDER BY subject_kind,subject`, org, slug)
 	if err != nil {
 		return Project{}, err
 	}
@@ -550,7 +560,7 @@ func (s *Store) GetProject(org, slug string) (Project, error) {
 
 // ListProjects returns an org's projects.
 func (s *Store) ListProjects(org string) ([]Project, error) {
-	rows, err := s.db.Query(`SELECT slug FROM projects WHERE org=? ORDER BY slug`, org)
+	rows, err := s.in(org).Query(`SELECT slug FROM projects WHERE org=? ORDER BY slug`, org)
 	if err != nil {
 		return nil, err
 	}
@@ -582,13 +592,13 @@ func (s *Store) AddRepo(org, project, repo string) error {
 	if n == "" {
 		return fmt.Errorf("invalid repository %q", repo)
 	}
-	_, err := s.db.Exec(`INSERT INTO project_repos(org,project,repo) VALUES(?,?,?)`, org, project, n)
+	_, err := s.in(org).Exec(`INSERT INTO project_repos(org,project,repo) VALUES(?,?,?)`, org, project, n)
 	return conflict(err, "repository "+n+" (already linked, or the project does not exist)")
 }
 
 // RemoveRepo unlinks a repository from a project.
 func (s *Store) RemoveRepo(org, project, repo string) error {
-	res, err := s.db.Exec(`DELETE FROM project_repos WHERE org=? AND project=? AND repo=?`, org, project, NormalizeRepo(repo))
+	res, err := s.in(org).Exec(`DELETE FROM project_repos WHERE org=? AND project=? AND repo=?`, org, project, NormalizeRepo(repo))
 	if err != nil {
 		return err
 	}
@@ -601,7 +611,7 @@ func (s *Store) RemoveRepo(org, project, repo string) error {
 // ProjectByRepo finds the project a repository URL belongs to.
 func (s *Store) ProjectByRepo(org, repo string) (string, error) {
 	var slug string
-	err := s.db.QueryRow(`SELECT project FROM project_repos WHERE org=? AND repo=?`, org, NormalizeRepo(repo)).Scan(&slug)
+	err := s.in(org).QueryRow(`SELECT project FROM project_repos WHERE org=? AND repo=?`, org, NormalizeRepo(repo)).Scan(&slug)
 	return slug, exists(err, "repository", repo)
 }
 
@@ -651,9 +661,9 @@ func (s *Store) Grant(org, project, subject, role string) error {
 	}
 	var n int
 	if kind == "user" {
-		err = s.db.QueryRow(`SELECT COUNT(*) FROM members WHERE org=? AND user_id=?`, org, id).Scan(&n)
+		err = s.in(org).QueryRow(`SELECT COUNT(*) FROM members WHERE org=? AND user_id=?`, org, id).Scan(&n)
 	} else {
-		err = s.db.QueryRow(`SELECT COUNT(*) FROM teams WHERE org=? AND slug=?`, org, id).Scan(&n)
+		err = s.in(org).QueryRow(`SELECT COUNT(*) FROM teams WHERE org=? AND slug=?`, org, id).Scan(&n)
 	}
 	if err != nil {
 		return err
@@ -661,7 +671,7 @@ func (s *Store) Grant(org, project, subject, role string) error {
 	if n == 0 {
 		return notFound(kind, org+"/"+id)
 	}
-	_, err = s.db.Exec(`INSERT INTO project_grants(org,project,subject_kind,subject,role) VALUES(?,?,?,?,?)
+	_, err = s.in(org).Exec(`INSERT INTO project_grants(org,project,subject_kind,subject,role) VALUES(?,?,?,?,?)
 		ON CONFLICT(org,project,subject_kind,subject) DO UPDATE SET role=excluded.role`, org, project, kind, id, role)
 	return err
 }
@@ -672,7 +682,7 @@ func (s *Store) Revoke(org, project, subject string) error {
 	if err != nil {
 		return err
 	}
-	res, err := s.db.Exec(`DELETE FROM project_grants WHERE org=? AND project=? AND subject_kind=? AND subject=?`, org, project, kind, id)
+	res, err := s.in(org).Exec(`DELETE FROM project_grants WHERE org=? AND project=? AND subject_kind=? AND subject=?`, org, project, kind, id)
 	if err != nil {
 		return err
 	}
@@ -739,7 +749,7 @@ func (s *Store) CreateToken(req TokenRequest) (string, Token, error) {
 	if req.TTL > 0 {
 		t.ExpiresAt = now.Add(req.TTL)
 	}
-	_, err = s.db.Exec(`INSERT INTO tokens(id,hash,org,user_id,name,scopes,project,expires_at,created_at,kind) VALUES(?,?,?,?,?,?,?,?,?,'pat')`,
+	_, err = s.in(req.Org).Exec(`INSERT INTO tokens(id,hash,org,user_id,name,scopes,project,expires_at,created_at,kind) VALUES(?,?,?,?,?,?,?,?,?,'pat')`,
 		t.ID, identity.HashToken(plain), t.Org, t.UserID, t.Name, strings.Join(t.Scopes, " "), t.Project, unix(t.ExpiresAt), now.Unix())
 	if err != nil {
 		return "", Token{}, err
@@ -762,7 +772,7 @@ func (s *Store) checkGrant(org, user string, scopes []string, project string) er
 		return fmt.Errorf("user %s is disabled", u.ID)
 	}
 	var role string
-	if err := s.db.QueryRow(`SELECT role FROM members WHERE org=? AND user_id=?`, org, user).Scan(&role); err != nil {
+	if err := s.in(org).QueryRow(`SELECT role FROM members WHERE org=? AND user_id=?`, org, user).Scan(&role); err != nil {
 		return exists(err, "member", org+"/"+user)
 	}
 	if slices.Contains(scopes, identity.ScopeAdmin) && role != identity.RoleOwner && role != identity.RoleAdmin {
@@ -799,7 +809,7 @@ func scanToken(sc interface{ Scan(...any) error }) (Token, error) {
 
 // ListTokens returns an org's tokens, optionally only one user's.
 func (s *Store) ListTokens(org, user string) ([]Token, error) {
-	rows, err := s.db.Query(`SELECT `+tokenCols+` FROM tokens WHERE org=? AND (?='' OR user_id=?) ORDER BY created_at`, org, user, user)
+	rows, err := s.in(org).Query(`SELECT `+tokenCols+` FROM tokens WHERE org=? AND (?='' OR user_id=?) ORDER BY created_at`, org, user, user)
 	if err != nil {
 		return nil, err
 	}
@@ -819,8 +829,8 @@ func (s *Store) ListTokens(org, user string) ([]Token, error) {
 // A token issued by OAuth takes its whole sign-in (its family) with it.
 func (s *Store) RevokeToken(id string) error {
 	var family sql.NullString
-	_ = s.db.QueryRow(`SELECT family FROM tokens WHERE id=?`, id).Scan(&family)
-	res, err := s.db.Exec(`UPDATE tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, s.now().Unix(), id)
+	_ = s.all(tenant.Auth).QueryRow(`SELECT family FROM tokens WHERE id=?`, id).Scan(&family)
+	res, err := s.all(tenant.Auth).Exec(`UPDATE tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, s.now().Unix(), id)
 	if err != nil {
 		return err
 	}
@@ -832,7 +842,7 @@ func (s *Store) RevokeToken(id string) error {
 
 // ResolveToken implements identity.Resolver.
 func (s *Store) ResolveToken(ctx context.Context, hash string) (identity.Principal, error) {
-	t, err := scanToken(s.db.QueryRowContext(ctx, `SELECT `+tokenCols+` FROM tokens WHERE hash=?`, hash))
+	t, err := scanToken(s.all(tenant.Auth).QueryRowContext(ctx, `SELECT `+tokenCols+` FROM tokens WHERE hash=?`, hash))
 	if errors.Is(err, sql.ErrNoRows) {
 		return identity.Principal{}, identity.ErrUnknownToken
 	}
@@ -864,7 +874,7 @@ func (s *Store) ResolveToken(ctx context.Context, hash string) (identity.Princip
 		}
 	}
 	if t.LastUsedAt.IsZero() || now.Sub(t.LastUsedAt) > time.Minute {
-		_, _ = s.db.ExecContext(ctx, `UPDATE tokens SET last_used_at=? WHERE id=?`, now.Unix(), t.ID)
+		_, _ = s.all(tenant.Auth).ExecContext(ctx, `UPDATE tokens SET last_used_at=? WHERE id=?`, now.Unix(), t.ID)
 	}
 	return p, nil
 }
@@ -879,7 +889,7 @@ func (s *Store) Principal(org, user string) (identity.Principal, error) {
 		return identity.Principal{}, notFound("active user", user)
 	}
 	var role string
-	if err := s.db.QueryRow(`SELECT role FROM members WHERE org=? AND user_id=?`, org, user).Scan(&role); err != nil {
+	if err := s.in(org).QueryRow(`SELECT role FROM members WHERE org=? AND user_id=?`, org, user).Scan(&role); err != nil {
 		return identity.Principal{}, exists(err, "member", org+"/"+user)
 	}
 	teams, err := s.userTeams(org, user)
@@ -887,7 +897,7 @@ func (s *Store) Principal(org, user string) (identity.Principal, error) {
 		return identity.Principal{}, err
 	}
 	acc := identity.Access{OrgRole: role, Teams: teams}
-	rows, err := s.db.Query(`SELECT slug,visibility,default_role FROM projects WHERE org=?`, org)
+	rows, err := s.in(org).Query(`SELECT slug,visibility,default_role FROM projects WHERE org=?`, org)
 	if err != nil {
 		return identity.Principal{}, err
 	}
@@ -903,7 +913,7 @@ func (s *Store) Principal(org, user string) (identity.Principal, error) {
 		acc.Projects = append(acc.Projects, pa)
 	}
 	rows.Close()
-	grows, err := s.db.Query(`SELECT project,subject_kind,subject,role FROM project_grants WHERE org=?`, org)
+	grows, err := s.in(org).Query(`SELECT project,subject_kind,subject,role FROM project_grants WHERE org=?`, org)
 	if err != nil {
 		return identity.Principal{}, err
 	}

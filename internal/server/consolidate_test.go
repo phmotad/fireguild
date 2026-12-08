@@ -33,7 +33,7 @@ func TestDailyConsolidation(t *testing.T) {
 	note, err := f.hub.Memory.AppendWorking(ctx, p, "app", "Staging lost my data again overnight; had to seed it before running the tests.")
 	must(t, err)
 	yesterday := f.hub.Consolidation.Yesterday()
-	_, err = f.hub.Store.DB().Exec(`UPDATE memory_items SET day = $1 WHERE id = $2`, yesterday, note.Item.ID)
+	_, err = f.hub.Store.DB().ExecContext(admin, `UPDATE memory_items SET day = $1 WHERE id = $2`, yesterday, note.Item.ID)
 	must(t, err)
 
 	ana, bob := f.signIn(t, "ana"), f.signIn(t, "bob")

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"regexp"
 	"strconv"
 	"strings"
@@ -117,6 +118,7 @@ func (t target) ref() string { return t.key + "-" + strconv.Itoa(t.number) }
 
 // existing keeps the refs that name cards of the organization.
 func (s *Service) existing(ctx context.Context, org string, refs []string) ([]target, error) {
+	ctx = tenant.Org(ctx, org)
 	if len(refs) > maxRefs {
 		refs = refs[:maxRefs]
 	}
@@ -170,6 +172,7 @@ type PullRequest struct {
 // card still open moves to its project's merge column. It returns the
 // cards linked.
 func (s *Service) LinkPR(ctx context.Context, org string, pr PullRequest) ([]string, error) {
+	ctx = tenant.Org(ctx, org)
 	if pr.Key == "" || pr.Number <= 0 {
 		return nil, invalid("a pull request needs a key and a number")
 	}
@@ -200,6 +203,7 @@ func (s *Service) LinkPR(ctx context.Context, org string, pr PullRequest) ([]str
 }
 
 func (s *Service) linkPR(ctx context.Context, org string, t target, pr PullRequest, actor, name string) error {
+	ctx = tenant.Org(ctx, org)
 	now := s.now().Unix()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -257,6 +261,7 @@ func (s *Service) linkPR(ctx context.Context, org string, t target, pr PullReque
 // moveMerged moves a card whose pull request merged to its project's
 // merge column, unless it is archived or done already.
 func (s *Service) moveMerged(ctx context.Context, tx *sql.Tx, org string, t target, actor, client string, now int64) error {
+	ctx = tenant.Org(ctx, org)
 	var from, fromName, setting string
 	var done, archived bool
 	err := tx.QueryRowContext(ctx, `SELECT k.column_id, c.name, c.done, k.archived, cp.merge_column FROM cards k
@@ -292,6 +297,7 @@ func (s *Service) moveMerged(ctx context.Context, tx *sql.Tx, org string, t targ
 // those p can read, and returns them. The first time a session links to a
 // card, the card's history says so.
 func (s *Service) LinkSession(ctx context.Context, p identity.Principal, client, session, repo, branch string) ([]Card, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if session == "" || IsDefaultBranch(branch) {
 		return nil, nil
 	}
@@ -317,6 +323,7 @@ func (s *Service) LinkSession(ctx context.Context, p identity.Principal, client,
 }
 
 func (s *Service) linkSession(ctx context.Context, p identity.Principal, client, session, repo, branch string, t target) error {
+	ctx = tenant.Org(ctx, p.Org)
 	now := s.now().Unix()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -350,6 +357,7 @@ func (s *Service) linkSession(ctx context.Context, p identity.Principal, client,
 // links returns a card's links: pull requests, then branches, then
 // sessions, newest first.
 func (s *Service) links(ctx context.Context, org, project string, number int) ([]Link, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT kind, key, title, url, state, repo, actor, created_at, updated_at FROM card_links
 		WHERE org = $1 AND project = $2 AND number = $3
 		ORDER BY CASE kind WHEN 'pr' THEN 0 WHEN 'branch' THEN 1 ELSE 2 END, updated_at DESC LIMIT 100`, org, project, number)
@@ -373,6 +381,7 @@ func (s *Service) links(ctx context.Context, org, project string, number int) ([
 // MergeColumn is the column a merged pull request moves a project's cards
 // to: a column id, "*" for the first done column, "" to leave them.
 func (s *Service) MergeColumn(ctx context.Context, p identity.Principal, project string) (string, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if !canRead(p, project) {
 		return "", ErrNotFound
 	}
@@ -386,6 +395,7 @@ func (s *Service) MergeColumn(ctx context.Context, p identity.Principal, project
 
 // SetMergeColumn sets it.
 func (s *Service) SetMergeColumn(ctx context.Context, p identity.Principal, project, column string) error {
+	ctx = tenant.Org(ctx, p.Org)
 	if !canRead(p, project) {
 		return ErrNotFound
 	}

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"strconv"
 	"strings"
 	"unicode"
@@ -71,6 +72,7 @@ type Result struct {
 //   - a semantic item without evidence stays a draft, out of default search;
 //     so does a rule written by someone who does not maintain its scope.
 func (s *Service) Record(ctx context.Context, p identity.Principal, in Input) (Result, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	layer := LayerOf(in.Kind)
 	switch layer {
 	case "":
@@ -262,6 +264,7 @@ func contentHash(kind, title, body string) string {
 }
 
 func (s *Service) findDuplicate(ctx context.Context, p identity.Principal, project, kind, hash string) (string, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	f := readFilter(p, []any{hash, project, kind}, []string{StatusDraft, StatusActive, StatusNeedsReview})
 	var id string
 	err := s.db.QueryRowContext(ctx, `SELECT i.id FROM memory_items i
@@ -300,6 +303,7 @@ func (s *Service) addSource(ctx context.Context, id string, prov Provenance) (It
 }
 
 func (s *Service) findSimilar(ctx context.Context, p identity.Principal, project, kind string, vec []float32, model string) (string, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	d := len(vec)
 	f := readFilter(p, []any{vectorLiteral(vec), model, project, kind}, []string{StatusDraft, StatusActive, StatusNeedsReview})
 	var id string
@@ -435,6 +439,7 @@ func embedText(c piece) string { return c.title + "\n\n" + c.text }
 // embedChunks gets the vectors for new chunks. A failure leaves them
 // without vectors; the backfill fills them in later.
 func (s *Service) embedChunks(ctx context.Context, org string, chunks []piece, res *Result) ([][]float32, string) {
+	ctx = tenant.Org(ctx, org)
 	emb := s.embedderFor(org)
 	if emb == nil {
 		return nil, ""
@@ -506,7 +511,11 @@ func (s *Service) ensureIndex(ctx context.Context, dims int) {
 	}
 	q := fmt.Sprintf(`CREATE INDEX IF NOT EXISTS memory_chunks_hnsw_%[1]d ON memory_chunks
 		USING hnsw ((embedding::vector(%[1]d)) vector_cosine_ops) WHERE dims = %[1]d`, dims)
-	if _, err := s.db.ExecContext(ctx, q); err != nil {
+	ddl := s.DDL
+	if ddl == nil {
+		ddl = func(ctx context.Context, q string) error { _, err := s.db.ExecContext(ctx, q); return err }
+	}
+	if err := ddl(ctx, q); err != nil {
 		s.log.Warn("could not create the vector index", "dims", dims, "err", err)
 		return
 	}
@@ -518,7 +527,7 @@ func (s *Service) ensureIndex(ctx context.Context, dims int) {
 // runs it periodically. An organization whose embeddings fail is skipped
 // until the next run.
 func (s *Service) Backfill(ctx context.Context, max int) (int, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT org FROM memory_chunks ORDER BY org`)
+	rows, err := s.db.QueryContext(tenant.All(ctx, tenant.Worker), `SELECT DISTINCT org FROM memory_chunks ORDER BY org`)
 	if err != nil {
 		return 0, err
 	}
@@ -552,6 +561,7 @@ func (s *Service) Backfill(ctx context.Context, max int) (int, error) {
 }
 
 func (s *Service) backfillOrg(ctx context.Context, org string, emb embed.Embedder, max int) (int, error) {
+	ctx = tenant.Org(ctx, org)
 	model := emb.Model()
 	done := 0
 	for done < max {

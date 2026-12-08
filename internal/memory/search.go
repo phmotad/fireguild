@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"sort"
 	"strings"
 	"time"
@@ -53,6 +54,7 @@ const listSize = 50
 // visibility filter and fuses them with weighted RRF:
 // score(d) = Σ weight_list / (k + rank_d).
 func (s *Service) Search(ctx context.Context, p identity.Principal, q Query) ([]Hit, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	q.Text = strings.TrimSpace(q.Text)
 	if q.Text == "" {
 		return nil, invalid("the query is empty")
@@ -201,6 +203,7 @@ func scopeFilter(p identity.Principal, q Query, args []any) filter {
 const orQuery = `replace(plainto_tsquery('fireguild', $1)::text, ' & ', ' | ')::tsquery`
 
 func (s *Service) textList(ctx context.Context, p identity.Principal, q Query) ([]string, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	f := scopeFilter(p, q, []any{q.Text})
 	rows, err := s.db.QueryContext(ctx, `WITH query AS (SELECT `+orQuery+` AS q)
 		SELECT c.item_id, max(ts_rank_cd(c.tsv, query.q, 1)) AS rank
@@ -214,6 +217,7 @@ func (s *Service) textList(ctx context.Context, p identity.Principal, q Query) (
 }
 
 func (s *Service) vectorList(ctx context.Context, p identity.Principal, q Query, vec []float32, model string) ([]string, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	d := len(vec)
 	f := scopeFilter(p, q, []any{vectorLiteral(vec), model})
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
@@ -242,6 +246,7 @@ func (s *Service) vectorList(ctx context.Context, p identity.Principal, q Query,
 // shared commit, file, card or PR, by how many such links they have. A
 // seed can be ranked too, when another seed points to it.
 func (s *Service) graphList(ctx context.Context, p identity.Principal, q Query, seeds []string) ([]string, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if len(seeds) == 0 {
 		return nil, nil
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/phmotad/fireguild/internal/curate"
 	"github.com/phmotad/fireguild/internal/llm"
 	"github.com/phmotad/fireguild/internal/memory"
+	"github.com/phmotad/fireguild/internal/tenant"
 )
 
 func TestWeeklyCuration(t *testing.T) {
@@ -41,7 +42,7 @@ func TestWeeklyCuration(t *testing.T) {
 	oldFact := record("fact", "The staging box has 4 GB", "Staging runs on a 4 GB machine.", 0.3)
 	oldDecision := record("decision", "We tried Redis for sessions", "Sessions moved to Redis, for now.", 0.3)
 	long := time.Now().Add(-100 * 24 * time.Hour).Unix()
-	_, err = f.hub.Store.DB().Exec(`UPDATE memory_items SET created_at = $1, updated_at = $1 WHERE id = ANY($2)`, long, []string{oldFact, oldDecision})
+	_, err = f.hub.Store.DB().ExecContext(admin, `UPDATE memory_items SET created_at = $1, updated_at = $1 WHERE id = ANY($2)`, long, []string{oldFact, oldDecision})
 	must(t, err)
 
 	ana, bob := f.signIn(t, "ana"), f.signIn(t, "bob")
@@ -100,3 +101,7 @@ func TestWeeklyCuration(t *testing.T) {
 		}
 	}
 }
+
+// admin scopes the tests' own SQL to every organization (row-level
+// security holds in tests too).
+var admin = tenant.All(context.Background(), tenant.Admin)

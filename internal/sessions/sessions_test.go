@@ -11,6 +11,7 @@ import (
 	"github.com/phmotad/fireguild/internal/redact"
 	"github.com/phmotad/fireguild/internal/store"
 	"github.com/phmotad/fireguild/internal/store/pgtest"
+	"github.com/phmotad/fireguild/internal/tenant"
 )
 
 func must(t *testing.T, err error) {
@@ -48,7 +49,7 @@ func TestSessions(t *testing.T) {
 	ctx := context.Background()
 	db := st.DB()
 	event := func(user, session, project, typ, payload string, ts int64) {
-		_, err := db.Exec(`INSERT INTO memory_events(org, user_id, client, session_id, project, type, payload, ts) VALUES('acme',$1,'claude-code',$2,$3,$4,$5::jsonb,$6)`,
+		_, err := db.ExecContext(admin, `INSERT INTO memory_events(org, user_id, client, session_id, project, type, payload, ts) VALUES('acme',$1,'claude-code',$2,$3,$4,$5::jsonb,$6)`,
 			user, session, project, typ, payload, ts)
 		must(t, err)
 	}
@@ -151,3 +152,7 @@ func TestSessions(t *testing.T) {
 		t.Fatalf("settings: %+v", settings)
 	}
 }
+
+// admin scopes the tests' own SQL to every organization (row-level
+// security holds in tests too).
+var admin = tenant.All(context.Background(), tenant.Admin)

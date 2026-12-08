@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -241,6 +242,7 @@ func where(org, name string) string { return "llm:" + org + ":" + name }
 // Providers lists the providers an organization can use: its own, then
 // the server's.
 func (s *Service) Providers(ctx context.Context, org string) ([]ProviderInfo, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT name, preset, kind, base_url, api_key <> '', key_hint, local, updated_by, updated_at
 		FROM llm_providers WHERE org = $1 ORDER BY name`, org)
 	if err != nil {
@@ -277,6 +279,7 @@ func hintOrEmpty(k string) string {
 
 // SaveProvider adds or changes an organization's provider.
 func (s *Service) SaveProvider(ctx context.Context, org string, in ProviderInput, by string) (ProviderInfo, error) {
+	ctx = tenant.Org(ctx, org)
 	in.Name = strings.TrimSpace(in.Name)
 	p, err := build(in.Name, in.Preset, in.BaseURL, in.Local)
 	if err != nil {
@@ -318,6 +321,7 @@ func (s *Service) SaveProvider(ctx context.Context, org string, in ProviderInput
 // RemoveProvider deletes an organization's provider that no task or the
 // embeddings use.
 func (s *Service) RemoveProvider(ctx context.Context, org, name string) error {
+	ctx = tenant.Org(ctx, org)
 	var users []string
 	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT task FROM llm_routes WHERE org = $1 AND provider = $2 ORDER BY task`, org, name)
 	if err != nil {
@@ -354,6 +358,7 @@ func (s *Service) RemoveProvider(ctx context.Context, org, name string) error {
 // provider returns a provider ready to call: the organization's own, or
 // the server's.
 func (s *Service) provider(ctx context.Context, org, name string) (Provider, error) {
+	ctx = tenant.Org(ctx, org)
 	var p Provider
 	var sealed string
 	err := s.db.QueryRowContext(ctx, `SELECT name, preset, kind, base_url, api_key, local FROM llm_providers WHERE org = $1 AND name = $2`, org, name).
@@ -378,6 +383,7 @@ func (s *Service) provider(ctx context.Context, org, name string) (Provider, err
 // Test lists the models a provider offers, which checks its address and
 // key without paying for a call.
 func (s *Service) Test(ctx context.Context, org, name string) ([]string, error) {
+	ctx = tenant.Org(ctx, org)
 	p, err := s.provider(ctx, org, name)
 	if err != nil {
 		return nil, err
@@ -388,6 +394,7 @@ func (s *Service) Test(ctx context.Context, org, name string) ([]string, error) 
 // Route returns a task's models: the organization's, or the server's
 // defaults (inherited).
 func (s *Service) Route(ctx context.Context, org, task string) (targets []Target, inherited bool, err error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT provider, model, price_in, price_out FROM llm_routes
 		WHERE org = $1 AND task = $2 ORDER BY position`, org, task)
 	if err != nil {
@@ -413,6 +420,7 @@ func (s *Service) Route(ctx context.Context, org, task string) (targets []Target
 // SetRoute sets a task's models, first choice first. No targets goes back
 // to the server's defaults.
 func (s *Service) SetRoute(ctx context.Context, org, task string, targets []Target) error {
+	ctx = tenant.Org(ctx, org)
 	if !ValidTask(task) {
 		return invalid("unknown task %q", task)
 	}
@@ -448,6 +456,7 @@ func (s *Service) SetRoute(ctx context.Context, org, task string, targets []Targ
 
 // Settings returns an organization's policy.
 func (s *Service) Settings(ctx context.Context, org string) (Settings, error) {
+	ctx = tenant.Org(ctx, org)
 	var st Settings
 	err := s.db.QueryRowContext(ctx, `SELECT monthly_budget, local_only, embed_provider, embed_model, embed_dimensions
 		FROM llm_settings WHERE org = $1`, org).Scan(&st.MonthlyBudget, &st.LocalOnly, &st.EmbedProvider, &st.EmbedModel, &st.EmbedDimensions)
@@ -460,6 +469,7 @@ func (s *Service) Settings(ctx context.Context, org string) (Settings, error) {
 // SaveSettings changes an organization's policy. Changing the embedding
 // model re-embeds the organization's memory in the background.
 func (s *Service) SaveSettings(ctx context.Context, org string, st Settings) error {
+	ctx = tenant.Org(ctx, org)
 	if st.MonthlyBudget < 0 || st.EmbedDimensions < 0 {
 		return invalid("the budget and the dimensions cannot be negative")
 	}
@@ -494,6 +504,7 @@ func (s *Service) SaveSettings(ctx context.Context, org string, st Settings) err
 // falling back to the next one when a call fails. Text is masked for
 // secrets before it leaves the server; every call is accounted for.
 func (s *Service) Complete(ctx context.Context, org, task string, r Request) (Response, error) {
+	ctx = tenant.Org(ctx, org)
 	if !ValidTask(task) {
 		return Response{}, invalid("unknown task %q", task)
 	}
@@ -559,7 +570,7 @@ func (s *Service) account(org, task string, t Target, res Response, callErr erro
 			msg = msg[:500]
 		}
 	}
-	_, err := s.db.Exec(`INSERT INTO llm_usage(org, task, provider, model, input_tokens, output_tokens, cost, ok, error, at)
+	_, err := s.db.ExecContext(tenant.Org(context.Background(), org), `INSERT INTO llm_usage(org, task, provider, model, input_tokens, output_tokens, cost, ok, error, at)
 		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
 		org, task, t.Provider, t.Model, res.InputTokens, res.OutputTokens, res.Cost, callErr == nil, msg, s.now().Unix())
 	if err != nil {
@@ -575,6 +586,7 @@ func (s *Service) monthStart() time.Time {
 
 // MonthCost is what the organization's calls cost this month.
 func (s *Service) MonthCost(ctx context.Context, org string) (float64, error) {
+	ctx = tenant.Org(ctx, org)
 	var c float64
 	err := s.db.QueryRowContext(ctx, `SELECT coalesce(sum(cost), 0) FROM llm_usage WHERE org = $1 AND at >= $2`,
 		org, s.monthStart().Unix()).Scan(&c)
@@ -596,6 +608,7 @@ type UsageRow struct {
 
 // Usage sums this month's calls by task and model.
 func (s *Service) Usage(ctx context.Context, org string) ([]UsageRow, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT task, provider, model, count(*), count(*) FILTER (WHERE NOT ok),
 			coalesce(sum(input_tokens), 0), coalesce(sum(output_tokens), 0), coalesce(sum(cost), 0),
 			coalesce((array_agg(error ORDER BY id DESC) FILTER (WHERE NOT ok))[1], '')
@@ -679,6 +692,7 @@ type WeekCost struct {
 // WeeklyCost sums the calls of the last weeks by ISO week (in loc) and
 // task, newest week first.
 func (s *Service) WeeklyCost(ctx context.Context, org string, weeks int, loc *time.Location) ([]WeekCost, error) {
+	ctx = tenant.Org(ctx, org)
 	if loc == nil {
 		loc = time.UTC
 	}

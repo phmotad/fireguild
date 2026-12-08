@@ -29,7 +29,7 @@ O hub concentra skills, que dirigem o comportamento dos agentes, memória, que c
 
 ## Requisitos
 
-0. **Estado em 07/12/2026:** o isolamento entre organizações é feito pela aplicação e coberto por testes; o RLS entra na v1.0 (D16). Exportação e exclusão física sob pedido também entram na v1.0.
+0. **Estado em 07/12/2026:** o isolamento entre organizações é feito em duas camadas: a aplicação filtra por organização e o Postgres aplica RLS (D16) em toda tabela com a coluna `org`, inclusive para o dono das tabelas. Um teste confere que nenhuma tabela com `org` fica sem a política, e os testes rodam com o RLS ligado. Exportação e exclusão física sob pedido entram na v1.0.
 1. **Criptografia:** TLS em todo tráfego externo. Segredos de conectores criptografados em repouso, com chave fora do banco (variável de ambiente ou KMS).
 2. **Auditoria:** imutável para quem é auditado. Registra login, chamadas do gateway, Code Mode, publicação de skills, decisões de curadoria e mudanças de política.
 3. **Redação:** detectores de segredos (padrões de chaves conhecidas mais entropia) e de dados pessoais configuráveis (e-mail, CPF, telefone), aplicados **antes** de gravar.

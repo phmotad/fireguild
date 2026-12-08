@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ func (s *Service) Location() *time.Location { return s.loc }
 // It is for the consolidation, which runs as the server: it does not
 // filter by visibility, and its caller must keep private material private.
 func (s *Service) DayMaterial(ctx context.Context, org, day string) ([]Item, error) {
+	ctx = tenant.Org(ctx, org)
 	start, err := time.ParseInLocation("2006-01-02", day, s.loc)
 	if err != nil {
 		return nil, invalid("day must be YYYY-MM-DD")
@@ -47,6 +49,7 @@ func (s *Service) DayMaterial(ctx context.Context, org, day string) ([]Item, err
 // person's notes is private until that person shares it; then it is a
 // draft like any other, for the scope's curators to approve.
 func (s *Service) Share(ctx context.Context, p identity.Principal, id, visibility, team string) (Item, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Item{}, err

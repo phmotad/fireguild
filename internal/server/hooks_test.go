@@ -87,7 +87,7 @@ func TestHooks(t *testing.T) {
 		t.Fatalf("session body: %s", d.Item.Body)
 	}
 	var stored string
-	must(t, f.hub.Store.DB().QueryRow(`SELECT string_agg(payload::text, ' ') FROM memory_events`).Scan(&stored))
+	must(t, f.hub.Store.DB().QueryRowContext(admin, `SELECT string_agg(payload::text, ' ') FROM memory_events`).Scan(&stored))
 	if strings.Contains(stored, "sk-proj") || strings.Contains(stored, "transcript_path") || strings.Contains(stored, `"ok"`) {
 		t.Fatalf("stored events: %s", stored)
 	}
@@ -189,7 +189,7 @@ func TestHooksCursorAndCodex(t *testing.T) {
 		t.Fatalf("codex summary: %+v", res)
 	}
 	var stored string
-	must(t, f.hub.Store.DB().QueryRow(`SELECT string_agg(payload::text, ' ') FROM memory_events`).Scan(&stored))
+	must(t, f.hub.Store.DB().QueryRowContext(admin, `SELECT string_agg(payload::text, ' ') FROM memory_events`).Scan(&stored))
 	if strings.Contains(stored, "ana@example.com") || strings.Contains(stored, "PRIVATE-OUTPUT") || strings.Contains(stored, "Begin Patch") {
 		t.Fatalf("stored: %s", stored)
 	}

@@ -35,7 +35,13 @@ Papéis, projetos, concessões, escopos de token e contas de serviço estão em 
 
 ## Multi-tenant
 
-- Toda linha do banco carrega `org_id`. O isolamento é aplicado por Row-Level Security no Postgres **e** checado na aplicação.
+- Toda linha de dado de organização carrega a coluna `org`. O isolamento é checado na aplicação **e** aplicado por Row-Level Security no Postgres (D16):
+  - cada tabela com `org` tem a política `org_isolation`, com `FORCE ROW LEVEL SECURITY`. Uma linha só aparece, e só pode ser gravada, quando o `org` dela é o da configuração `fireguild.org` da conexão; o valor `*` vale para todas as organizações;
+  - o código diz a organização pelo `context` (pacote `tenant`). A conexão repassa esse valor ao Postgres antes de cada comando, e só quando ele muda. Uma transação desfeita desfaz também o valor;
+  - sem organização no `context`, nenhuma linha dessas tabelas aparece (falha fechada);
+  - os caminhos que cruzam organizações usam `tenant.All` com um motivo de uma lista fechada: `auth` (achar um token, código ou estado de login pelo segredo), `instance` (superadmin), `person` (as organizações de uma pessoa), `worker` (trabalhos de fundo), `admin` (linha de comando e testes);
+  - quando o hub conecta como superusuário, como no compose, ele cria o papel `fireguild_app` (sem `BYPASSRLS`, sem login), concede a ele as tabelas e faz `SET ROLE` em cada conexão. As migrações e os índices criados sob demanda rodam numa conexão separada, com o papel dono;
+  - conectado como dono comum (Postgres gerenciado), a política forçada já vale; um papel com `BYPASSRLS` que não é superusuário é recusado na partida.
 - Projetos ficam dentro da organização. A memória e as skills podem ter escopo de projeto.
 - Um usuário pode pertencer a várias organizações, e o token é emitido para uma de cada vez.
 

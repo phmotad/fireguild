@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"context"
 	"errors"
 	"os"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/phmotad/fireguild/internal/identity"
+	"github.com/phmotad/fireguild/internal/tenant"
 )
 
 // TestReferenceSet measures search on testdata/reference.yaml. Text-only
@@ -75,7 +77,7 @@ func TestReferenceSet(t *testing.T) {
 		t.Fatalf("without the text list nothing is found: %+v", worse)
 	}
 	var retrieved int
-	must(t, e.st.DB().QueryRow(`SELECT coalesce(sum(retrieved_count), 0) FROM memory_items`).Scan(&retrieved))
+	must(t, e.st.DB().QueryRowContext(admin, `SELECT coalesce(sum(retrieved_count), 0) FROM memory_items`).Scan(&retrieved))
 	if retrieved != 0 {
 		t.Fatalf("evaluation counted %d retrievals", retrieved)
 	}
@@ -148,3 +150,7 @@ func TestReferenceCases(t *testing.T) {
 		t.Fatalf("other org: %v", err)
 	}
 }
+
+// admin scopes the tests' own SQL to every organization (row-level
+// security holds in tests too).
+var admin = tenant.All(context.Background(), tenant.Admin)

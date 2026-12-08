@@ -3,6 +3,7 @@ package memory
 import (
 	"context"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ const (
 // needs_review, with the comment as the reason, for a curator to decide
 // (docs/spec/06-curadoria.md). Anyone who can see the item may flag it.
 func (s *Service) Feedback(ctx context.Context, p identity.Principal, id, signal, comment, query string) (Item, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if signal != SignalUseful && signal != SignalWrong && signal != SignalOutdated {
 		return Item{}, invalid("signal must be useful, wrong or outdated")
 	}
@@ -110,6 +112,7 @@ const charsPerToken = 4
 // within a token budget. Each entry keeps its id, for the agent to cite
 // and to give feedback on.
 func (s *Service) Context(ctx context.Context, p identity.Principal, project string, budget int) (Pack, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if project == "" {
 		project = p.Project
 	}
@@ -213,6 +216,7 @@ func (s *Service) Context(ctx context.Context, p identity.Principal, project str
 // items lists visible items matching a condition; cond binds its values
 // through arg, which returns the placeholder. order is a constant.
 func (s *Service) items(ctx context.Context, p identity.Principal, statuses []string, order string, limit int, cond func(arg func(any) string) string) ([]Item, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	f := readFilter(p, nil, statuses)
 	where := cond(func(v any) string {
 		f.args = append(f.args, v)
@@ -272,6 +276,7 @@ func (pk Pack) Markdown() string {
 // WorkingNotes lists the principal's working notes, newest first, from the
 // last days (default 7) in a project ("" for all).
 func (s *Service) WorkingNotes(ctx context.Context, p identity.Principal, project string, days int) ([]Item, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if days <= 0 {
 		days = 7
 	}
@@ -304,6 +309,7 @@ type Filter struct {
 // List returns the visible items matching f, most recently updated first:
 // the panel's view when there is no query to search with.
 func (s *Service) List(ctx context.Context, p identity.Principal, f Filter) ([]Item, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if len(f.Statuses) == 0 {
 		f.Statuses = []string{StatusActive, StatusNeedsReview}
 	}

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"path"
 	"slices"
 	"sort"
@@ -65,6 +66,7 @@ type Setting struct {
 
 // Settings returns the organization's choice and each project's.
 func (s *Service) Settings(ctx context.Context, org string) ([]Setting, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT project, mode, updated_by, updated_at FROM session_visibility WHERE org = $1 ORDER BY project`, org)
 	if err != nil {
 		return nil, err
@@ -85,6 +87,7 @@ func (s *Service) Settings(ctx context.Context, org string) ([]Setting, error) {
 
 // modes maps each project with a choice to it; "" is the organization's.
 func (s *Service) modes(ctx context.Context, org string) (map[string]string, error) {
+	ctx = tenant.Org(ctx, org)
 	list, err := s.Settings(ctx, org)
 	if err != nil {
 		return nil, err
@@ -108,6 +111,7 @@ func modeOf(modes map[string]string, project string) string {
 
 // Mode is the visibility of a project's sessions ("" for the organization's).
 func (s *Service) Mode(ctx context.Context, org, project string) (string, error) {
+	ctx = tenant.Org(ctx, org)
 	m, err := s.modes(ctx, org)
 	if err != nil {
 		return "", err
@@ -119,6 +123,7 @@ func (s *Service) Mode(ctx context.Context, org, project string) (string, error)
 // project's (its maintainers and admins). mode "" takes a project's choice
 // away, so it follows the organization's.
 func (s *Service) SetMode(ctx context.Context, p identity.Principal, project, mode string) error {
+	ctx = tenant.Org(ctx, p.Org)
 	if mode != "" && !validMode(mode) {
 		return fmt.Errorf("%w: visibility is full, summary or private", ErrInvalid)
 	}
@@ -208,6 +213,7 @@ const maxList = 200
 
 // List returns the sessions the viewer can see, newest first.
 func (s *Service) List(ctx context.Context, v Viewer, f Filter) ([]Session, error) {
+	ctx = tenant.Org(ctx, v.P.Org)
 	modes, err := s.modes(ctx, v.P.Org)
 	if err != nil {
 		return nil, err
@@ -301,6 +307,7 @@ func (s *Service) List(ctx context.Context, v Viewer, f Filter) ([]Session, erro
 // cards are the refs of the cards a session linked to that the viewer can
 // read.
 func (s *Service) cards(ctx context.Context, v Viewer, session, user string) ([]string, error) {
+	ctx = tenant.Org(ctx, v.P.Org)
 	rows, err := s.db.QueryContext(ctx, `SELECT l.project, cp.key || '-' || l.number FROM card_links l
 		JOIN card_projects cp ON cp.org = l.org AND cp.project = l.project
 		WHERE l.org = $1 AND l.kind = 'session' AND l.key = $2 AND l.actor = $3 ORDER BY l.project, l.number`, v.P.Org, session, user)
@@ -360,6 +367,7 @@ var editTools = []string{"Write", "Edit", "MultiEdit", "NotebookEdit", "apply_pa
 
 // Get returns a session of user's.
 func (s *Service) Get(ctx context.Context, v Viewer, user, id string) (Detail, error) {
+	ctx = tenant.Org(ctx, v.P.Org)
 	if v.AsTeam && user != v.P.UserID {
 		return Detail{}, ErrNotFound
 	}
@@ -461,6 +469,7 @@ func (s *Service) Get(ctx context.Context, v Viewer, user, id string) (Detail, e
 
 // one finds a single session, if the viewer may see it.
 func (s *Service) one(ctx context.Context, v Viewer, user, id string) (Session, error) {
+	ctx = tenant.Org(ctx, v.P.Org)
 	modes, err := s.modes(ctx, v.P.Org)
 	if err != nil {
 		return Session{}, err
@@ -496,6 +505,7 @@ func (s *Service) one(ctx context.Context, v Viewer, user, id string) (Session, 
 }
 
 func (s *Service) prs(ctx context.Context, v Viewer, refs []string) ([]PR, error) {
+	ctx = tenant.Org(ctx, v.P.Org)
 	out := []PR{}
 	if len(refs) == 0 {
 		return out, nil

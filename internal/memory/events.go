@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"path"
 	"slices"
 	"sort"
@@ -122,6 +123,7 @@ func truncate(s string, n int) string {
 // RecordEvent stores a cleaned event for the principal. On SessionEnd the
 // session is summarized into a session item, whose result is returned.
 func (s *Service) RecordEvent(ctx context.Context, p identity.Principal, ev Event) (*Result, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if !KnownEvent(ev.Type) {
 		return nil, invalid("unknown event %q", ev.Type)
 	}
@@ -162,6 +164,7 @@ type storedEvent struct {
 // The summary is built from the events, without an LLM; consolidation
 // with an LLM comes later (docs/spec/05-memoria.md).
 func (s *Service) SummarizeSession(ctx context.Context, p identity.Principal, sessionID string) (*Result, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	rows, err := s.db.QueryContext(ctx, `SELECT type, client, project, payload, ts FROM memory_events
 		WHERE org = $1 AND user_id = $2 AND session_id = $3 ORDER BY id`, p.Org, p.UserID, sessionID)
 	if err != nil {
@@ -353,6 +356,7 @@ type StaleSession struct {
 // StaleSessions lists sessions with no event for idle and events newer
 // than their last summary, from the last week.
 func (s *Service) StaleSessions(ctx context.Context, idle time.Duration) ([]StaleSession, error) {
+	ctx = tenant.All(ctx, tenant.Worker)
 	now := s.now()
 	rows, err := s.db.QueryContext(ctx, `SELECT org, user_id, session_id FROM memory_events
 		WHERE ts >= $1 GROUP BY org, user_id, session_id
@@ -376,6 +380,7 @@ func (s *Service) StaleSessions(ctx context.Context, idle time.Duration) ([]Stal
 // PruneEvents deletes raw events older than the retention period and
 // returns how many it deleted. Session items stay.
 func (s *Service) PruneEvents(ctx context.Context, retention time.Duration) (int64, error) {
+	ctx = tenant.All(ctx, tenant.Worker)
 	res, err := s.db.ExecContext(ctx, `DELETE FROM memory_events WHERE ts < $1`, s.now().Add(-retention).Unix())
 	if err != nil {
 		return 0, err
@@ -389,6 +394,7 @@ const EventRetention = 90 * 24 * time.Hour
 // SkipSession marks a session as done without summarizing it, for sessions
 // that cannot be summarized (the person left the organization).
 func (s *Service) SkipSession(ctx context.Context, st StaleSession) error {
+	ctx = tenant.Org(ctx, st.Org)
 	_, err := s.db.ExecContext(ctx, `INSERT INTO memory_events(org, user_id, client, session_id, type, ts) VALUES($1,$2,'',$3,$4,$5)`,
 		st.Org, st.UserID, st.SessionID, eventSummarized, s.now().Unix())
 	return err

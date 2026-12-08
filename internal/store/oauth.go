@@ -13,6 +13,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/phmotad/fireguild/internal/identity"
+	"github.com/phmotad/fireguild/internal/tenant"
 )
 
 func randomToken(prefix string) string {
@@ -145,7 +146,7 @@ func (s *Store) DeleteWebSession(cookie string) error {
 
 // UserOrgs lists the orgs an account belongs to, with its role.
 func (s *Store) UserOrgs(user string) ([]Member, error) {
-	rows, err := s.db.Query(`SELECT org,role FROM members WHERE user_id=? ORDER BY org`, user)
+	rows, err := s.all(tenant.Person).Query(`SELECT org,role FROM members WHERE user_id=? ORDER BY org`, user)
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +213,7 @@ func (s *Store) CreateCode(g AuthGrant, ttl time.Duration) (string, error) {
 		return "", err
 	}
 	code := randomToken("")
-	_, err := s.db.Exec(`INSERT INTO oauth_codes(hash,client_id,redirect_uri,challenge,user_id,org,scopes,project,resource,expires_at)
+	_, err := s.in(g.Org).Exec(`INSERT INTO oauth_codes(hash,client_id,redirect_uri,challenge,user_id,org,scopes,project,resource,expires_at)
 		VALUES(?,?,?,?,?,?,?,?,?,?)`, identity.HashToken(code), g.ClientID, g.RedirectURI, g.Challenge, g.UserID, g.Org,
 		strings.Join(g.Scopes, " "), g.Project, g.Resource, s.now().Add(ttl).Unix())
 	return code, err
@@ -225,7 +226,7 @@ var ErrInvalidGrant = errors.New("invalid_grant")
 // presented again revokes every token issued from it (OAuth 2.1 §4.1.3).
 func (s *Store) ConsumeCode(code string) (AuthGrant, error) {
 	hash := identity.HashToken(code)
-	tx, err := s.db.Begin()
+	tx, err := s.all(tenant.Auth).Begin()
 	if err != nil {
 		return AuthGrant{}, err
 	}
@@ -278,7 +279,7 @@ func (s *Store) IssueTokens(g AuthGrant, family string) (TokenPair, error) {
 	if err := s.checkGrant(g.Org, g.UserID, g.Scopes, g.Project); err != nil {
 		return TokenPair{}, err
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.in(g.Org).Begin()
 	if err != nil {
 		return TokenPair{}, err
 	}
@@ -306,7 +307,7 @@ func (s *Store) IssueTokens(g AuthGrant, family string) (TokenPair, error) {
 // Refresh rotates a refresh token. Presenting a refresh token that was
 // already rotated or revoked revokes its whole family: someone else has it.
 func (s *Store) Refresh(refresh, clientID, resource string) (TokenPair, error) {
-	t, err := scanToken(s.db.QueryRow(`SELECT `+tokenCols+` FROM tokens WHERE hash=? AND kind='refresh'`, identity.HashToken(refresh)))
+	t, err := scanToken(s.all(tenant.Auth).QueryRow(`SELECT `+tokenCols+` FROM tokens WHERE hash=? AND kind='refresh'`, identity.HashToken(refresh)))
 	if err != nil {
 		return TokenPair{}, ErrInvalidGrant
 	}
@@ -320,7 +321,7 @@ func (s *Store) Refresh(refresh, clientID, resource string) (TokenPair, error) {
 	if s.now().After(t.ExpiresAt) || (resource != "" && resource != t.Resource) {
 		return TokenPair{}, ErrInvalidGrant
 	}
-	if _, err := s.db.Exec(`UPDATE tokens SET revoked_at=? WHERE id=?`, s.now().Unix(), t.ID); err != nil {
+	if _, err := s.all(tenant.Auth).Exec(`UPDATE tokens SET revoked_at=? WHERE id=?`, s.now().Unix(), t.ID); err != nil {
 		return TokenPair{}, err
 	}
 	return s.IssueTokens(AuthGrant{ClientID: t.ClientID, UserID: t.UserID, Org: t.Org, Scopes: t.Scopes, Project: t.Project, Resource: t.Resource}, t.Family)
@@ -330,20 +331,20 @@ func (s *Store) revokeFamily(family string) error {
 	if family == "" {
 		return nil
 	}
-	_, err := s.db.Exec(`UPDATE tokens SET revoked_at=? WHERE family=? AND revoked_at IS NULL`, s.now().Unix(), family)
+	_, err := s.all(tenant.Auth).Exec(`UPDATE tokens SET revoked_at=? WHERE family=? AND revoked_at IS NULL`, s.now().Unix(), family)
 	return err
 }
 
 // RevokeByValue revokes a token given in clear text (RFC 7009). Revoking a
 // refresh token ends its whole family. Unknown tokens are ignored.
 func (s *Store) RevokeByValue(token string) error {
-	t, err := scanToken(s.db.QueryRow(`SELECT `+tokenCols+` FROM tokens WHERE hash=?`, identity.HashToken(token)))
+	t, err := scanToken(s.all(tenant.Auth).QueryRow(`SELECT `+tokenCols+` FROM tokens WHERE hash=?`, identity.HashToken(token)))
 	if err != nil {
 		return nil
 	}
 	if t.Kind == KindRefresh {
 		return s.revokeFamily(t.Family)
 	}
-	_, err = s.db.Exec(`UPDATE tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, s.now().Unix(), t.ID)
+	_, err = s.all(tenant.Auth).Exec(`UPDATE tokens SET revoked_at=? WHERE id=? AND revoked_at IS NULL`, s.now().Unix(), t.ID)
 	return err
 }

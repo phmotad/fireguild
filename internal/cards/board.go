@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"sync"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 // positionBefore is the position that puts a card above before (a ref)
 // in a column, or at its bottom when before is "".
 func (s *Service) positionBefore(ctx context.Context, org, project, column string, self int, before string) (float64, error) {
+	ctx = tenant.Org(ctx, org)
 	if before == "" {
 		var top float64
 		err := s.db.QueryRowContext(ctx, `SELECT COALESCE(max(position), 0) FROM cards WHERE org = $1 AND project = $2 AND column_id = $3 AND number <> $4`,
@@ -91,6 +93,7 @@ func (s *Service) changed(org, project string) {
 // SessionTouched tells the boards of the cards a session is linked to
 // that it started or ended, so they show it as working or not.
 func (s *Service) SessionTouched(ctx context.Context, org, user, session string) error {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT project FROM card_links WHERE org = $1 AND kind = 'session' AND key = $2 AND actor = $3`, org, session, user)
 	if err != nil {
 		return err
@@ -127,6 +130,7 @@ type Board struct {
 // Board returns, by card number, the branch, pull request and active
 // sessions of a project's cards.
 func (s *Service) Board(ctx context.Context, p identity.Principal, project string) (map[int]*Board, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if !canRead(p, project) {
 		return nil, ErrNotFound
 	}

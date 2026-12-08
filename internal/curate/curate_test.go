@@ -13,6 +13,7 @@ import (
 	"github.com/phmotad/fireguild/internal/memory"
 	"github.com/phmotad/fireguild/internal/store"
 	"github.com/phmotad/fireguild/internal/store/pgtest"
+	"github.com/phmotad/fireguild/internal/tenant"
 )
 
 // model merges the queue items and finds the limits contradictory.
@@ -100,7 +101,7 @@ func (e *env) record(kind, title, body string, conf float64, files ...string) me
 func (e *env) age(id string, d time.Duration) {
 	e.t.Helper()
 	at := time.Now().Add(-d).Unix()
-	_, err := e.db.Exec(`UPDATE memory_items SET created_at = $1, updated_at = $1 WHERE id = $2`, at, id)
+	_, err := e.db.ExecContext(admin, `UPDATE memory_items SET created_at = $1, updated_at = $1 WHERE id = $2`, at, id)
 	must(e.t, err)
 }
 
@@ -401,3 +402,7 @@ func TestMetrics(t *testing.T) {
 		t.Fatalf("metrics: %+v", m)
 	}
 }
+
+// admin scopes the tests' own SQL to every organization (row-level
+// security holds in tests too).
+var admin = tenant.All(context.Background(), tenant.Admin)

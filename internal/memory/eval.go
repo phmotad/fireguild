@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"slices"
 	"strings"
 	"time"
@@ -49,6 +50,7 @@ type Case struct {
 // expected items into the case with the same person, project and query.
 // The expected items must exist in the org.
 func (s *Service) AddCase(ctx context.Context, c Case) (Case, error) {
+	ctx = tenant.Org(ctx, c.Org)
 	c.Query = strings.Join(strings.Fields(c.Query), " ")
 	c.UserID, c.Project = strings.TrimSpace(c.UserID), strings.TrimSpace(c.Project)
 	if c.Query == "" || c.UserID == "" || c.Org == "" {
@@ -95,6 +97,7 @@ func (s *Service) AddCase(ctx context.Context, c Case) (Case, error) {
 
 // Cases lists an org's reference set, oldest first.
 func (s *Service) Cases(ctx context.Context, org string) ([]Case, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT id, org, user_id, project, query, to_json(expected)::text, source, created_by, created_at
 		FROM memory_eval_cases WHERE org = $1 ORDER BY id`, org)
 	if err != nil {
@@ -120,6 +123,7 @@ func (s *Service) Cases(ctx context.Context, org string) ([]Case, error) {
 
 // RemoveCase deletes a case of the org.
 func (s *Service) RemoveCase(ctx context.Context, org string, id int64) error {
+	ctx = tenant.Org(ctx, org)
 	res, err := s.db.ExecContext(ctx, `DELETE FROM memory_eval_cases WHERE org = $1 AND id = $2`, org, id)
 	if err != nil {
 		return err
@@ -133,6 +137,7 @@ func (s *Service) RemoveCase(ctx context.Context, org string, id int64) error {
 // caseFromFeedback turns useful feedback given with a query into a case:
 // the question was real and the person said this item answered it.
 func (s *Service) caseFromFeedback(ctx context.Context, p identity.Principal, it Item, query string) {
+	ctx = tenant.Org(ctx, p.Org)
 	if strings.TrimSpace(query) == "" {
 		return
 	}
@@ -194,6 +199,7 @@ type Report struct {
 // case's person; an error skips the case. Expected items that were
 // superseded count through their successor.
 func (s *Service) Evaluate(ctx context.Context, org string, principal func(user string) (identity.Principal, error), o EvalOptions) (Report, error) {
+	ctx = tenant.Org(ctx, org)
 	r := Report{Org: org, At: s.now().UTC().Truncate(time.Second), By: o.By, Misses: []Miss{}}
 	r.Setup.Weights = s.weights
 	if o.Weights != nil {
@@ -310,6 +316,7 @@ func (s *Service) current(ctx context.Context, ids []string) (map[string]bool, e
 
 // Runs lists an org's latest evaluation runs, newest first.
 func (s *Service) Runs(ctx context.Context, org string, limit int) ([]Report, error) {
+	ctx = tenant.Org(ctx, org)
 	if limit <= 0 {
 		limit = 20
 	}

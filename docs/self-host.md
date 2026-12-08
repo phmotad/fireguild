@@ -164,6 +164,13 @@ Para memória (fuso, redação de CPF e e-mail, pesos da busca), modelos padrão
 
 Chaves de provedores definidos no arquivo vêm de variáveis, que você coloca no `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` e as outras listadas no `.env.example`).
 
+### Postgres gerenciado
+
+O hub isola as organizações também no banco, com Row-Level Security. Ao subir, ele escreve no log como isso está valendo (`row-level security on: …`).
+
+- Com o Postgres do compose, o usuário é superusuário. O hub cria sozinho o papel `fireguild_app` e roda as consultas com ele. Não há nada a fazer.
+- Num Postgres gerenciado (RDS, Cloud SQL, Azure), use um usuário dono do banco que **não** tenha `BYPASSRLS`, e crie antes a extensão `vector` com o usuário administrador (`CREATE EXTENSION vector;`). Se o usuário tiver `BYPASSRLS`, o hub não sobe e explica o motivo.
+
 ## Backup
 
 ```sh

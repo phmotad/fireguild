@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"io"
 	"net"
 	"net/http"
@@ -94,6 +95,7 @@ type Account struct {
 
 // Accounts lists who connected their account to a connector.
 func (s *Service) Accounts(ctx context.Context, org, slug string) ([]Account, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT user_id, kind, hint, expires_at, error, updated_at FROM connector_accounts
 		WHERE org = $1 AND connector = $2 ORDER BY user_id`, org, slug)
 	if err != nil {
@@ -118,6 +120,7 @@ func (s *Service) Accounts(ctx context.Context, org, slug string) ([]Account, er
 
 // AccountOf returns a person's account for a connector, if any.
 func (s *Service) AccountOf(ctx context.Context, org, slug, user string) (Account, bool, error) {
+	ctx = tenant.Org(ctx, org)
 	list, err := s.Accounts(ctx, org, slug)
 	if err != nil {
 		return Account{}, false, err
@@ -135,6 +138,7 @@ func whereUser(org, slug, user string) string { return where(org, slug) + ":user
 // SaveKey stores a person's own key for a connector that asks each person
 // for one.
 func (s *Service) SaveKey(ctx context.Context, org, slug, user, key string) error {
+	ctx = tenant.Org(ctx, org)
 	c, err := s.Get(ctx, org, slug)
 	if err != nil {
 		return err
@@ -165,6 +169,7 @@ type execer interface {
 }
 
 func (s *Service) putAccount(ctx context.Context, db execer, c Connector, user, kind, sealed, hint string, expires int64) error {
+	ctx = tenant.Org(ctx, c.Org)
 	at := s.now().Unix()
 	_, err := db.ExecContext(ctx, `INSERT INTO connector_accounts(org, connector, user_id, kind, secret, hint, expires_at, error, created_at, updated_at)
 		VALUES($1,$2,$3,$4,$5,$6,$7,'',$8,$8)
@@ -180,6 +185,7 @@ func (s *Service) putAccount(ctx context.Context, db execer, c Connector, user, 
 // Disconnect forgets a person's account, revoking the OAuth grant where
 // the server allows it.
 func (s *Service) Disconnect(ctx context.Context, org, slug, user string) error {
+	ctx = tenant.Org(ctx, org)
 	var kind, sealed string
 	err := s.db.QueryRowContext(ctx, `DELETE FROM connector_accounts WHERE org = $1 AND connector = $2 AND user_id = $3 RETURNING kind, secret`,
 		org, slug, user).Scan(&kind, &sealed)
@@ -227,6 +233,7 @@ func (s *Service) sealToken(t token, org, slug, user string) (string, error) {
 // OAuth token about to expire. The row is locked while refreshing, so two
 // calls never spend the same refresh token.
 func (s *Service) userCredential(ctx context.Context, c Connector, user string) (string, string, error) {
+	ctx = tenant.Org(ctx, c.Org)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", "", err
@@ -345,6 +352,7 @@ func (s *Service) getJSON(ctx context.Context, raw string, v any) (int, error) {
 // authorization spec says: the server's 401 points to its protected
 // resource metadata, which names the authorization server.
 func (s *Service) discover(ctx context.Context, c Connector) (oauthMeta, error) {
+	ctx = tenant.Org(ctx, c.Org)
 	var m oauthMeta
 	body := []byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"fireguild","version":"` + Version + `"}}}`)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(body))
@@ -465,6 +473,7 @@ func (s *Service) discover(ctx context.Context, c Connector) (oauthMeta, error) 
 
 // meta returns the cached authorization server metadata, or discovers it.
 func (s *Service) meta(ctx context.Context, c Connector, fresh bool) (oauthMeta, error) {
+	ctx = tenant.Org(ctx, c.Org)
 	var raw string
 	if err := s.db.QueryRowContext(ctx, `SELECT oauth_meta FROM connectors WHERE org = $1 AND slug = $2`, c.Org, c.Slug).Scan(&raw); err != nil {
 		return oauthMeta{}, err
@@ -486,6 +495,7 @@ func (s *Service) meta(ctx context.Context, c Connector, fresh bool) (oauthMeta,
 // server: one registered by hand, the hub's metadata document when the
 // server accepts it, or one registered dynamically.
 func (s *Service) client(ctx context.Context, c Connector, m oauthMeta) (id, secretValue string, err error) {
+	ctx = tenant.Org(ctx, c.Org)
 	var sealed, source string
 	if err := s.db.QueryRowContext(ctx, `SELECT oauth_client_id, oauth_client_secret, oauth_client_source FROM connectors WHERE org = $1 AND slug = $2`,
 		c.Org, c.Slug).Scan(&id, &sealed, &source); err != nil {
@@ -545,6 +555,7 @@ func randomString() string {
 // StartOAuth begins a person's sign-in with the connector's authorization
 // server and returns the address to send them to.
 func (s *Service) StartOAuth(ctx context.Context, org, slug, user string) (string, error) {
+	ctx = tenant.Org(ctx, org)
 	c, err := s.Get(ctx, org, slug)
 	if err != nil {
 		return "", err
@@ -589,7 +600,7 @@ func (s *Service) StartOAuth(ctx context.Context, org, slug, user string) (strin
 func (s *Service) FinishOAuth(ctx context.Context, user, state, code, iss string) (org, slug string, err error) {
 	var verifier string
 	var created int64
-	err = s.db.QueryRowContext(ctx, `DELETE FROM connector_oauth_states WHERE state = $1 AND user_id = $2 RETURNING org, connector, verifier, created_at`,
+	err = s.db.QueryRowContext(tenant.All(ctx, tenant.Auth), `DELETE FROM connector_oauth_states WHERE state = $1 AND user_id = $2 RETURNING org, connector, verifier, created_at`,
 		state, user).Scan(&org, &slug, &verifier, &created)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && s.now().Add(-stateTTL).Unix() > created) {
 		return org, slug, invalid("this sign-in is not yours or took too long; start it again")
@@ -597,6 +608,7 @@ func (s *Service) FinishOAuth(ctx context.Context, user, state, code, iss string
 	if err != nil {
 		return org, slug, err
 	}
+	ctx = tenant.Org(ctx, org)
 	c, err := s.Get(ctx, org, slug)
 	if err != nil {
 		return org, slug, err
@@ -628,6 +640,7 @@ func (s *Service) FinishOAuth(ctx context.Context, user, state, code, iss string
 }
 
 func (s *Service) refresh(ctx context.Context, c Connector, t token) (token, error) {
+	ctx = tenant.Org(ctx, c.Org)
 	if t.Refresh == "" {
 		return token{}, errors.New("no refresh token")
 	}
@@ -640,6 +653,7 @@ func (s *Service) refresh(ctx context.Context, c Connector, t token) (token, err
 
 // tokenRequest calls the token endpoint with the hub's client credentials.
 func (s *Service) tokenRequest(ctx context.Context, c Connector, m oauthMeta, form url.Values) (token, error) {
+	ctx = tenant.Org(ctx, c.Org)
 	id, sec, err := s.client(ctx, c, m)
 	if err != nil {
 		return token{}, err
@@ -689,6 +703,7 @@ func (s *Service) tokenRequest(ctx context.Context, c Connector, m oauthMeta, fo
 
 // revoke tells the authorization server to forget a token, if it can.
 func (s *Service) revoke(ctx context.Context, c Connector, t token) {
+	ctx = tenant.Org(ctx, c.Org)
 	m, err := s.meta(ctx, c, false)
 	if err != nil || m.Revocation == "" {
 		return

@@ -111,6 +111,8 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 		st.Close()
 		return nil, err
 	}
+	mem.DDL = st.DDL
+	logger.Info(st.RowSecurity())
 	box, err := secret.FromEnv()
 	if err != nil {
 		st.Close()

@@ -11,32 +11,81 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver
+
+	"github.com/phmotad/fireguild/internal/tenant"
 )
 
 // db wraps *sql.DB so queries can be written with ? placeholders, which
-// are rewritten to Postgres' $1, $2, ...
-type db struct{ *sql.DB }
+// are rewritten to Postgres' $1, $2, ... Its context says which
+// organization the queries are scoped to (package tenant): s.in(org) for
+// one, s.all(reason) for every one, s.db for tables without an org.
+type db struct {
+	*sql.DB
+	ctx context.Context
+}
 
-func (d db) Exec(q string, args ...any) (sql.Result, error) { return d.DB.Exec(rebind(q), args...) }
-func (d db) Query(q string, args ...any) (*sql.Rows, error) { return d.DB.Query(rebind(q), args...) }
-func (d db) QueryRow(q string, args ...any) *sql.Row        { return d.DB.QueryRow(rebind(q), args...) }
+func (d db) c() context.Context {
+	if d.ctx == nil {
+		return context.Background()
+	}
+	return d.ctx
+}
+
+func (d db) Exec(q string, args ...any) (sql.Result, error) {
+	return d.DB.ExecContext(d.c(), rebind(q), args...)
+}
+func (d db) Query(q string, args ...any) (*sql.Rows, error) {
+	return d.DB.QueryContext(d.c(), rebind(q), args...)
+}
+func (d db) QueryRow(q string, args ...any) *sql.Row {
+	return d.DB.QueryRowContext(d.c(), rebind(q), args...)
+}
 func (d db) ExecContext(ctx context.Context, q string, args ...any) (sql.Result, error) {
-	return d.DB.ExecContext(ctx, rebind(q), args...)
+	return d.DB.ExecContext(d.scoped(ctx), rebind(q), args...)
 }
 func (d db) QueryRowContext(ctx context.Context, q string, args ...any) *sql.Row {
-	return d.DB.QueryRowContext(ctx, rebind(q), args...)
+	return d.DB.QueryRowContext(d.scoped(ctx), rebind(q), args...)
+}
+
+// scoped keeps ctx's deadline, with d's scope unless ctx has one.
+func (d db) scoped(ctx context.Context) context.Context {
+	if tenant.Of(ctx) == "" && d.ctx != nil {
+		if sc := tenant.Of(d.ctx); sc != "" {
+			return tenant.Org(ctx, sc)
+		}
+	}
+	return ctx
 }
 
 func (d db) Begin() (tx, error) {
-	t, err := d.DB.Begin()
-	return tx{t}, err
+	t, err := d.DB.BeginTx(d.c(), nil)
+	return tx{t, d.c()}, err
 }
 
-type tx struct{ *sql.Tx }
+type tx struct {
+	*sql.Tx
+	ctx context.Context
+}
 
-func (t tx) Exec(q string, args ...any) (sql.Result, error) { return t.Tx.Exec(rebind(q), args...) }
-func (t tx) Query(q string, args ...any) (*sql.Rows, error) { return t.Tx.Query(rebind(q), args...) }
-func (t tx) QueryRow(q string, args ...any) *sql.Row        { return t.Tx.QueryRow(rebind(q), args...) }
+func (t tx) Exec(q string, args ...any) (sql.Result, error) {
+	return t.Tx.ExecContext(t.ctx, rebind(q), args...)
+}
+func (t tx) Query(q string, args ...any) (*sql.Rows, error) {
+	return t.Tx.QueryContext(t.ctx, rebind(q), args...)
+}
+func (t tx) QueryRow(q string, args ...any) *sql.Row {
+	return t.Tx.QueryRowContext(t.ctx, rebind(q), args...)
+}
+
+// in scopes the store's queries to org.
+func (s *Store) in(org string) db {
+	return db{s.db.DB, tenant.Org(context.Background(), org)}
+}
+
+// all lets the store's queries see every organization, for why.
+func (s *Store) all(why tenant.Reason) db {
+	return db{s.db.DB, tenant.All(context.Background(), why)}
+}
 
 // rebind turns ? placeholders into $n, leaving quoted text alone.
 func rebind(q string) string {
@@ -64,29 +113,57 @@ func rebind(q string) string {
 }
 
 // Open connects to Postgres (a postgres:// URL), creating or migrating the
-// schema.
+// schema. Queries then run under row-level security (rls.go).
 func Open(url string) (*Store, error) {
 	if url == "" {
 		return nil, errors.New("no database: set database_url in the config or FIREGUILD_DATABASE_URL")
 	}
-	sqldb, err := sql.Open("pgx", url)
+	owner, err := sql.Open("pgx", url)
 	if err != nil {
 		return nil, err
 	}
-	sqldb.SetMaxOpenConns(20)
-	sqldb.SetConnMaxIdleTime(5 * time.Minute)
+	owner.SetMaxOpenConns(2)
+	owner.SetConnMaxIdleTime(5 * time.Minute)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	if err := sqldb.PingContext(ctx); err != nil {
-		sqldb.Close()
+	if err := owner.PingContext(ctx); err != nil {
+		owner.Close()
 		return nil, fmt.Errorf("database: %w", err)
 	}
-	d := db{sqldb}
-	if err := migrate(d); err != nil {
-		sqldb.Close()
+	if err := migrate(db{DB: owner}); err != nil {
+		owner.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
-	return &Store{db: d, now: time.Now}, nil
+	role, err := appRole(owner)
+	if err != nil {
+		owner.Close()
+		return nil, err
+	}
+	cn, err := newConnector(url, role)
+	if err != nil {
+		owner.Close()
+		return nil, err
+	}
+	sqldb := sql.OpenDB(cn)
+	sqldb.SetMaxOpenConns(20)
+	sqldb.SetConnMaxIdleTime(5 * time.Minute)
+	return &Store{db: db{DB: sqldb}, owner: owner, role: role, now: time.Now}, nil
+}
+
+// RowSecurity says how the hub's queries are held to their organization,
+// for the startup log.
+func (s *Store) RowSecurity() string {
+	if s.role != "" {
+		return "row-level security on: queries run as role " + s.role
+	}
+	return "row-level security on: forced on the tables' owner"
+}
+
+// DDL runs a schema statement (an index created on demand) as the owner of
+// the tables, which the hub's role is not.
+func (s *Store) DDL(ctx context.Context, q string) error {
+	_, err := s.owner.ExecContext(ctx, q)
+	return err
 }
 
 // migrationLock serializes migrations when several servers start at once.
@@ -122,6 +199,10 @@ func migrate(d db) error {
 	}
 	if _, err := t.Exec(`UPDATE fireguild_schema SET version=?`, len(migrations)); err != nil {
 		return err
+	}
+	// Every run: a table a migration added gets its policy too.
+	if _, err := t.Exec(rlsTables); err != nil {
+		return fmt.Errorf("row-level security: %w", err)
 	}
 	return t.Commit()
 }

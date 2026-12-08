@@ -9,6 +9,7 @@
 package memory
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/base32"
@@ -261,6 +262,10 @@ const (
 
 // Service reads and writes the memory of every organization.
 type Service struct {
+	// DDL runs schema statements (vector indexes made on demand) as the
+	// owner of the tables; nil uses the service's own connection.
+	DDL func(ctx context.Context, q string) error
+
 	db            *sql.DB
 	embedder      embed.Embedder
 	embedders     Embedders

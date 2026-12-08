@@ -102,7 +102,7 @@ func (cs *connectorSession) runCode(ctx context.Context, req *mcp.CallToolReques
 			res.Error = "the sandbox could not run: " + err.Error()
 		}
 	}
-	if e := h.Connect.FinishRun(ctx, id, res.Error, len(res.Calls), time.Since(start)); e != nil {
+	if e := h.Connect.FinishRun(ctx, p.Org, id, res.Error, len(res.Calls), time.Since(start)); e != nil {
 		h.Logger.Error("code run not recorded", "org", p.Org, "run", id, "err", e)
 	}
 	out := codeOut{Logs: res.Logs, Calls: res.Calls, Error: res.Error, DurationMS: res.DurationMS, RunID: id}

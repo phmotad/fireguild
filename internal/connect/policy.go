@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"regexp"
 	"sort"
 	"strings"
@@ -69,6 +70,7 @@ func (e *NeedApproval) Is(target error) bool { return target == ErrNeedsApproval
 // Turning a tool on approves its definition as it is now. It returns the
 // names it did not find.
 func (s *Service) SetPolicies(ctx context.Context, org, slug string, policies map[string]string) (missing []string, err error) {
+	ctx = tenant.Org(ctx, org)
 	if _, err := s.Get(ctx, org, slug); err != nil {
 		return nil, err
 	}
@@ -113,6 +115,7 @@ func (s *Service) SetPolicies(ctx context.Context, org, slug string, policies ma
 
 // Lookup returns a tool the principal may call now, with its policy.
 func (s *Service) Lookup(ctx context.Context, p identity.Principal, fullName string) (Tool, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	slug, name, _ := strings.Cut(fullName, Separator)
 	return s.usable(ctx, p, slug, name)
 }
@@ -121,6 +124,7 @@ func (s *Service) Lookup(ctx context.Context, p identity.Principal, fullName str
 // the panel is used once; otherwise the call waits, and the person is told
 // where to approve it.
 func (s *Service) approve(ctx context.Context, p identity.Principal, slug, name, hash string, args json.RawMessage) error {
+	ctx = tenant.Org(ctx, p.Org)
 	now := s.now()
 	s.db.ExecContext(ctx, `DELETE FROM connector_approvals WHERE created_at < $1`, now.Add(-24*time.Hour).Unix())
 	var id string
@@ -170,6 +174,7 @@ func (a Approval) FullName() string { return a.Connector + Separator + a.Tool }
 // Approvals lists a person's calls waiting for their OK, newest first.
 // Only the person sees the arguments.
 func (s *Service) Approvals(ctx context.Context, org, user string) ([]Approval, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT id, user_id, connector, tool, args, status, created_at, decided_at FROM connector_approvals
 		WHERE org = $1 AND user_id = $2 AND status = 'pending' AND created_at >= $3 ORDER BY created_at DESC, id LIMIT 50`,
 		org, user, s.now().Add(-approvalPending).Unix())
@@ -196,6 +201,7 @@ func (s *Service) Approvals(ctx context.Context, org, user string) ([]Approval, 
 // Decide approves or denies one of the person's waiting calls. Nobody
 // decides for someone else: the call acts with their grants and account.
 func (s *Service) Decide(ctx context.Context, org, user, id string, ok bool) (Approval, error) {
+	ctx = tenant.Org(ctx, org)
 	status := ApprovalDenied
 	if ok {
 		status = ApprovalApproved
@@ -234,6 +240,7 @@ func (pr Profile) Matches(fullName string) bool {
 
 // Profiles lists an organization's profiles.
 func (s *Service) Profiles(ctx context.Context, org string) ([]Profile, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT name, tools, updated_by, updated_at FROM connector_profiles WHERE org = $1 ORDER BY name`, org)
 	if err != nil {
 		return nil, err
@@ -256,6 +263,7 @@ func (s *Service) Profiles(ctx context.Context, org string) ([]Profile, error) {
 
 // GetProfile returns one profile.
 func (s *Service) GetProfile(ctx context.Context, org, name string) (Profile, error) {
+	ctx = tenant.Org(ctx, org)
 	list, err := s.Profiles(ctx, org)
 	if err != nil {
 		return Profile{}, err
@@ -270,6 +278,7 @@ func (s *Service) GetProfile(ctx context.Context, org, name string) (Profile, er
 
 // SaveProfile creates or replaces a profile.
 func (s *Service) SaveProfile(ctx context.Context, org, name string, tools []string, by string) (Profile, error) {
+	ctx = tenant.Org(ctx, org)
 	name = strings.TrimSpace(name)
 	if !slugRE.MatchString(name) {
 		return Profile{}, invalid("a profile name is 2 to 30 lowercase letters, digits and dashes, like dev or support")
@@ -302,6 +311,7 @@ func (s *Service) SaveProfile(ctx context.Context, org, name string, tools []str
 // RemoveProfile deletes a profile; sessions asking for it list no tools up
 // front.
 func (s *Service) RemoveProfile(ctx context.Context, org, name string) error {
+	ctx = tenant.Org(ctx, org)
 	res, err := s.db.ExecContext(ctx, `DELETE FROM connector_profiles WHERE org = $1 AND name = $2`, org, name)
 	if err != nil {
 		return err
@@ -327,6 +337,7 @@ func splitList(s string) []string {
 // query: words in the name count most, then the title, then the
 // description.
 func (s *Service) Search(ctx context.Context, p identity.Principal, query string, limit int) ([]Tool, error) {
+	ctx = tenant.Org(ctx, p.Org)
 	if limit <= 0 || limit > 20 {
 		limit = 8
 	}

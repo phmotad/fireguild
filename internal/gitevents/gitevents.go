@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/tenant"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -119,6 +120,7 @@ func where(org, provider, what string) string { return "git:" + org + ":" + prov
 // Enable creates the provider's webhook, or gives it a new secret, and
 // returns the secret: it is shown once, to paste in the provider.
 func (s *Service) Enable(ctx context.Context, org, provider, by string) (string, error) {
+	ctx = tenant.Org(ctx, org)
 	if !ValidProvider(provider) {
 		return "", fmt.Errorf("%w: provider must be github, gitlab or azure", ErrInvalid)
 	}
@@ -144,6 +146,7 @@ func (s *Service) Enable(ctx context.Context, org, provider, by string) (string,
 // SetToken stores the API token used to list the changed files of a merge
 // (read access to the repositories is enough); "" removes it.
 func (s *Service) SetToken(ctx context.Context, org, provider, token, by string) error {
+	ctx = tenant.Org(ctx, org)
 	token = strings.TrimSpace(token)
 	sealed, hint := "", ""
 	if token != "" {
@@ -169,6 +172,7 @@ func (s *Service) SetToken(ctx context.Context, org, provider, token, by string)
 
 // Disable removes the provider's webhook; deliveries already received stay.
 func (s *Service) Disable(ctx context.Context, org, provider string) error {
+	ctx = tenant.Org(ctx, org)
 	res, err := s.db.ExecContext(ctx, `DELETE FROM git_hooks WHERE org=$1 AND provider=$2`, org, provider)
 	if err != nil {
 		return err
@@ -181,6 +185,7 @@ func (s *Service) Disable(ctx context.Context, org, provider string) error {
 
 // Hooks lists the organization's webhooks.
 func (s *Service) Hooks(ctx context.Context, org string) ([]Hook, error) {
+	ctx = tenant.Org(ctx, org)
 	rows, err := s.db.QueryContext(ctx, `SELECT provider, secret_hint, token<>'', token_hint, updated_by, updated_at
 		FROM git_hooks WHERE org=$1 ORDER BY provider`, org)
 	if err != nil {
@@ -202,6 +207,7 @@ func (s *Service) Hooks(ctx context.Context, org string) ([]Hook, error) {
 
 // hookSecrets opens the secret and the token of a webhook.
 func (s *Service) hookSecrets(ctx context.Context, org, provider string) (sec, token string, err error) {
+	ctx = tenant.Org(ctx, org)
 	var sealedSecret, sealedToken string
 	err = s.db.QueryRowContext(ctx, `SELECT secret, token FROM git_hooks WHERE org=$1 AND provider=$2`, org, provider).Scan(&sealedSecret, &sealedToken)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -230,6 +236,7 @@ type Receipt struct {
 
 // Receive checks and queues one webhook request.
 func (s *Service) Receive(ctx context.Context, org, provider string, h http.Header, body []byte) (Receipt, error) {
+	ctx = tenant.Org(ctx, org)
 	if !ValidProvider(provider) {
 		return Receipt{}, ErrNotFound
 	}
@@ -305,6 +312,7 @@ type Delivery struct {
 
 // Deliveries lists the organization's latest deliveries, newest first.
 func (s *Service) Deliveries(ctx context.Context, org string, limit int) ([]Delivery, error) {
+	ctx = tenant.Org(ctx, org)
 	if limit <= 0 || limit > 500 {
 		limit = 50
 	}
@@ -334,6 +342,7 @@ func (s *Service) Deliveries(ctx context.Context, org string, limit int) ([]Deli
 // Retry queues a delivery again: one that failed, or that was ignored
 // before its repository was linked to a project.
 func (s *Service) Retry(ctx context.Context, org string, id int64) error {
+	ctx = tenant.Org(ctx, org)
 	res, err := s.db.ExecContext(ctx, `UPDATE git_deliveries SET status=$1, attempts=0, next_at=0, error=''
 		WHERE org=$2 AND id=$3 AND status IN ($4,$5)`, StatusPending, org, id, StatusFailed, StatusIgnored)
 	if err != nil {
@@ -366,6 +375,7 @@ func (s *Service) Run(ctx context.Context) {
 // ProcessPending summarizes the deliveries that are due and returns how
 // many it handled.
 func (s *Service) ProcessPending(ctx context.Context) (int, error) {
+	ctx = tenant.All(ctx, tenant.Worker)
 	n := 0
 	for {
 		var id int64
@@ -404,6 +414,7 @@ func (s *Service) fail(ctx context.Context, id int64, cause error) {
 }
 
 func (s *Service) process(ctx context.Context, org string, id int64) error {
+	ctx = tenant.Org(ctx, org)
 	var provider string
 	var raw []byte
 	if err := s.db.QueryRowContext(ctx, `SELECT provider, payload FROM git_deliveries WHERE id=$1`, id).Scan(&provider, &raw); err != nil {
