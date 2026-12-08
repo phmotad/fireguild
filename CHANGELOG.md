@@ -21,6 +21,12 @@ O caminho para a 1.0.0 ([spec 09](docs/spec/09-roadmap.md#v10-estabilidade)).
 ### Changed
 
 - O login volta ao endereço de onde veio com os parâmetros (`?project=`).
+- Visual novo do painel e do login: barra lateral escura com ícones próprios e troca de organização, busca na memória no topo, cartões, tabelas, botões e board redesenhados, modo escuro revisto. Só CSS e SVG, sem bibliotecas nem fontes externas.
+
+### Fixed
+
+- A aba do Overview ficava sem título quando a organização não tinha nome.
+- Fechar a trava de instância libera todas as posses da sessão, mesmo que ela tenha sido retomada duas vezes.
 
 ### Security
 

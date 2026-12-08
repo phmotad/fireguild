@@ -35,7 +35,11 @@ func (pn *Panel) overview(q *req) error {
 			visible++
 		}
 	}
-	return q.render("overview", org.Name, "overview", map[string]any{
+	title := org.Name
+	if title == "" {
+		title = q.org
+	}
+	return q.render("overview", title, "overview", map[string]any{
 		"OrgInfo": org, "Teams": q.p.Teams, "Projects": projects, "ProjectRoles": q.p.Projects,
 		"Skills": visible, "Review": q.reviewable(), "Server": pn.PublicURL, "Endpoint": pn.PublicURL + "/mcp",
 		"Problems": q.rt.Catalog.Problems(),

@@ -9,23 +9,24 @@ var pages = template.Must(template.New("layout").Parse(`{{define "top"}}<!DOCTYP
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · FireGuild</title>
 <style>
-:root{color-scheme:light dark;--bg:#f6f5f2;--card:#fff;--text:#1c1b19;--muted:#6b6862;--line:#e3e0da;--accent:#c2410c;--accent-text:#fff;--warn:#b42318}
-@media (prefers-color-scheme:dark){:root{--bg:#161513;--card:#201f1c;--text:#efece6;--muted:#a19d95;--line:#34322e;--accent:#f97316;--accent-text:#1c1b19;--warn:#f97066}}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px}
-main{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:28px}
-.brand{font-weight:600;letter-spacing:.02em;color:var(--muted);font-size:13px;margin-bottom:18px}.brand b{color:var(--accent)}
-h1{font-size:20px;margin:0 0 6px}p{margin:0 0 14px;color:var(--muted)}
-label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
-input[type=text],input[type=password],select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);font:inherit}
-input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.scope{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.scope:first-of-type{border-top:0}
-.scope input{margin-top:4px}.scope span{display:block;font-size:13px;color:var(--muted)}
-.row{display:flex;gap:10px;margin-top:22px}button{flex:1;padding:11px 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-weight:600;cursor:pointer}
-a.button{flex:1;display:block;text-align:center;padding:11px 14px;border-radius:8px;font-weight:600;text-decoration:none}
-button.primary,a.button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
-.error{color:var(--warn);font-weight:600}.who{font-size:13px;color:var(--muted);margin-top:18px}.who form{display:inline}.link{border:0;padding:0;background:none;color:var(--accent);font-weight:400;cursor:pointer}
+:root{color-scheme:light dark;--sans:Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;--display:"Space Grotesk","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--bg:#F4F5F7;--card:#fff;--text:#15171A;--muted:#5B616B;--line:#E3E6EA;--field:#D5D9DF;--accent:#C2410C;--accent-hover:#A5370A;--accent-text:#fff;--accent-soft:#FFF1EB;--link:#1F4FD8;--warn:#B42318}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1013;--card:#16191E;--text:#E8EBEF;--muted:#9AA1AC;--line:#272B32;--field:#353A42;--accent:#E4572E;--accent-hover:#F06A42;--accent-text:#1A0A03;--accent-soft:#2A1810;--link:#86A8FF;--warn:#F97066}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);padding:24px;-webkit-font-smoothing:antialiased}
+main{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px;box-shadow:0 1px 2px rgba(16,24,40,.06),0 12px 32px rgba(16,24,40,.06)}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:24px;font:600 19px/1 var(--display);letter-spacing:-.01em}.brand svg{width:30px;height:30px}
+h1{font:600 24px/1.2 var(--display);letter-spacing:-.02em;margin:0 0 6px}p{margin:0 0 14px;color:var(--muted)}
+a{color:var(--link)}
+label{display:block;font-size:13px;font-weight:600;margin:16px 0 6px}
+input[type=text],input[type=password],select{width:100%;height:44px;padding:0 12px;border:1px solid var(--field);border-radius:10px;background:var(--card);color:var(--text);font:inherit}
+input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.scope{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.scope:first-of-type{border-top:0}
+.scope input{margin-top:4px;accent-color:var(--accent)}.scope span{display:block;font-size:13px;color:var(--muted)}
+.row{display:flex;gap:10px;margin-top:24px}button{flex:1;height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--field);background:var(--card);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+a.button{flex:1;display:flex;align-items:center;justify-content:center;height:44px;padding:0 16px;border-radius:10px;font-weight:600;text-decoration:none}
+button.primary,a.button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}button.primary:hover,a.button.primary:hover{background:var(--accent-hover)}
+.error{color:var(--warn);font-weight:600}.who{font-size:13px;color:var(--muted);margin-top:20px}.who form{display:inline}.link{border:0;padding:0;height:auto;background:none;color:var(--link);font-weight:400;cursor:pointer}
 code{font-size:13px}
-</style></head><body><main><div class="brand"><b>FireGuild</b></div>{{end}}
+</style></head><body><main><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6.5c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V5.5z" fill="#E4572E"/><path d="M12 7c.5 2 2.8 3 2.8 5.8A2.8 2.8 0 0 1 12 15.6a2.8 2.8 0 0 1-2.8-2.8c0-1.4.8-2.2 1.4-2.8.2 1 .7 1.5 1.2 1.6C11.4 10 11.2 8.5 12 7z" fill="#FFF4EC"/></svg>FireGuild</div>{{end}}
 {{define "bottom"}}</main></body></html>{{end}}
 
 {{define "message"}}{{template "top" .}}<h1>{{.Title}}</h1><p>{{.Message}}</p>{{if .Link}}<div class="row"><a class="button primary" href="{{.Link}}">{{.LinkText}}</a></div>{{end}}{{template "bottom"}}{{end}}

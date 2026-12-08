@@ -71,7 +71,7 @@ func TestPanelMemory(t *testing.T) {
 	// Bob maintains the project: both wait for him, and he decides.
 	bob := f.signIn(t, "bob")
 	if _, page = bob.get("/panel/o/acme/memory-review"); !strings.Contains(page, "Gateway sandbox") || !strings.Contains(page, "Send the order id") ||
-		!strings.Contains(page, `Review <span class="count">2</span>`) {
+		!strings.Contains(page, `Review</span><span class="count">2</span>`) {
 		t.Fatalf("bob's queue: %s", page)
 	}
 	if _, page = bob.post("/panel/o/acme/memory/"+draft.Item.ID, url.Values{"action": {"status"}, "status": {"active"}, "reason": {"confirmed with the gateway"}}); !strings.Contains(page, "Status changed to active") {

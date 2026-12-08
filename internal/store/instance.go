@@ -129,7 +129,14 @@ func (l *InstanceLock) Close() error {
 	close(l.stop)
 	<-l.done
 	if l.conn != nil {
-		l.conn.ExecContext(context.Background(), `SELECT pg_advisory_unlock($1)`, int64(instanceLock))
+		// All of this session's holds: take() may have run twice on it.
+		// If that fails, the connection is thrown away and Postgres
+		// releases the lock when it sees the session end.
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if _, err := l.conn.ExecContext(ctx, `SELECT pg_advisory_unlock_all()`); err != nil {
+			l.conn.Raw(func(any) error { return driver.ErrBadConn })
+		}
+		cancel()
 		l.conn.Close()
 	}
 	return l.db.Close()

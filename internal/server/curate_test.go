@@ -75,7 +75,7 @@ func TestWeeklyCuration(t *testing.T) {
 	_, page := bob.get("/panel/o/acme/curation")
 	m := regexp.MustCompile(`value="approve:(\d+)"`).FindStringSubmatch(page)
 	if m == nil || !strings.Contains(page, "high risk") || strings.Contains(page, `name="id" value="`+m[1]+`"`) ||
-		!strings.Contains(page, "Duplicates stopped") || !strings.Contains(page, "Model cost by week") || !strings.Contains(page, `Curation <span class="count">1</span>`) {
+		!strings.Contains(page, "Duplicates stopped") || !strings.Contains(page, "Model cost by week") || !strings.Contains(page, `Curation</span><span class="count">1</span>`) {
 		t.Fatalf("Bob's open proposals: %s", page)
 	}
 	if _, page = bob.post("/panel/o/acme/curation", url.Values{"act": {"approve-selected"}, "id": {m[1]}}); !strings.Contains(page, "one at a time") {

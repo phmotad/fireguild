@@ -36,10 +36,10 @@ const cardsTemplates = `
 {{template "foot"}}{{end}}
 
 {{define "board"}}{{$d := .D}}{{range $d.Columns}}<section class="column" role="listitem" aria-label="{{.Name}}" data-column="{{.ID}}">
-<h2>{{.Name}} <span class="muted">{{len (index $d.ByColumn .ID)}}</span>{{if .Done}} <span class="badge ok">done</span>{{end}}</h2>
-<div class="cards">{{range index $d.ByColumn .ID}}{{$b := index $d.Board .Number}}<a class="kcard" href="/panel/o/{{$.Org}}/cards/{{.Ref}}" data-ref="{{.Ref}}"><span class="muted">{{.Ref}}</span> {{.Title}}
+<h2><span class="dot{{if .Done}} done{{end}}"></span>{{.Name}} <span class="muted">{{len (index $d.ByColumn .ID)}}</span>{{if .Done}} <span class="badge ok">done</span>{{end}}</h2>
+<div class="cards">{{range index $d.ByColumn .ID}}{{$b := index $d.Board .Number}}<a class="kcard" href="/panel/o/{{$.Org}}/cards/{{.Ref}}" data-ref="{{.Ref}}"><span class="kref">{{.Ref}}</span><span class="ktitle">{{.Title}}</span>
 <span class="kmeta">{{if .Assignee}}<span class="badge">@{{.Assignee}}</span>{{end}}{{range .Labels}} <span class="badge">{{.}}</span>{{end}}</span>
-{{if $b}}<span class="kmeta">{{if $b.Working}}<span class="badge ok" title="agent sessions working on it now">● {{join $b.Working ", "}}</span> {{end}}{{if $b.PR}}<span class="badge{{if eq $b.PR.State "merged"}} ok{{end}}" title="{{$b.PR.Title}}">PR {{$b.PR.State}}</span> {{end}}{{if $b.Branch}}<code>{{$b.Branch}}</code>{{end}}</span>{{end}}</a>
+{{if $b}}<span class="kmeta">{{if $b.Working}}<span class="badge ok" title="agent sessions working on it now"><span class="live"></span>{{join $b.Working ", "}}</span> {{end}}{{if $b.PR}}<span class="badge{{if eq $b.PR.State "merged"}} ok{{end}}" title="{{$b.PR.Title}}">PR {{$b.PR.State}}</span> {{end}}{{if $b.Branch}}<code>{{$b.Branch}}</code>{{end}}</span>{{end}}</a>
 {{end}}</div>{{if not (index $d.ByColumn .ID)}}<p class="muted empty" style="margin:4px 0">No cards.</p>{{end}}</section>{{end}}{{end}}
 
 {{define "card"}}{{template "head" .}}{{$d := .D}}{{$c := $d.C}}

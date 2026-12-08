@@ -48,8 +48,11 @@ func TestOneInstancePerDatabase(t *testing.T) {
 	default:
 	}
 	must(t, first.Close())
-	if held() {
-		t.Fatal("closing releases it")
+	// Released at once, or as soon as Postgres ends the session.
+	for deadline := time.Now().Add(3 * time.Second); held(); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("closing releases it")
+		}
 	}
 
 	// It drops and another server takes it first: the first one is told.

@@ -15,11 +15,11 @@ const memoryTemplates = `
 <input type="hidden" name="status" value="{{$d.Status}}"><button type="submit">Search</button></form>
 {{template "memory-tabs" .}}
 {{if $d.Searched}}{{if $d.Hits}}<table><tr><th>Item</th><th>Kind</th><th>Project</th><th>Status</th><th>Found by</th></tr>
-{{range $d.Hits}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a><div class="muted">{{plain .Snippet}}</div></td><td>{{.Kind}}</td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td>
+{{range $d.Hits}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a><div class="muted">{{plain .Snippet}}</div></td><td><span class="badge k-{{.Kind}}">{{.Kind}}</span></td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td>
 <td><span class="badge {{statusClass .Status}}">{{.Status}}</span></td><td class="muted" style="white-space:nowrap">{{ranks .Ranks}}</td></tr>{{end}}</table>
 {{else}}<div class="card muted">Nothing found for “{{$d.Q}}”.</div>{{end}}
 {{else}}{{if $d.Items}}<table><tr><th>Item</th><th>Kind</th><th>Project</th><th>Status</th><th>Useful</th><th>Updated</th></tr>
-{{range $d.Items}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a>{{if eq .Visibility "private"}} <span class="badge">private</span>{{end}}</td><td>{{.Kind}}</td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td>
+{{range $d.Items}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a>{{if eq .Visibility "private"}} <span class="badge">private</span>{{end}}</td><td><span class="badge k-{{.Kind}}">{{.Kind}}</span></td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td>
 <td><span class="badge {{statusClass .Status}}">{{.Status}}</span></td><td>{{.UsefulCount}}</td><td style="white-space:nowrap">{{date .UpdatedAt}}</td></tr>{{end}}</table>
 {{else}}<div class="card"><p>Nothing here yet.</p><p class="muted">Agents record knowledge with <code>memory_record</code> and notes with <code>working_note_append</code>; with hooks on (<code>fireguild setup -hooks</code>) every Claude Code session leaves a private summary.</p></div>{{end}}{{end}}
 {{template "foot"}}{{end}}
@@ -72,11 +72,11 @@ const memoryTemplates = `
 {{define "memory-review"}}{{template "head" .}}{{$d := .D}}
 <h1>Memory review</h1><p class="lead">Items you curate that wait for a decision: drafts the write gate held (no evidence, a near duplicate, a rule from someone who does not maintain the scope) and items someone flagged.</p>
 {{if $d.Rows}}<table><tr><th>Item</th><th>Kind</th><th>Project</th><th>Status</th><th>Author</th><th>Updated</th></tr>
-{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a></td><td>{{.Kind}}</td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td><td><span class="badge {{statusClass .Status}}">{{.Status}}</span></td><td>{{.Provenance.Actor}}</td><td style="white-space:nowrap">{{date .UpdatedAt}}</td></tr>{{end}}</table>
+{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a></td><td><span class="badge k-{{.Kind}}">{{.Kind}}</span></td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td><td><span class="badge {{statusClass .Status}}">{{.Status}}</span></td><td>{{.Provenance.Actor}}</td><td style="white-space:nowrap">{{date .UpdatedAt}}</td></tr>{{end}}</table>
 {{else}}<div class="card muted">Nothing waits for you.</div>{{end}}
 {{if $d.Mine}}<h2>Suggested from your notes</h2><p class="muted">The daily consolidation read your working notes and sessions and found these. Only you see them: share the ones worth keeping, so the curators can approve them, and archive the rest.</p>
 <table><tr><th>Item</th><th>Kind</th><th>Project</th><th>Found</th><th></th></tr>
-{{range $d.Mine}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a></td><td>{{.Kind}}</td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td><td style="white-space:nowrap">{{date .CreatedAt}}</td>
+{{range $d.Mine}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a></td><td><span class="badge k-{{.Kind}}">{{.Kind}}</span></td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td><td style="white-space:nowrap">{{date .CreatedAt}}</td>
 <td style="white-space:nowrap"><form method="post" action="/panel/o/{{$.Org}}/memory/{{.ID}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="share"><button class="small" type="submit">Share</button></form>
 <form method="post" action="/panel/o/{{$.Org}}/memory/{{.ID}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="status"><input type="hidden" name="status" value="archived"><input type="hidden" name="reason" value="not worth keeping"><button class="small danger" type="submit">Archive</button></form></td></tr>{{end}}</table>{{end}}
 {{if $d.ConsolidationOn}}<h2>Daily consolidation</h2>

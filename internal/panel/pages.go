@@ -11,9 +11,9 @@ const pageTemplates = `
 {{define "overview"}}{{template "head" .}}{{$d := .D}}
 <h1>{{if $d.OrgInfo.Name}}{{$d.OrgInfo.Name}}{{else}}{{.Org}}{{end}}</h1><p class="lead">You are <strong>{{.Role}}</strong>{{if $d.Teams}}, in the teams {{range $i, $t := keys $d.Teams}}{{if $i}}, {{end}}{{$t}}{{end}}{{end}}.</p>
 <div class="grid">
-<div class="card"><div class="muted">Skills you can see</div><div class="stat">{{$d.Skills}}</div><a href="/panel/o/{{.Org}}/skills">Open the catalog</a></div>
-<div class="card"><div class="muted">Proposals waiting for you</div><div class="stat">{{len $d.Review}}</div><a href="/panel/o/{{.Org}}/proposals">Open the queue</a></div>
-<div class="card"><div class="muted">Your projects</div><div class="stat">{{len $d.Projects}}</div><a href="/panel/o/{{.Org}}/projects">See projects</a></div>
+<a class="card tile" href="/panel/o/{{.Org}}/proposals"><span class="ico">{{icon "proposal"}}</span><span class="stat">{{len $d.Review}}</span><span class="label">Proposals waiting for you</span></a>
+<a class="card tile" href="/panel/o/{{.Org}}/skills"><span class="ico blue">{{icon "catalog"}}</span><span class="stat">{{$d.Skills}}</span><span class="label">Skills you can see</span></a>
+<a class="card tile" href="/panel/o/{{.Org}}/projects"><span class="ico green">{{icon "projects"}}</span><span class="stat">{{len $d.Projects}}</span><span class="label">Your projects</span></a>
 </div>
 {{if $d.Review}}<h2>Waiting for your review</h2><table><tr><th>Skill</th><th>Layer</th><th>Risk</th><th>Author</th><th>Proposed</th></tr>
 {{range $d.Review}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{.ID}}">{{.Skill}}</a></td><td>{{.Layer}}</td><td><span class="badge {{.Risk}}">{{.Risk}}</span></td><td>{{.Author}}</td><td>{{date .CreatedAt}}</td></tr>{{end}}</table>{{end}}
