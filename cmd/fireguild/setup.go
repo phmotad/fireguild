@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -21,10 +20,10 @@ func cmdSetup(out io.Writer, args []string) error {
 	dryRun := fs.Bool("dry-run", false, "show what would change without writing")
 	hooks := fs.Bool("hooks", false, "also install hooks that record sessions, for Claude Code, Cursor and Codex (needs a token in -token-env, default "+setup.DefaultTokenEnv+")")
 	if err := fs.Parse(args); err != nil {
-		return fmt.Errorf("setup: %w", err)
+		return errorf("setup: %w", err)
 	}
 	if *server == "" {
-		return fmt.Errorf("setup needs -server (or FIREGUILD_SERVER)")
+		return errorf("setup needs -server (or FIREGUILD_SERVER)")
 	}
 	endpoint, err := setup.Endpoint(*server)
 	if err != nil {
@@ -54,7 +53,7 @@ func cmdSetup(out io.Writer, args []string) error {
 		case "":
 			continue
 		default:
-			return fmt.Errorf("unknown client %q (supported: %s)", c, strings.Join(setup.Clients(), ", "))
+			return errorf("unknown client %q (supported: %s)", c, strings.Join(setup.Clients(), ", "))
 		}
 		if err != nil {
 			return err
@@ -75,48 +74,48 @@ func cmdSetup(out io.Writer, args []string) error {
 			continue
 		}
 		if errors.Is(err, setup.ErrNoCommand) {
-			fmt.Fprintf(out, "%s hooks: skipped: %v\n", strings.TrimSpace(c), err)
+			sayf(out, "%s hooks: skipped: %v\n", strings.TrimSpace(c), err)
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("%s hooks: %w", strings.TrimSpace(c), err)
+			return errorf("%s hooks: %w", strings.TrimSpace(c), err)
 		}
 		changes = append(changes, hk)
 	}
 
-	fmt.Fprintf(out, "FireGuild endpoint: %s\n", endpoint)
+	sayf(out, "FireGuild endpoint: %s\n", endpoint)
 	switch {
 	case opts.Project != "":
-		fmt.Fprintf(out, "Project: %s\n", opts.Project)
+		sayf(out, "Project: %s\n", opts.Project)
 	case opts.Repo != "":
-		fmt.Fprintf(out, "Project: detected by the server from %s\n", opts.Repo)
+		sayf(out, "Project: detected by the server from %s\n", opts.Repo)
 	default:
-		fmt.Fprintln(out, "Project: none (no git remote here; use -project to choose one)")
+		sayln(out, "Project: none (no git remote here; use -project to choose one)")
 	}
 	for _, ch := range changes {
-		verb := "updated"
+		verb := tr("updated")
 		if *dryRun {
-			verb = "would update"
-			fmt.Fprintf(out, "\n--- %s (%s), FireGuild entry:\n%s", ch.Path, ch.Client, ch.Show)
+			verb = tr("would update")
+			sayf(out, "\n--- %s (%s), FireGuild entry:\n%s", ch.Path, ch.Client, ch.Show)
 		} else if err := setup.Apply(ch); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "%s: %s %s\n", ch.Client, verb, ch.Path)
+		sayf(out, "%s: %s %s\n", ch.Client, verb, ch.Path)
 		if ch.Note != "" {
-			fmt.Fprintf(out, "  note: %s\n", ch.Note)
+			sayf(out, "  note: %s\n", ch.Note)
 		}
 	}
 	headless := *hooks || strings.Contains(*clients, "hermes")
 	switch {
 	case *tokenEnv != "":
-		fmt.Fprintf(out, "\nThe configs read the token from $%s; set it in your shell profile, not in a file you commit.\n", *tokenEnv)
+		sayf(out, "\nThe configs read the token from $%s; set it in your shell profile, not in a file you commit.\n", *tokenEnv)
 	case headless:
-		fmt.Fprintf(out, "\nHooks and Hermes read a token from $%s: create one in the panel (Tokens) with memory:write and set it in your environment.\n", setup.DefaultTokenEnv)
+		sayf(out, "\nHooks and Hermes read a token from $%s: create one in the panel (Tokens) with memory:write and set it in your environment.\n", setup.DefaultTokenEnv)
 		if strings.Contains(*clients, "claude-code") || strings.Contains(*clients, "cursor") {
-			fmt.Fprintln(out, "Claude Code and Cursor still sign in with the browser on first use.")
+			sayln(out, "Claude Code and Cursor still sign in with the browser on first use.")
 		}
 	default:
-		fmt.Fprintln(out, "\nOpen your agent: on first use it opens the browser to sign in to FireGuild.")
+		sayln(out, "\nOpen your agent: on first use it opens the browser to sign in to FireGuild.")
 	}
 	return nil
 }

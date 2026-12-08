@@ -920,3 +920,110 @@ this link is invalid, used or expired; ask an admin for a new one ⇒ este link 
 use another account ⇒ usar outra conta
 wants to connect to FireGuild. ⇒ quer se conectar ao FireGuild.
 wrong user or password ⇒ usuário ou senha errados
+# Command line (cmd/fireguild). \n is a line break.
+\n--- %s (%s), FireGuild entry:\n%s ⇒ \n--- %s (%s), entrada do FireGuild:\n%s
+\nHooks and Hermes read a token from $%s: create one in the panel (Tokens) with memory:write and set it in your environment.\n ⇒ \nOs hooks e o Hermes leem um token de $%s: crie um no painel (Tokens) com memory:write e defina-o no seu ambiente.\n
+\nOpen your agent: on first use it opens the browser to sign in to FireGuild. ⇒ \nAbra seu agente: no primeiro uso ele abre o navegador para entrar no FireGuild.
+\nThe configs read the token from $%s; set it in your shell profile, not in a file you commit.\n ⇒ \nAs configurações leem o token de $%s; defina-o no perfil do seu shell, não num arquivo que vai para o git.\n
+    %s\n ⇒ =
+  %d:\n ⇒ =
+  MRR          %.2f%s\n ⇒ =
+  compared with run %d of %s\n ⇒   comparado com a rodada %d de %s\n
+  flagged top  %.2f%s\n ⇒   marcado no topo %.2f%s\n
+  hit@5        %.2f%s\n ⇒ =
+  miss #%d %q (%s): %s\n ⇒   erro #%d %q (%s): %s\n
+  note: %s\n ⇒   nota: %s\n
+  weights text=%g vector=%g graph=%g k=%g, embeddings %s\n ⇒   pesos text=%g vector=%g graph=%g k=%g, embeddings %s\n
+$%s is empty ⇒ $%s está vazia
+%-40s %-8s %s\n ⇒ =
+%d secrets sealed with the new key (%d already were). Start the hub with the new %s and remove %s.\n ⇒ %d segredos selados com a chave nova (%d já estavam). Inicie o hub com a nova %s e remova %s.\n
+%s %s: %s, %d items checked, %d proposals, %d changes applied, US$ %.4f\n ⇒ %s %s: %s, %d itens verificados, %d propostas, %d mudanças aplicadas, US$ %.4f\n
+%s %s: %s, %d items read in %d batches, %d proposals, US$ %.4f\n ⇒ %s %s: %s, %d itens lidos em %d lotes, %d propostas, US$ %.4f\n
+%s and %s are the same key ⇒ %s e %s são a mesma chave
+%s answers: %d models\n ⇒ %s responde: %d modelos\n
+%s disabled; all of their tokens are revoked.\n ⇒ %s desativado; todos os tokens dele foram revogados.\n
+%s enabled. Revoked tokens stay revoked: issue new ones.\n ⇒ %s ativado. Tokens revogados continuam revogados: emita novos.\n
+%s hooks: %w ⇒ hooks do %s: %w
+%s hooks: skipped: %v\n ⇒ hooks do %s: pulados: %v\n
+%s is erased. Their work kept by the team now says %s.\n ⇒ %s foi apagado. O trabalho dele que o time guarda agora diz %s.\n
+%s needs %s ⇒ %s precisa de %s
+%s needs a subcommand; see fireguild help ⇒ %s precisa de um subcomando; veja fireguild help
+%s: %s\n ⇒ =
+%s: %s %s\n ⇒ =
+%s: %w ⇒ =
+%s: unexpected argument %q (flags start with -) ⇒ %s: argumento inesperado %q (flags começam com -)
+%w\nNothing was migrated. Fix it, or start with -skip-backup if you back up another way ⇒ %w\nNada foi migrado. Corrija, ou inicie com -skip-backup se você faz backup de outro jeito
+%w (the server migrates on its own when it starts) ⇒ %w (o servidor migra sozinho quando inicia)
+-budget is an amount in US dollars, like 50 ⇒ -budget é um valor em dólares, como 50
+-dimensions is a number ⇒ -dimensions é um número
+-embed takes provider:model, or default ⇒ -embed recebe provedor:modelo, ou default
+-id is the delivery's number ⇒ -id é o número da entrega
+-id is the number of a case ⇒ -id é o número de um caso
+-limit is a number ⇒ -limit é um número
+-models takes provider:model[@in/out], comma-separated; %q is not one ⇒ -models recebe provedor:modelo[@entrada/saída], separados por vírgula; %q não é um
+-url is required ⇒ -url é obrigatório
+-weights takes text=1,vector=1,graph=0.5,k=60; %q is not one of them ⇒ -weights recebe text=1,vector=1,graph=0.5,k=60; %q não é um deles
+-weights: unknown list %q (text, vector, graph, k) ⇒ -weights: lista desconhecida %q (text, vector, graph, k)
+Backup written to %s: %d files, organizations %s, schema %d.\nIt holds password and token hashes: keep it private.\n ⇒ Backup gravado em %s: %d arquivos, organizações %s, schema %d.\nEle contém hashes de senhas e tokens: guarde-o em privado.\n
+Before migrating, fireguild serve or fireguild migrate backs up into data_dir/backups and checks the backup restores. ⇒ Antes de migrar, fireguild serve ou fireguild migrate faz backup em data_dir/backups e confere que o backup restaura.
+Bridging %s at http://%s/mcp. Register it in the hub as an MCP connector with that address and, as the organization credential, the token.\n ⇒ Servindo %s em http://%s/mcp. Registre-o no hub como conector MCP com esse endereço e, como credencial da organização, o token.\n
+Claude Code and Cursor still sign in with the browser on first use. ⇒ O Claude Code e o Cursor continuam entrando pelo navegador no primeiro uso.
+Export of %s written to %s: %d rows in %d tables, %d memory items, %d audit events.\nIt holds the organization's personal data: keep it private.\n ⇒ Exportação de %s gravada em %s: %d linhas em %d tabelas, %d itens de memória, %d eventos de auditoria.\nEla contém dados pessoais da organização: guarde-a em privado.\n
+FireGuild endpoint: %s\n ⇒ Endpoint do FireGuild: %s\n
+No cases ran (%d skipped). Add some with fireguild eval add or eval import, or give useful feedback with the query.\n ⇒ Nenhum caso rodou (%d pulados). Adicione com fireguild eval add ou eval import, ou dê feedback de útil com a pergunta.\n
+Project: %s\n ⇒ Projeto: %s\n
+Project: detected by the server from %s\n ⇒ Projeto: detectado pelo servidor a partir de %s\n
+Project: none (no git remote here; use -project to choose one) ⇒ Projeto: nenhum (sem remoto git aqui; use -project para escolher um)
+Restored the backup of %s (FireGuild %s) into %s: %d files, organizations %s.\nStart the server with fireguild serve.\n ⇒ Backup de %s (FireGuild %s) restaurado em %s: %d arquivos, organizações %s.\nInicie o servidor com fireguild serve.\n
+Row-level security is then applied again to every table with an org column. ⇒ Depois a segurança por linha é aplicada de novo a toda tabela com coluna org.
+Run %d: %d cases, %d skipped\n ⇒ Rodada %d: %d casos, %d pulados\n
+Saved, but the tools could not be read: %v\n ⇒ Salvo, mas não foi possível ler as ferramentas: %v\n
+Saved. Each person connects their own account in the panel (Connectors); then read the tools with connectors sync -user <someone who connected>. ⇒ Salvo. Cada pessoa conecta a própria conta no painel (Conectores); depois leia as ferramentas com connectors sync -user <alguém que conectou>.
+Saved; %d tools found, all disabled until you enable them (connectors enable).\n ⇒ Salvo; %d ferramentas encontradas, todas desligadas até você ligá-las (connectors enable).\n
+Send this link to %s through a private channel. It sets their password, works once and expires in %s:\n\n  %s/invite/%s\n ⇒ Mande este link para %s por um canal privado. Ele define a senha, funciona uma vez e expira em %s:\n\n  %s/invite/%s\n
+Service account %s created with role %s. Issue its token with fireguild tokens new.\n ⇒ Conta de serviço %s criada com o papel %s. Emita o token dela com fireguild tokens new.\n
+Skipped (not callable as JSON, or names agents cannot use): %s\n ⇒ Puladas (não chamáveis como JSON, ou com nomes que os agentes não podem usar): %s\n
+Superadmin %s created.\nNext: fireguild orgs add -org <slug> -owner %s\n ⇒ Superadmin %s criado.\nPróximo passo: fireguild orgs add -org <slug> -owner %s\n
+The database is at schema %d, as this build: nothing to migrate.\n ⇒ O banco está no schema %d, como esta versão: nada a migrar.\n
+The database is at schema %d.\n ⇒ O banco está no schema %d.\n
+The database is at schema %d; this build migrates it to %d:\n ⇒ O banco está no schema %d; esta versão o migra para %d:\n
+The database is new: the server creates schema %d when it starts.\n ⇒ O banco é novo: o servidor cria o schema %d quando inicia.\n
+The previous data directory was kept at %s.\n ⇒ O diretório de dados anterior foi mantido em %s.\n
+This month: US$ %.4f\n ⇒ Este mês: US$ %.4f\n
+Webhook of %s is on. In the provider:\n\n  address: %s/webhooks/%s/%s\n  secret:  %s\n\n%s\nThe secret is not shown again; run this again for a new one.\n ⇒ Webhook do %s ligado. No provedor:\n\n  address: %s/webhooks/%s/%s\n  secret:  %s\n\n%s\nO segredo não aparece de novo; rode isto de novo para um novo.\n
+already initialized: %s is superadmin (use fireguild users superadmin to add more) ⇒ já inicializado: %s é superadmin (use fireguild users superadmin para adicionar mais)
+bridge: $%s is too short: use at least 16 random characters ⇒ bridge: $%s é curto demais: use pelo menos 16 caracteres aleatórios
+bridge: %w ⇒ =
+bridge: -insecure-no-token only on a loopback address, not %s ⇒ bridge: -insecure-no-token só num endereço de loopback, não em %s
+bridge: give the local server's command after --, like: fireguild bridge -- npx -y @modelcontextprotocol/server-filesystem /data ⇒ bridge: dê o comando do servidor local depois de --, como: fireguild bridge -- npx -y @modelcontextprotocol/server-filesystem /data
+bridge: set $%s to a long random token (the hub sends it as the connector's organization credential), or use -insecure-no-token on a loopback address ⇒ bridge: defina $%s com um token aleatório longo (o hub o envia como credencial da organização do conector), ou use -insecure-no-token num endereço de loopback
+case %d (%q): %w ⇒ caso %d (%q): %w
+case %d has no user; give one in the file or with -user ⇒ o caso %d não tem usuário; dê um no arquivo ou com -user
+enabled the others; not found: %s ⇒ as outras foram ligadas; não encontradas: %s
+erasing %s cannot be undone: run it again with -confirm %s ⇒ apagar %s não pode ser desfeito: rode de novo com -confirm %s
+imported %d cases\n ⇒ %d casos importados\n
+invalid ttl %q ⇒ ttl inválido %q
+invalid ttl %q (use 90d, 12h, ...) ⇒ ttl inválido %q (use 90d, 12h, ...)
+migrate: %w ⇒ =
+no remote for org %s: add it under remotes: in %s ⇒ sem remoto para a org %s: adicione em remotes: em %s
+not in the top 10 ⇒ fora dos 10 primeiros
+nothing was changed: %w ⇒ nada foi alterado: %w
+org %s has no remote (see remotes: in the config) ⇒ a org %s não tem remoto (veja remotes: na configuração)
+projects repo needs either -add or -remove ⇒ projects repo precisa de -add ou -remove
+rank %d ⇒ posição %d
+restore needs -in <backup.tar.gz> ⇒ restore precisa de -in <backup.tar.gz>
+restore: %w ⇒ =
+retrieval got worse than run %d; keep the change only on purpose ⇒ a recuperação piorou em relação à rodada %d; mantenha a mudança só se for de propósito
+set %s to the key in use until now: %w ⇒ defina %s com a chave usada até agora: %w
+set %s to the new key: %w ⇒ defina %s com a chave nova: %w
+set the others; not found: %s ⇒ as outras foram definidas; não encontradas: %s
+setup needs -server (or FIREGUILD_SERVER) ⇒ setup precisa de -server (ou FIREGUILD_SERVER)
+setup: %w ⇒ =
+the hub is running on this database: stop it, run this again, then start it with the new key ⇒ o hub está rodando neste banco: pare-o, rode isto de novo e depois inicie-o com a chave nova
+the price of %s is in/out in US dollars per million tokens, like @3/15 ⇒ o preço de %s é entrada/saída em dólares por milhão de tokens, como @3/15
+token: %s\n\nIt is shown only once. Send it to %s through a private channel.\n\n ⇒ token: %s\n\nEle aparece só uma vez. Mande para %s por um canal privado.\n\n
+unknown client %q (supported: %s) ⇒ cliente desconhecido %q (suportados: %s)
+unknown command %q; see fireguild help ⇒ comando desconhecido %q; veja fireguild help
+updated ⇒ atualizado
+would update ⇒ atualizaria
+write the backup outside the data directory (or in %s) ⇒ grave o backup fora do diretório de dados (ou em %s)

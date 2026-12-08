@@ -91,6 +91,21 @@ func FromAcceptLanguage(header string) string {
 	return best
 }
 
+// FromEnv picks the language of a command line: FIREGUILD_LANG, then the
+// usual locale variables (LC_ALL, LC_MESSAGES, LANG, as in pt_BR.UTF-8),
+// then English. getenv is os.Getenv.
+func FromEnv(getenv func(string) string) string {
+	for _, k := range []string{"FIREGUILD_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+		v := getenv(k)
+		if v == "" {
+			continue
+		}
+		v, _, _ = strings.Cut(v, ".")
+		return FromAcceptLanguage(strings.ReplaceAll(v, "_", "-"))
+	}
+	return English
+}
+
 // Localize parses src into a template set for lang: funcs gets a "T"
 // that translates into lang, and the visible text of every template is
 // translated. For English it is a plain parse.

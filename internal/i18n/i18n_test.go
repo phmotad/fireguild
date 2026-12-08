@@ -123,3 +123,21 @@ func TestLocalize(t *testing.T) {
 		t.Errorf("English changed:\n%s", b.String())
 	}
 }
+
+func TestFromEnv(t *testing.T) {
+	for _, c := range []struct {
+		env  map[string]string
+		want string
+	}{
+		{map[string]string{}, English},
+		{map[string]string{"LANG": "pt_BR.UTF-8"}, Portuguese},
+		{map[string]string{"LANG": "C.UTF-8"}, English},
+		{map[string]string{"LC_ALL": "en_US.UTF-8", "LANG": "pt_BR.UTF-8"}, English},
+		{map[string]string{"FIREGUILD_LANG": "pt-BR", "LC_ALL": "en_US.UTF-8"}, Portuguese},
+		{map[string]string{"FIREGUILD_LANG": "en", "LANG": "pt_BR"}, English},
+	} {
+		if got := FromEnv(func(k string) string { return c.env[k] }); got != c.want {
+			t.Errorf("FromEnv(%v) = %q, want %q", c.env, got, c.want)
+		}
+	}
+}

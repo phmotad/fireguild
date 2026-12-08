@@ -223,6 +223,7 @@ Backup
 
 Every command takes -config (default fireguild.yaml or $FIREGUILD_CONFIG).
 Scopes: skills:read, skills:propose, skills:review, memory:read, memory:write, connectors:use, cards:read, cards:write, admin.
+Language: FIREGUILD_LANG=en or pt-BR (otherwise the system's, like LANG=pt_BR.UTF-8).
 `
 
 func main() {
@@ -234,7 +235,7 @@ func main() {
 
 func run(args []string, out io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprint(out, usage)
+		fmt.Fprint(out, help())
 		return nil
 	}
 	cmd, rest := args[0], args[1:]
@@ -265,12 +266,12 @@ func run(args []string, out io.Writer) error {
 		return cmdMigrate(out, rest)
 	}
 	if len(rest) == 0 {
-		return fmt.Errorf("%s needs a subcommand; see fireguild help", cmd)
+		return errorf("%s needs a subcommand; see fireguild help", cmd)
 	}
 	key := cmd + " " + rest[0]
 	h, ok := commands[key]
 	if !ok {
-		return fmt.Errorf("unknown command %q; see fireguild help", key)
+		return errorf("unknown command %q; see fireguild help", key)
 	}
 	return admin(out, key, rest[1:], h)
 }
@@ -381,7 +382,7 @@ func (e *env) need(names ...string) error {
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("%s needs %s", e.cmd, strings.Join(missing, ", "))
+		return errorf("%s needs %s", e.cmd, strings.Join(missing, ", "))
 	}
 	return nil
 }
@@ -435,10 +436,10 @@ func admin(out io.Writer, cmd string, args []string, h handler) error {
 	e := newEnv(out, cmd)
 	e.fs.SetOutput(io.Discard)
 	if err := e.fs.Parse(args); err != nil {
-		return fmt.Errorf("%s: %w", cmd, err)
+		return errorf("%s: %w", cmd, err)
 	}
 	if e.fs.NArg() > 0 {
-		return fmt.Errorf("%s: unexpected argument %q (flags start with -)", cmd, e.fs.Arg(0))
+		return errorf("%s: unexpected argument %q (flags start with -)", cmd, e.fs.Arg(0))
 	}
 	cfg, err := config.Load(e.s("config"))
 	if err != nil {
@@ -471,7 +472,7 @@ func cmdInit(e *env) error {
 	}
 	for _, u := range users {
 		if u.Superadmin {
-			return fmt.Errorf("already initialized: %s is superadmin (use fireguild users superadmin to add more)", u.ID)
+			return errorf("already initialized: %s is superadmin (use fireguild users superadmin to add more)", u.ID)
 		}
 	}
 	u, err := e.st.CreateUser(store.User{ID: e.s("user"), Name: e.s("name"), Email: e.s("email"), Superadmin: true})
@@ -479,7 +480,7 @@ func cmdInit(e *env) error {
 		return err
 	}
 	e.record("", "instance.init", u.ID, nil)
-	fmt.Fprintf(e.out, "Superadmin %s created.\nNext: fireguild orgs add -org <slug> -owner %s\n", u.ID, u.ID)
+	sayf(e.out, "Superadmin %s created.\nNext: fireguild orgs add -org <slug> -owner %s\n", u.ID, u.ID)
 	return nil
 }
 
@@ -511,7 +512,7 @@ var commands = map[string]handler{
 			return err
 		}
 		e.record("", "user.invite", e.s("user"), map[string]any{"ttl": ttl.String()})
-		fmt.Fprintf(e.out, "Send this link to %s through a private channel. It sets their password, works once and expires in %s:\n\n  %s/invite/%s\n",
+		sayf(e.out, "Send this link to %s through a private channel. It sets their password, works once and expires in %s:\n\n  %s/invite/%s\n",
 			e.s("user"), humanTTL(ttl), e.hub.Config.PublicURL, code)
 		return nil
 	},
@@ -530,24 +531,24 @@ var commands = map[string]handler{
 			return err
 		}
 		e.record("", "user.disable", e.s("user"), nil)
-		fmt.Fprintf(e.out, "%s disabled; all of their tokens are revoked.\n", e.s("user"))
+		sayf(e.out, "%s disabled; all of their tokens are revoked.\n", e.s("user"))
 		return nil
 	},
 	"secrets rekey": func(e *env) error {
 		prev, err := secret.New(os.Getenv(secret.EnvPrevious))
 		if err != nil {
-			return fmt.Errorf("set %s to the key in use until now: %w", secret.EnvPrevious, err)
+			return errorf("set %s to the key in use until now: %w", secret.EnvPrevious, err)
 		}
 		next, err := secret.FromEnv()
 		if err != nil {
-			return fmt.Errorf("set %s to the new key: %w", secret.EnvKey, err)
+			return errorf("set %s to the new key: %w", secret.EnvKey, err)
 		}
 		if os.Getenv(secret.EnvPrevious) == os.Getenv(secret.EnvKey) {
-			return fmt.Errorf("%s and %s are the same key", secret.EnvPrevious, secret.EnvKey)
+			return errorf("%s and %s are the same key", secret.EnvPrevious, secret.EnvKey)
 		}
 		lock, err := store.LockInstance(e.hub.Config.DatabaseURL)
 		if errors.Is(err, store.ErrInstanceRunning) {
-			return errors.New("the hub is running on this database: stop it, run this again, then start it with the new key")
+			return errors.New(tr("the hub is running on this database: stop it, run this again, then start it with the new key"))
 		}
 		if err != nil {
 			return err
@@ -555,14 +556,14 @@ var commands = map[string]handler{
 		defer lock.Close()
 		rep, err := e.st.Rekey(prev, next)
 		if err != nil {
-			return fmt.Errorf("nothing was changed: %w", err)
+			return errorf("nothing was changed: %w", err)
 		}
 		total := 0
 		for _, n := range rep.Resealed {
 			total += n
 		}
 		e.record("", "secrets.rekey", "", map[string]any{"resealed": total, "already": rep.Already})
-		fmt.Fprintf(e.out, "%d secrets sealed with the new key (%d already were). Start the hub with the new %s and remove %s.\n", total, rep.Already, secret.EnvKey, secret.EnvPrevious)
+		sayf(e.out, "%d secrets sealed with the new key (%d already were). Start the hub with the new %s and remove %s.\n", total, rep.Already, secret.EnvKey, secret.EnvPrevious)
 		return nil
 	},
 	"users erase": func(e *env) error {
@@ -572,7 +573,7 @@ var commands = map[string]handler{
 		user := e.s("user")
 		rep, err := datarights.Erase(context.Background(), e.hub.Config, e.st, user, e.s("confirm"))
 		if errors.Is(err, datarights.ErrConfirm) {
-			return fmt.Errorf("erasing %s cannot be undone: run it again with -confirm %s", user, user)
+			return errorf("erasing %s cannot be undone: run it again with -confirm %s", user, user)
 		}
 		if err != nil {
 			return err
@@ -582,7 +583,7 @@ var commands = map[string]handler{
 		for _, o := range rep.Orgs {
 			e.record(o, "user.erase", user, map[string]any{"pseudonym": rep.Pseudonym})
 		}
-		fmt.Fprintf(e.out, "%s is erased. Their work kept by the team now says %s.\n", user, rep.Pseudonym)
+		sayf(e.out, "%s is erased. Their work kept by the team now says %s.\n", user, rep.Pseudonym)
 		for _, w := range rep.Warnings {
 			fmt.Fprintln(e.out, "warning:", w)
 		}
@@ -596,7 +597,7 @@ var commands = map[string]handler{
 			return err
 		}
 		e.record("", "user.enable", e.s("user"), nil)
-		fmt.Fprintf(e.out, "%s enabled. Revoked tokens stay revoked: issue new ones.\n", e.s("user"))
+		sayf(e.out, "%s enabled. Revoked tokens stay revoked: issue new ones.\n", e.s("user"))
 		return nil
 	},
 	"users superadmin": func(e *env) error {
@@ -687,7 +688,7 @@ var commands = map[string]handler{
 			return err
 		}
 		e.record(e.s("org"), "service_account.create", e.s("user"), map[string]any{"role": role})
-		fmt.Fprintf(e.out, "Service account %s created with role %s. Issue its token with fireguild tokens new.\n", e.s("user"), role)
+		sayf(e.out, "Service account %s created with role %s. Issue its token with fireguild tokens new.\n", e.s("user"), role)
 		return nil
 	},
 
@@ -794,7 +795,7 @@ var commands = map[string]handler{
 			}
 			e.record(e.s("org"), "project.repo.remove", e.s("project"), map[string]any{"repo": store.NormalizeRepo(e.s("remove"))})
 		default:
-			return errors.New("projects repo needs either -add or -remove")
+			return errors.New(tr("projects repo needs either -add or -remove"))
 		}
 		return nil
 	},
@@ -839,7 +840,7 @@ var commands = map[string]handler{
 			return err
 		}
 		e.record(tok.Org, "token.create", tok.ID, map[string]any{"user": tok.UserID, "scopes": tok.Scopes, "project": tok.Project})
-		fmt.Fprintf(e.out, "token: %s\n\nIt is shown only once. Send it to %s through a private channel.\n\n", plain, tok.UserID)
+		sayf(e.out, "token: %s\n\nIt is shown only once. Send it to %s through a private channel.\n\n", plain, tok.UserID)
 		return e.print(tok)
 	},
 	"tokens list": func(e *env) error {
@@ -884,7 +885,7 @@ var commands = map[string]handler{
 			return err
 		}
 		if org.Proposals.Forge == nil {
-			return fmt.Errorf("org %s has no remote (see remotes: in the config)", org.Slug)
+			return errorf("org %s has no remote (see remotes: in the config)", org.Slug)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()
@@ -904,7 +905,7 @@ var commands = map[string]handler{
 		slug := e.s("org")
 		rc, ok := e.hub.Config.Remotes[slug]
 		if !ok {
-			return fmt.Errorf("no remote for org %s: add it under remotes: in %s", slug, e.s("config"))
+			return errorf("no remote for org %s: add it under remotes: in %s", slug, e.s("config"))
 		}
 		if _, err := e.st.GetOrg(slug); err != nil {
 			return err
@@ -923,7 +924,7 @@ var commands = map[string]handler{
 			return err
 		}
 		e.record(slug, "org.remote.attach", rc.URL, map[string]any{"result": msg, "adopt": *e.bools["adopt"]})
-		fmt.Fprintf(e.out, "%s: %s\n", rc.URL, msg)
+		sayf(e.out, "%s: %s\n", rc.URL, msg)
 		return nil
 	},
 	"proposals reject": func(e *env) error { return e.decide(false) },
@@ -975,13 +976,13 @@ func parseTTL(s string) (time.Duration, error) {
 	if days, ok := strings.CutSuffix(s, "d"); ok {
 		var n int
 		if _, err := fmt.Sscanf(days, "%d", &n); err != nil || n <= 0 {
-			return 0, fmt.Errorf("invalid ttl %q", s)
+			return 0, errorf("invalid ttl %q", s)
 		}
 		return time.Duration(n) * 24 * time.Hour, nil
 	}
 	d, err := time.ParseDuration(s)
 	if err != nil || d <= 0 {
-		return 0, fmt.Errorf("invalid ttl %q (use 90d, 12h, ...)", s)
+		return 0, errorf("invalid ttl %q (use 90d, 12h, ...)", s)
 	}
 	return d, nil
 }
@@ -994,7 +995,7 @@ func cmdBackup(e *env) error {
 	if abs, err := filepath.Abs(out); err == nil {
 		if data, err := filepath.Abs(e.hub.Config.DataDir); err == nil && strings.HasPrefix(abs, data+string(filepath.Separator)) &&
 			!strings.HasPrefix(abs, filepath.Join(data, "backups")+string(filepath.Separator)) {
-			return fmt.Errorf("write the backup outside the data directory (or in %s)", filepath.Join(data, "backups"))
+			return errorf("write the backup outside the data directory (or in %s)", filepath.Join(data, "backups"))
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(out), 0o700); err != nil {
@@ -1017,7 +1018,7 @@ func cmdBackup(e *env) error {
 		return err
 	}
 	e.record("", "instance.backup", out, map[string]any{"orgs": m.Orgs, "files": m.Files})
-	fmt.Fprintf(e.out, "Backup written to %s: %d files, organizations %s, schema %d.\nIt holds password and token hashes: keep it private.\n",
+	sayf(e.out, "Backup written to %s: %d files, organizations %s, schema %d.\nIt holds password and token hashes: keep it private.\n",
 		out, m.Files, strings.Join(m.Orgs, ", "), m.Schema)
 	return nil
 }
@@ -1052,7 +1053,7 @@ func cmdExport(e *env) error {
 		rows += n
 	}
 	e.record(org, "org.export", out, map[string]any{"rows": rows, "memory": m.Memory, "audit": m.Audit})
-	fmt.Fprintf(e.out, "Export of %s written to %s: %d rows in %d tables, %d memory items, %d audit events.\nIt holds the organization's personal data: keep it private.\n",
+	sayf(e.out, "Export of %s written to %s: %d rows in %d tables, %d memory items, %d audit events.\nIt holds the organization's personal data: keep it private.\n",
 		org, out, rows, len(m.Tables), m.Memory, m.Audit)
 	return nil
 }
@@ -1068,7 +1069,7 @@ func backupBeforeMigrate(cfg *config.Config, skip bool, say func(msg string, arg
 	}
 	up, err := backup.BeforeMigrate(cfg, server.Version)
 	if err != nil {
-		return fmt.Errorf("%w\nNothing was migrated. Fix it, or start with -skip-backup if you back up another way", err)
+		return errorf("%w\nNothing was migrated. Fix it, or start with -skip-backup if you back up another way", err)
 	}
 	if up == nil {
 		return nil
@@ -1086,7 +1087,7 @@ func cmdMigrate(out io.Writer, args []string) error {
 	check := fs.Bool("check", false, "")
 	skipBackup := fs.Bool("skip-backup", false, "")
 	if err := fs.Parse(args); err != nil {
-		return fmt.Errorf("migrate: %w", err)
+		return errorf("migrate: %w", err)
 	}
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {
@@ -1098,27 +1099,27 @@ func cmdMigrate(out io.Writer, args []string) error {
 	}
 	if *check {
 		if len(pending) == 0 {
-			fmt.Fprintf(out, "The database is at schema %d, as this build: nothing to migrate.\n", current)
+			sayf(out, "The database is at schema %d, as this build: nothing to migrate.\n", current)
 			return nil
 		}
 		if current == 0 {
-			fmt.Fprintf(out, "The database is new: the server creates schema %d when it starts.\n", store.LatestSchema())
+			sayf(out, "The database is new: the server creates schema %d when it starts.\n", store.LatestSchema())
 			return nil
 		}
-		fmt.Fprintf(out, "The database is at schema %d; this build migrates it to %d:\n", current, store.LatestSchema())
+		sayf(out, "The database is at schema %d; this build migrates it to %d:\n", current, store.LatestSchema())
 		for _, m := range pending {
-			fmt.Fprintf(out, "  %d:\n", m.Number)
+			sayf(out, "  %d:\n", m.Number)
 			for _, c := range m.Changes {
-				fmt.Fprintf(out, "    %s\n", c)
+				sayf(out, "    %s\n", c)
 			}
 		}
-		fmt.Fprintln(out, "Row-level security is then applied again to every table with an org column.")
-		fmt.Fprintln(out, "Before migrating, fireguild serve or fireguild migrate backs up into data_dir/backups and checks the backup restores.")
+		sayln(out, "Row-level security is then applied again to every table with an org column.")
+		sayln(out, "Before migrating, fireguild serve or fireguild migrate backs up into data_dir/backups and checks the backup restores.")
 		return nil
 	}
 	lock, err := store.LockInstance(cfg.DatabaseURL)
 	if err != nil {
-		return fmt.Errorf("%w (the server migrates on its own when it starts)", err)
+		return errorf("%w (the server migrates on its own when it starts)", err)
 	}
 	defer lock.Close()
 	if err := backupBeforeMigrate(cfg, *skipBackup, func(msg string, args ...any) {
@@ -1131,7 +1132,7 @@ func cmdMigrate(out io.Writer, args []string) error {
 		return err
 	}
 	defer st.Close()
-	fmt.Fprintf(out, "The database is at schema %d.\n", store.LatestSchema())
+	sayf(out, "The database is at schema %d.\n", store.LatestSchema())
 	return nil
 }
 
@@ -1141,10 +1142,10 @@ func cmdRestore(out io.Writer, args []string) error {
 	in := fs.String("in", "", "")
 	force := fs.Bool("force", false, "")
 	if err := fs.Parse(args); err != nil {
-		return fmt.Errorf("restore: %w", err)
+		return errorf("restore: %w", err)
 	}
 	if *in == "" {
-		return fmt.Errorf("restore needs -in <backup.tar.gz>")
+		return errorf("restore needs -in <backup.tar.gz>")
 	}
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {
@@ -1160,9 +1161,9 @@ func cmdRestore(out io.Writer, args []string) error {
 		return err
 	}
 	if moved != "" {
-		fmt.Fprintf(out, "The previous data directory was kept at %s.\n", moved)
+		sayf(out, "The previous data directory was kept at %s.\n", moved)
 	}
-	fmt.Fprintf(out, "Restored the backup of %s (FireGuild %s) into %s: %d files, organizations %s.\nStart the server with fireguild serve.\n",
+	sayf(out, "Restored the backup of %s (FireGuild %s) into %s: %d files, organizations %s.\nStart the server with fireguild serve.\n",
 		m.CreatedAt.Format(time.RFC3339), m.Version, cfg.DataDir, m.Files, strings.Join(m.Orgs, ", "))
 	return nil
 }

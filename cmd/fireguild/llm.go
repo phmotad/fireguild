@@ -31,7 +31,7 @@ func init() {
 		key := ""
 		if v := e.s("key-env"); v != "" {
 			if key = strings.TrimSpace(os.Getenv(v)); key == "" {
-				return fmt.Errorf("$%s is empty", v)
+				return errorf("$%s is empty", v)
 			}
 		}
 		p, err := e.hub.LLM.SaveProvider(context.Background(), e.s("org"), llm.ProviderInput{Name: e.s("name"), Preset: e.s("preset"),
@@ -60,7 +60,7 @@ func init() {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(e.out, "%s answers: %d models\n", e.s("name"), len(models))
+		sayf(e.out, "%s answers: %d models\n", e.s("name"), len(models))
 		for _, m := range models {
 			fmt.Fprintln(e.out, "  "+m)
 		}
@@ -115,7 +115,7 @@ func init() {
 		e.fs.Visit(func(f *flag.Flag) { changed[f.Name] = true })
 		if changed["budget"] {
 			if st.MonthlyBudget, err = strconv.ParseFloat(e.s("budget"), 64); err != nil {
-				return fmt.Errorf("-budget is an amount in US dollars, like 50")
+				return errorf("-budget is an amount in US dollars, like 50")
 			}
 		}
 		if changed["local-only"] {
@@ -126,14 +126,14 @@ func init() {
 			if v := e.s("embed"); v != "" && v != "default" {
 				prov, model, ok := strings.Cut(v, ":")
 				if !ok {
-					return fmt.Errorf("-embed takes provider:model, or default")
+					return errorf("-embed takes provider:model, or default")
 				}
 				st.EmbedProvider, st.EmbedModel = prov, model
 			}
 		}
 		if changed["dimensions"] {
 			if st.EmbedDimensions, err = strconv.Atoi(e.s("dimensions")); err != nil {
-				return fmt.Errorf("-dimensions is a number")
+				return errorf("-dimensions is a number")
 			}
 		}
 		if changed["budget"] || changed["local-only"] || changed["embed"] || changed["dimensions"] {
@@ -158,7 +158,7 @@ func init() {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(e.out, "This month: US$ %.4f\n", spent)
+		sayf(e.out, "This month: US$ %.4f\n", spent)
 		return e.print(rows)
 	}
 }
@@ -179,7 +179,7 @@ func parseTargets(s string) ([]llm.Target, error) {
 		spec, price, hasPrice := strings.Cut(part, "@")
 		prov, model, ok := strings.Cut(spec, ":")
 		if !ok || prov == "" || model == "" {
-			return nil, fmt.Errorf("-models takes provider:model[@in/out], comma-separated; %q is not one", part)
+			return nil, errorf("-models takes provider:model[@in/out], comma-separated; %q is not one", part)
 		}
 		t := llm.Target{Provider: prov, Model: model}
 		if hasPrice {
@@ -188,7 +188,7 @@ func parseTargets(s string) ([]llm.Target, error) {
 			t.PriceIn, err1 = strconv.ParseFloat(in, 64)
 			t.PriceOut, err2 = strconv.ParseFloat(outp, 64)
 			if !ok || err1 != nil || err2 != nil {
-				return nil, fmt.Errorf("the price of %s is in/out in US dollars per million tokens, like @3/15", model)
+				return nil, errorf("the price of %s is in/out in US dollars per million tokens, like @3/15", model)
 			}
 		}
 		out = append(out, t)

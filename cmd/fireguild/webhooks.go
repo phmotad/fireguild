@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -21,7 +20,7 @@ func init() {
 			return err
 		}
 		e.record(e.s("org"), "git.hook.secret", e.s("provider"), nil)
-		fmt.Fprintf(e.out, "Webhook of %s is on. In the provider:\n\n  address: %s/webhooks/%s/%s\n  secret:  %s\n\n%s\nThe secret is not shown again; run this again for a new one.\n",
+		sayf(e.out, "Webhook of %s is on. In the provider:\n\n  address: %s/webhooks/%s/%s\n  secret:  %s\n\n%s\nThe secret is not shown again; run this again for a new one.\n",
 			e.s("provider"), e.hub.Config.PublicURL, e.s("org"), e.s("provider"), sec, gitevents.Setup[e.s("provider")])
 		return nil
 	}
@@ -32,7 +31,7 @@ func init() {
 		token := ""
 		if v := e.s("key-env"); v != "" {
 			if token = strings.TrimSpace(os.Getenv(v)); token == "" {
-				return fmt.Errorf("$%s is empty", v)
+				return errorf("$%s is empty", v)
 			}
 		}
 		if err := e.hub.Git.SetToken(context.Background(), e.s("org"), e.s("provider"), token, e.actor); err != nil {
@@ -77,7 +76,7 @@ func init() {
 		}
 		id, err := strconv.ParseInt(e.s("id"), 10, 64)
 		if err != nil {
-			return fmt.Errorf("-id is the delivery's number")
+			return errorf("-id is the delivery's number")
 		}
 		if err := e.hub.Git.Retry(context.Background(), e.s("org"), id); err != nil {
 			return err

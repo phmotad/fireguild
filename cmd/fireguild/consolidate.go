@@ -21,7 +21,7 @@ func init() {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(e.out, "%s %s: %s, %d items read in %d batches, %d proposals, US$ %.4f\n",
+		sayf(e.out, "%s %s: %s, %d items read in %d batches, %d proposals, US$ %.4f\n",
 			run.Org, run.Day, run.Status, run.Sources, run.Batches, run.Proposals, run.Cost)
 		if run.Note != "" {
 			fmt.Fprintln(e.out, run.Note)

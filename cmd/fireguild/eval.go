@@ -45,7 +45,7 @@ func init() {
 		}
 		id, err := strconv.ParseInt(e.s("id"), 10, 64)
 		if err != nil {
-			return fmt.Errorf("-id is the number of a case")
+			return errorf("-id is the number of a case")
 		}
 		if err := e.hub.Memory.RemoveCase(context.Background(), e.s("org"), id); err != nil {
 			return err
@@ -68,7 +68,7 @@ func init() {
 			}
 		}
 		if err := yaml.Unmarshal(raw, &file); err != nil {
-			return fmt.Errorf("%s: %w", e.s("in"), err)
+			return errorf("%s: %w", e.s("in"), err)
 		}
 		n := 0
 		for i, c := range file.Cases {
@@ -77,16 +77,16 @@ func init() {
 				user = e.s("user")
 			}
 			if user == "" {
-				return fmt.Errorf("case %d has no user; give one in the file or with -user", i+1)
+				return errorf("case %d has no user; give one in the file or with -user", i+1)
 			}
 			if _, err := e.hub.Memory.AddCase(context.Background(), memory.Case{Org: e.s("org"), UserID: user, Project: c.Project,
 				Query: c.Query, Expected: c.Expect, Source: memory.CaseImport, CreatedBy: e.actor}); err != nil {
-				return fmt.Errorf("case %d (%q): %w", i+1, c.Query, err)
+				return errorf("case %d (%q): %w", i+1, c.Query, err)
 			}
 			n++
 		}
 		e.record(e.s("org"), "memory.eval.import", e.s("in"), map[string]any{"cases": n})
-		fmt.Fprintf(e.out, "imported %d cases\n", n)
+		sayf(e.out, "imported %d cases\n", n)
 		return nil
 	}
 	commands["eval run"] = func(e *env) error {
@@ -114,7 +114,7 @@ func init() {
 		e.record(org, "memory.eval.run", strconv.FormatInt(r.ID, 10), map[string]any{"cases": r.Cases, "hit_at_5": r.HitAt5, "mrr": r.MRR})
 		printReport(e, r, prev)
 		if e.b("strict") && len(prev) > 0 && r.Worse(prev[0]) {
-			return fmt.Errorf("retrieval got worse than run %d; keep the change only on purpose", prev[0].ID)
+			return errorf("retrieval got worse than run %d; keep the change only on purpose", prev[0].ID)
 		}
 		return nil
 	}
@@ -122,7 +122,7 @@ func init() {
 
 func printReport(e *env, r memory.Report, prev []memory.Report) {
 	if r.Cases == 0 {
-		fmt.Fprintf(e.out, "No cases ran (%d skipped). Add some with fireguild eval add or eval import, or give useful feedback with the query.\n", r.Skipped)
+		sayf(e.out, "No cases ran (%d skipped). Add some with fireguild eval add or eval import, or give useful feedback with the query.\n", r.Skipped)
 		return
 	}
 	delta := func(now, before float64) string {
@@ -140,20 +140,20 @@ func printReport(e *env, r memory.Report, prev []memory.Report) {
 	if model == "" {
 		model = "off"
 	}
-	fmt.Fprintf(e.out, "Run %d: %d cases, %d skipped\n", r.ID, r.Cases, r.Skipped)
-	fmt.Fprintf(e.out, "  hit@5        %.2f%s\n", r.HitAt5, delta(r.HitAt5, p.HitAt5))
-	fmt.Fprintf(e.out, "  MRR          %.2f%s\n", r.MRR, delta(r.MRR, p.MRR))
-	fmt.Fprintf(e.out, "  flagged top  %.2f%s\n", r.FlaggedTop, delta(r.FlaggedTop, p.FlaggedTop))
-	fmt.Fprintf(e.out, "  weights text=%g vector=%g graph=%g k=%g, embeddings %s\n", w.Text, w.Vector, w.Graph, w.K, model)
+	sayf(e.out, "Run %d: %d cases, %d skipped\n", r.ID, r.Cases, r.Skipped)
+	sayf(e.out, "  hit@5        %.2f%s\n", r.HitAt5, delta(r.HitAt5, p.HitAt5))
+	sayf(e.out, "  MRR          %.2f%s\n", r.MRR, delta(r.MRR, p.MRR))
+	sayf(e.out, "  flagged top  %.2f%s\n", r.FlaggedTop, delta(r.FlaggedTop, p.FlaggedTop))
+	sayf(e.out, "  weights text=%g vector=%g graph=%g k=%g, embeddings %s\n", w.Text, w.Vector, w.Graph, w.K, model)
 	if len(prev) > 0 {
-		fmt.Fprintf(e.out, "  compared with run %d of %s\n", p.ID, p.At.Local().Format("2006-01-02 15:04"))
+		sayf(e.out, "  compared with run %d of %s\n", p.ID, p.At.Local().Format("2006-01-02 15:04"))
 	}
 	for _, m := range r.Misses {
-		where := "not in the top 10"
+		where := tr("not in the top 10")
 		if m.Rank > 0 {
-			where = fmt.Sprintf("rank %d", m.Rank)
+			where = tr("rank %d", m.Rank)
 		}
-		fmt.Fprintf(e.out, "  miss #%d %q (%s): %s\n", m.CaseID, m.Query, m.User, where)
+		sayf(e.out, "  miss #%d %q (%s): %s\n", m.CaseID, m.Query, m.User, where)
 	}
 }
 
@@ -165,7 +165,7 @@ func parseWeights(s string) (memory.Weights, error) {
 		k, v, ok := strings.Cut(strings.TrimSpace(part), "=")
 		f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
 		if !ok || err != nil || f < 0 {
-			return w, fmt.Errorf("-weights takes text=1,vector=1,graph=0.5,k=60; %q is not one of them", part)
+			return w, errorf("-weights takes text=1,vector=1,graph=0.5,k=60; %q is not one of them", part)
 		}
 		switch strings.TrimSpace(k) {
 		case "text":
@@ -177,7 +177,7 @@ func parseWeights(s string) (memory.Weights, error) {
 		case "k":
 			w.K = f
 		default:
-			return w, fmt.Errorf("-weights: unknown list %q (text, vector, graph, k)", k)
+			return w, errorf("-weights: unknown list %q (text, vector, graph, k)", k)
 		}
 	}
 	return w, nil

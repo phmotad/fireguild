@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -42,11 +41,11 @@ func init() {
 			}
 		}
 		if in.URL == "" && in.Kind != connect.KindOpenAPI {
-			return fmt.Errorf("-url is required")
+			return errorf("-url is required")
 		}
 		if v := e.s("key-env"); v != "" {
 			if in.Secret = strings.TrimSpace(os.Getenv(v)); in.Secret == "" {
-				return fmt.Errorf("$%s is empty", v)
+				return errorf("$%s is empty", v)
 			}
 			if in.Auth == "" {
 				in.Auth = connect.AuthOrg
@@ -54,7 +53,7 @@ func init() {
 		}
 		if v := e.s("client-secret-env"); v != "" {
 			if in.ClientSecret = strings.TrimSpace(os.Getenv(v)); in.ClientSecret == "" {
-				return fmt.Errorf("$%s is empty", v)
+				return errorf("$%s is empty", v)
 			}
 		}
 		if in.Auth == "" {
@@ -70,18 +69,18 @@ func init() {
 		e.record(e.s("org"), "connector.save", c.Slug, map[string]any{"kind": c.Kind, "url": c.URL, "base_url": c.BaseURL, "spec_uploaded": in.Spec != "",
 			"auth": c.Auth, "header": c.Header, "secret_changed": in.Secret != "", "client_id": c.ClientID})
 		if c.SyncNeedsAccount() {
-			fmt.Fprintln(e.out, "Saved. Each person connects their own account in the panel (Connectors); then read the tools with connectors sync -user <someone who connected>.")
+			sayln(e.out, "Saved. Each person connects their own account in the panel (Connectors); then read the tools with connectors sync -user <someone who connected>.")
 			return e.print(c)
 		}
 		res, err := e.hub.Connect.Sync(context.Background(), e.s("org"), c.Slug, "")
 		if err != nil {
-			fmt.Fprintf(e.out, "Saved, but the tools could not be read: %v\n", err)
+			sayf(e.out, "Saved, but the tools could not be read: %v\n", err)
 			return e.print(c)
 		}
 		e.record(e.s("org"), "connector.sync", c.Slug, map[string]any{"tools": res.Tools, "added": res.Added, "changed": res.Changed, "gone": res.Gone})
-		fmt.Fprintf(e.out, "Saved; %d tools found, all disabled until you enable them (connectors enable).\n", res.Tools)
+		sayf(e.out, "Saved; %d tools found, all disabled until you enable them (connectors enable).\n", res.Tools)
 		if len(res.Skipped) > 0 {
-			fmt.Fprintf(e.out, "Skipped (not callable as JSON, or names agents cannot use): %s\n", strings.Join(res.Skipped, ", "))
+			sayf(e.out, "Skipped (not callable as JSON, or names agents cannot use): %s\n", strings.Join(res.Skipped, ", "))
 		}
 		return e.print(c)
 	}
@@ -114,7 +113,7 @@ func init() {
 			case t.Enabled:
 				state = "on"
 			}
-			fmt.Fprintf(e.out, "%-40s %-8s %s\n", t.FullName(), state, oneLine(t.Description, 80))
+			sayf(e.out, "%-40s %-8s %s\n", t.FullName(), state, oneLine(t.Description, 80))
 		}
 		return nil
 	}
@@ -133,7 +132,7 @@ func init() {
 		}
 		e.record(e.s("org"), "connector.tools", e.s("name"), map[string]any{"enabled": e.s("tools")})
 		if len(missing) > 0 {
-			return fmt.Errorf("enabled the others; not found: %s", strings.Join(missing, ", "))
+			return errorf("enabled the others; not found: %s", strings.Join(missing, ", "))
 		}
 		return nil
 	}
@@ -151,7 +150,7 @@ func init() {
 		}
 		e.record(e.s("org"), "connector.tools", e.s("name"), map[string]any{"policies": policies})
 		if len(missing) > 0 {
-			return fmt.Errorf("set the others; not found: %s", strings.Join(missing, ", "))
+			return errorf("set the others; not found: %s", strings.Join(missing, ", "))
 		}
 		return nil
 	}
@@ -264,7 +263,7 @@ func init() {
 		if v := e.s("limit"); v != "" {
 			n, err := strconv.Atoi(v)
 			if err != nil {
-				return fmt.Errorf("-limit is a number")
+				return errorf("-limit is a number")
 			}
 			limit = n
 		}

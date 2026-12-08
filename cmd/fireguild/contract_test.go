@@ -3,11 +3,13 @@ package main
 import (
 	"flag"
 	"io"
+	"os"
 	"sort"
 	"strings"
 	"testing"
 
 	"github.com/phmotad/fireguild/internal/contract"
+	"github.com/phmotad/fireguild/internal/i18n"
 )
 
 var update = flag.Bool("update", false, "rewrite the frozen contracts in testdata")
@@ -58,4 +60,10 @@ func TestContractCLI(t *testing.T) {
 		sort.Strings(out)
 		return out
 	})
+}
+
+// The tests read the CLI's messages in English, whatever the locale.
+func TestMain(m *testing.M) {
+	cliLang = i18n.English
+	os.Exit(m.Run())
 }
