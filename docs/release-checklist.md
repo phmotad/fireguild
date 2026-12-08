@@ -18,7 +18,7 @@ What to do before tagging a version. The CI publishes everything from the tag (i
 
 Only once, before the repository is opened:
 
-- [ ] **Name (D1):** checked on 2026-12-08 (GitHub, Go module path, npm, container names, domains). Left: an INPI trademark search for "FireGuild" in classes 9 and 42.
+- [x] **Name (D1):** checked on 2026-12-08 (GitHub, Go module path, npm, container names, domains, and no INPI registration).
 - [x] **Repository:** create `github.com/phmotad/fireguild`, push `main`, protect the branch (required PR review, required CI checks, no force pushes). Public since 2026-12-08; `main` requires one review and the `test`, `vulncheck` and `helm` checks, with no force pushes or deletion. Admins can still push directly.
 - [x] **Security:** turn on private vulnerability reporting (Settings › Security), Dependabot alerts and secret scanning. Done on 2026-12-08, with Dependabot security updates and secret-scanning push protection.
 - [x] **Packages:** after the first image build, make `ghcr.io/phmotad/fireguild` public and link it to the repository. Public since 2026-12-08, and anonymous pulls work.
