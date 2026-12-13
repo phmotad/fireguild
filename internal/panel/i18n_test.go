@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,6 +28,16 @@ func panelTexts(t *testing.T) []string {
 	texts = append(texts, goTexts(t, ".")...)
 	// Texts picked from a map before they reach t.
 	texts = append(texts, "Approved", "Dismissed", "Approved.", "Dismissed.", "Restored.")
+	// The menu's labels, given to list5 in the templates.
+	for _, m := range regexp.MustCompile(`list5 \. "[^"]*" "[^"]*" "[^"]*" "([^"]+)"`).FindAllStringSubmatch(pageSource, -1) {
+		texts = append(texts, m[1])
+	}
+	// The labels of database values (format.go).
+	for _, group := range labels {
+		for _, l := range group {
+			texts = append(texts, l)
+		}
+	}
 	return texts
 }
 
@@ -160,7 +171,7 @@ func TestPagesInPortuguese(t *testing.T) {
 	w := httptest.NewRecorder()
 	fail(w, i18n.Portuguese, 404, "Not found", "This project does not exist or you cannot see it.")
 	body := w.Body.String()
-	for _, want := range []string{`<html lang="pt-BR">`, "Não encontrado", "Este projeto não existe ou você não pode vê-lo."} {
+	for _, want := range []string{`<html lang="pt-BR"`, "Não encontrado", "Este projeto não existe ou você não pode vê-lo."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q", want)
 		}

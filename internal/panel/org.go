@@ -479,5 +479,26 @@ func (pn *Panel) orgAudit(q *req) error {
 	if err != nil {
 		return err
 	}
-	return q.render("audit", "Audit", "audit", map[string]any{"Events": events, "Scope": q.org})
+	return q.render("audit", "Audit", "audit", auditData(q, events, q.org))
+}
+
+// auditData narrows the events to one area (the action's first word,
+// ?area=skill) and lists the areas for the filter.
+func auditData(q *req, events []audit.Event, scope string) map[string]any {
+	area := q.r.URL.Query().Get("area")
+	counts := map[string]int{}
+	var shown []audit.Event
+	for _, e := range events {
+		a, _, _ := strings.Cut(e.Action, ".")
+		counts[a]++
+		if area == "" || a == area {
+			shown = append(shown, e)
+		}
+	}
+	areas := make([]string, 0, len(counts))
+	for a := range counts {
+		areas = append(areas, a)
+	}
+	sort.Strings(areas)
+	return map[string]any{"Events": shown, "Scope": scope, "Area": area, "Areas": areas, "Counts": counts, "All": len(events)}
 }

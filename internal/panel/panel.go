@@ -95,6 +95,15 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		io.WriteString(w, boardJS)
 	})
+	mux.HandleFunc("GET /panel/static/panel.js", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		io.WriteString(w, panelJS)
+	})
+	mux.HandleFunc("GET /panel/me", pn.signedIn(pn.profile))
+	mux.HandleFunc("POST /panel/me", pn.signedIn(pn.profileSave))
+	mux.HandleFunc("POST /panel/me/theme", pn.signedIn(pn.profileTheme))
 	mux.HandleFunc("GET /panel/instance", pn.signedIn(pn.superadmin(pn.instance)))
 	mux.HandleFunc("POST /panel/instance/orgs", pn.signedIn(pn.superadmin(pn.instanceCreateOrg)))
 	mux.HandleFunc("POST /panel/instance/users", pn.signedIn(pn.superadmin(pn.instanceCreateUser)))
@@ -105,6 +114,7 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 		mux.HandleFunc(pattern, pn.signedIn(pn.member(h)))
 	}
 	org("GET /panel/o/{org}/{$}", pn.overview)
+	org("GET /panel/o/{org}/review", pn.reviewInbox)
 	org("POST /panel/o/{org}/settings", pn.settings)
 	org("GET /panel/o/{org}/skills", pn.skillList)
 	org("GET /panel/o/{org}/skill", pn.skillShow)
@@ -159,13 +169,14 @@ func redirectTo(path string) http.HandlerFunc {
 
 // req is one request of a signed-in person.
 type req struct {
-	w    http.ResponseWriter
-	r    *http.Request
-	pn   *Panel
-	user store.User
-	csrf string
-	orgs []store.Member
-	lang string // the page's language (internal/i18n)
+	w     http.ResponseWriter
+	r     *http.Request
+	pn    *Panel
+	user  store.User
+	csrf  string
+	orgs  []store.Member
+	lang  string // the page's language (internal/i18n)
+	prefs store.Prefs
 
 	// Set on organization pages.
 	org string
@@ -218,6 +229,9 @@ func (pn *Panel) signedIn(h func(*req) error) http.HandlerFunc {
 			return
 		}
 		q := &req{w: w, r: r, pn: pn, user: u, csrf: ws.CSRF, lang: i18n.Pick(r)}
+		if q.prefs, err = pn.Store.Prefs(u.ID); err == nil && q.prefs.Lang != "" && i18n.Supported(q.prefs.Lang) {
+			q.lang = q.prefs.Lang
+		}
 		if r.Method == http.MethodPost {
 			if err := r.ParseForm(); err != nil || !sameOrigin(r) ||
 				subtle.ConstantTimeCompare([]byte(r.PostFormValue("csrf")), []byte(ws.CSRF)) != 1 {
@@ -345,6 +359,7 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 		"Title": title, "Nav": nav, "User": q.user, "CSRF": q.csrf, "Orgs": q.orgs,
 		"Org": q.org, "Role": q.p.OrgRole, "Admin": q.org != "" && q.admin(), "Owner": q.org != "" && q.owner(),
 		"OK": ok, "Err": bad, "Path": q.r.URL.Path, "D": data,
+		"Theme": q.prefs.Theme, "Density": q.prefs.Density, "Zone": q.prefs.TimeZone,
 	}
 	if q.org != "" {
 		v["Pending"] = len(q.reviewable())
@@ -359,6 +374,10 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 		if q.pn.Curation != nil {
 			v["CurationPending"] = len(q.curation())
 		}
+		v["ReviewCount"] = v["Pending"].(int) + v["MemoryPending"].(int)
+		if n, ok := v["CurationPending"].(int); ok {
+			v["ReviewCount"] = v["ReviewCount"].(int) + n
+		}
 	}
 	return writePage(q.w, q.lang, http.StatusOK, page, v)
 }
@@ -366,7 +385,7 @@ func (q *req) render(page, title, nav string, data map[string]any) error {
 // renderPart writes a piece of a page (the board, refreshed in place),
 // leaving the flash message for the next whole page.
 func (q *req) renderPart(name string, data map[string]any) error {
-	return writePage(q.w, q.lang, http.StatusOK, name, map[string]any{"Org": q.org, "CSRF": q.csrf, "User": q.user, "D": data})
+	return writePage(q.w, q.lang, http.StatusOK, name, map[string]any{"Org": q.org, "CSRF": q.csrf, "User": q.user, "D": data, "Zone": q.prefs.TimeZone})
 }
 
 // t translates a text for the person, formatting it with args.

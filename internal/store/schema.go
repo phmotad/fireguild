@@ -693,4 +693,9 @@ CREATE TABLE login_failures (
 	locked_until BIGINT NOT NULL DEFAULT 0
 );
 `,
+	// 19: each person's own panel preferences (theme, density, language,
+	// time zone), as JSON; '{}' means the defaults.
+	`
+ALTER TABLE users ADD COLUMN prefs TEXT NOT NULL DEFAULT '{}';
+`,
 }

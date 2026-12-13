@@ -1027,3 +1027,123 @@ unknown command %q; see fireguild help ⇒ comando desconhecido %q; veja firegui
 updated ⇒ atualizado
 would update ⇒ atualizaria
 write the backup outside the data directory (or in %s) ⇒ grave o backup fora do diretório de dados (ou em %s)
+Active ⇒ Ativo
+Admin ⇒ Admin
+Aged ⇒ Envelhecido
+Any repository your team works on. ⇒ Qualquer repositório em que seu time trabalha.
+Appearance ⇒ Aparência
+Closed ⇒ Fechado
+Comfortable ⇒ Confortável
+Compact ⇒ Compacta
+Compact fits more rows in tables and on the board. ⇒ A compacta mostra mais linhas nas tabelas e no quadro.
+Contradiction ⇒ Contradição
+Contributor ⇒ Colaborador
+Ctrl K ⇒ Ctrl K
+Dark ⇒ Escuro
+Dates and times are shown in it. ⇒ Datas e horários aparecem nele.
+Declined ⇒ Recusado
+Denied ⇒ Negado
+Density ⇒ Densidade
+Draft ⇒ Rascunho
+Duplicate ⇒ Duplicado
+Episodic ⇒ Episódica
+Every page, date and message follows it. ⇒ Todas as páginas, datas e mensagens seguem este idioma.
+Everything that waits for your decision, in one place: skill proposals, memory to review, your suggestions and curation. ⇒ Tudo o que espera sua decisão, num só lugar: propostas de skills, memória para revisar, suas sugestões e curadoria.
+Fact ⇒ Fato
+Filter by type ⇒ Filtrar por tipo
+Full ⇒ Completa
+Full queues: ⇒ Filas completas:
+Go to ⇒ Ir para
+Go to… ⇒ Ir para…
+Gotcha ⇒ Armadilha
+Guest ⇒ Convidado
+Hello, ⇒ Olá,
+High ⇒ Alto
+How the panel looks and speaks for you. Each person has their own; nobody else sees them. ⇒ Como o painel aparece e fala com você. Cada pessoa tem as suas; ninguém mais as vê.
+Ignored ⇒ Ignorado
+Integrations ⇒ Integrações
+Internal ⇒ Interno
+It configures Claude Code and Cursor. ⇒ Ele configura o Claude Code e o Cursor.
+Knowledge ⇒ Conhecimento
+Language ⇒ Idioma
+Language and region ⇒ Idioma e região
+Late ⇒ Atrasado
+Lead ⇒ Líder
+Light ⇒ Claro
+Low ⇒ Baixo
+MCP endpoint: ⇒ Endpoint MCP:
+Main ⇒ Principal
+Maintainer ⇒ Mantenedor
+Medium ⇒ Médio
+Member since ⇒ Membro desde
+Memory to review ⇒ Memória para revisar
+Merged ⇒ Mesclado
+Module note ⇒ Nota de módulo
+Needs approval ⇒ Precisa de aprovação
+New ⇒ Novo
+No account ⇒ Sem conta
+Nothing waits for you ⇒ Nada espera por você
+Open a terminal in the folder of a project ⇒ Abra um terminal na pasta de um projeto
+Open the review inbox ⇒ Abrir a caixa de revisão
+PR summary ⇒ Resumo de PR
+Pages ⇒ Páginas
+Pending ⇒ Pendente
+Personal ⇒ Pessoal
+Preferences saved. ⇒ Preferências salvas.
+Private ⇒ Privado
+Profile and preferences ⇒ Perfil e preferências
+Promote ⇒ Promover
+Prompt ⇒ Prompt
+Published ⇒ Publicado
+Reader ⇒ Leitor
+Rejected ⇒ Rejeitado
+Review inbox ⇒ Caixa de revisão
+Rule ⇒ Regra
+Run the setup ⇒ Rode a configuração
+Running ⇒ Em execução
+Same as the browser ( ⇒ Igual ao navegador (
+Same as the server ( ⇒ Igual ao servidor (
+Same as the system ⇒ Igual ao sistema
+Save preferences ⇒ Salvar preferências
+Search pages ⇒ Buscar páginas
+See everything in the review inbox ⇒ Ver tudo na caixa de revisão
+Semantic ⇒ Semântica
+Service account ⇒ Conta de serviço
+Sign in when the browser opens ⇒ Entre quando o navegador abrir
+Skill proposal ⇒ Proposta de skill
+Skill proposals and memory that need a decision show up here. ⇒ Propostas de skills e memória que precisam de decisão aparecem aqui.
+Skipped ⇒ Pulado
+Stale code ⇒ Código desatualizado
+Summary ⇒ Resumo
+Superadmin ⇒ Superadmin
+Superseded ⇒ Substituído
+The agent asks on first use. ⇒ O agente pede no primeiro uso.
+Theme ⇒ Tema
+Time zone ⇒ Fuso horário
+Tool error ⇒ Erro da ferramenta
+Unavailable ⇒ Indisponível
+Unchanged ⇒ Sem mudança
+Use the dark theme ⇒ Usar o tema escuro
+Use the light theme ⇒ Usar o tema claro
+User ID ⇒ ID do usuário
+Waiting for you ⇒ Esperando por você
+When agents propose skills or memory needs a decision, it shows up here. ⇒ Quando agentes propõem skills ou a memória precisa de decisão, aparece aqui.
+Work ⇒ Trabalho
+Working ⇒ De trabalho
+You are here ⇒ Você está aqui
+Your organizations ⇒ Suas organizações
+Your suggestion ⇒ Sua sugestão
+Your suggestions ⇒ Suas sugestões
+curation ⇒ curadoria
+items in the review inbox ⇒ itens na caixa de revisão
+memory review ⇒ revisão de memória
+skill proposals ⇒ propostas de skills
+Board ⇒ Quadro
+Home ⇒ Início
+Members and teams ⇒ Membros e times
+Browse ⇒ Explorar
+Evaluation ⇒ Avaliação
+Review ⇒ Revisar
+Filter by area ⇒ Filtrar por área
+New card ⇒ Novo card
+all organizations ⇒ todas as organizações

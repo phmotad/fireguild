@@ -61,7 +61,7 @@ func TestPanelMemory(t *testing.T) {
 		t.Fatalf("wrong needs a comment: %s", page)
 	}
 	if _, page = ana.post(item, url.Values{"action": {"feedback"}, "signal": {"outdated"}, "comment": {"we use the payment intent id now"}}); !strings.Contains(page, "Flagged for review") ||
-		!strings.Contains(page, "needs_review") || !strings.Contains(page, "payment intent id now") {
+		!strings.Contains(page, "Needs review") || !strings.Contains(page, "payment intent id now") {
 		t.Fatalf("flag: %s", page)
 	}
 	if _, page = ana.get("/panel/o/acme/memory-review"); !strings.Contains(page, "Nothing waits for you") {

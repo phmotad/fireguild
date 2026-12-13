@@ -93,7 +93,7 @@ func (pn *Panel) instanceAudit(q *req) error {
 	if err != nil {
 		return err
 	}
-	return q.render("audit", "Instance audit", "instance", map[string]any{"Events": events, "Scope": "all organizations"})
+	return q.render("audit", "Instance audit", "instance", auditData(q, events, q.t("all organizations")))
 }
 
 // fail writes a standalone error page.

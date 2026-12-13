@@ -2,7 +2,7 @@ package panel
 
 const cardsTemplates = `
 {{define "cards"}}{{template "head" .}}{{$d := .D}}
-<h1>Cards</h1><p class="lead">Each project keeps its own cards. Agents read and move them with <code>cards_list</code>, <code>card_create</code> and <code>card_update</code>; name branches after them (<code>feat/{{if $d.Key}}{{$d.Key}}{{else}}APP{{end}}-12-short-name</code>).</p>
+<div class="pagehead"><h1>Cards</h1>{{if $d.CanWrite}}<a class="button primary" href="#new">{{icon "plus"}}New card</a>{{end}}</div><p class="lead">Each project keeps its own cards. Agents read and move them with <code>cards_list</code>, <code>card_create</code> and <code>card_update</code>; name branches after them (<code>feat/{{if $d.Key}}{{$d.Key}}{{else}}APP{{end}}-12-short-name</code>).</p>
 {{if not $d.Projects}}<div class="card muted">You are in no project yet.</div>{{else}}
 <form class="filters" method="get"><select name="project" aria-label="Project" data-autosubmit>{{range $d.Projects}}<option value="{{.}}"{{if eq . $d.Project}} selected{{end}}>{{.}}</option>{{end}}</select>
 <select name="assignee" aria-label="Assignee"><option value="">Anyone</option><option value="me"{{if eq $d.Filter.Assignee "me"}} selected{{end}}>Me</option><option value="none"{{if eq $d.Filter.Assignee "none"}} selected{{end}}>Nobody</option>
@@ -14,7 +14,7 @@ const cardsTemplates = `
 {{if $d.CanWrite}}<p class="muted" style="font-size:13px">Drag a card to move it; the board updates by itself when anyone (or an agent) changes it. Without a mouse, open the card and use its move buttons.</p>{{end}}
 <script src="/panel/static/board.js" defer></script>
 
-{{if $d.CanWrite}}<form class="card" method="post" style="margin-top:16px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="create"><input type="hidden" name="project" value="{{$d.Project}}">
+{{if $d.CanWrite}}<form class="card" id="new" method="post" style="margin-top:16px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="create"><input type="hidden" name="project" value="{{$d.Project}}">
 <h3 style="margin:0 0 8px;font-size:15px">New card in {{$d.Project}}</h3>
 <div class="inline"><div style="flex:3"><label for="nt">Title</label><input id="nt" name="title" type="text" required maxlength="200" placeholder="Retry failed payments once"></div>
 <div><label for="nc">Column</label><select id="nc" name="column">{{range $d.Columns}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div>
@@ -48,9 +48,9 @@ const cardsTemplates = `
 <p class="lead">{{$c.Column}}{{if $c.Done}} <span class="badge ok">done</span>{{end}} · {{if $c.Assignee}}assigned to {{$c.Assignee}}{{else}}nobody assigned{{end}}{{range $c.Labels}} <span class="badge">{{.}}</span>{{end}} · created by {{$c.CreatedBy}} {{date $c.CreatedAt}}{{if $c.ExternalID}} · {{$c.ExternalID}}{{end}}</p>
 {{if $c.Body}}<div class="card" style="white-space:pre-wrap">{{$c.Body}}</div>{{end}}
 {{if $c.Links}}<h2>Linked</h2>
-<table><tr><th>What</th><th></th><th>Who</th><th>Last</th></tr>{{range $c.Links}}<tr><td>{{if eq .Kind "pr"}}pull request{{else}}{{.Kind}}{{end}}{{if .State}} <span class="badge{{if eq .State "merged"}} ok{{end}}">{{.State}}</span>{{end}}</td>
+<div class="scroll"><table><tr><th>What</th><th></th><th>Who</th><th>Last</th></tr>{{range $c.Links}}<tr><td>{{if eq .Kind "pr"}}pull request{{else}}{{label "kind" .Kind}}{{end}}{{if .State}} <span class="badge{{if eq .State "merged"}} ok{{end}}">{{label "state" .State}}</span>{{end}}</td>
 <td>{{if eq .Kind "pr"}}{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{else if eq .Kind "session"}}<a href="/panel/o/{{$.Org}}/sessions/{{pathesc .Actor}}/{{pathesc .Key}}">{{.Title}}</a>{{else}}<code>{{.Key}}</code>{{end}}{{if .Repo}} <span class="muted">{{.Repo}}</span>{{end}}</td>
-<td>{{.Actor}}</td><td class="muted">{{date .UpdatedAt}}</td></tr>{{end}}</table>{{else}}<p class="muted">Nothing linked yet: a branch, pull request or agent session that names {{$c.Ref}} links here.</p>{{end}}
+<td>{{.Actor}}</td><td class="muted">{{date .UpdatedAt}}</td></tr>{{end}}</table></div>{{else}}<p class="muted">Nothing linked yet: a branch, pull request or agent session that names {{$c.Ref}} links here.</p>{{end}}
 {{if $d.CanWrite}}<form method="post" class="inline" style="margin-bottom:16px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="move">
 {{range $d.Columns}}{{if ne .ID $c.ColumnID}}<button class="small" type="submit" name="column" value="{{.ID}}">→ {{.Name}}</button> {{end}}{{end}}</form>
 <details class="card"><summary><strong>Edit</strong></summary><form method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="save">
@@ -61,6 +61,6 @@ const cardsTemplates = `
 <label for="eb">Details</label><textarea id="eb" name="body" rows="8">{{$c.Body}}</textarea><button class="primary" type="submit">Save</button></form></details>
 <form method="post">{{template "csrf" .CSRF}}{{if $c.Archived}}<button class="small" type="submit" name="action" value="restore">Restore</button>{{else}}<button class="small danger" type="submit" name="action" value="archive">Archive</button>{{end}}</form>{{end}}
 <h2>Activity</h2>
-<table><tr><th>When</th><th>Who</th><th>What</th></tr>{{range $c.Activity}}<tr><td class="muted">{{date .At}}</td><td>{{.Actor}}{{if and .Client (ne .Client "panel")}} <span class="muted">via {{.Client}}</span>{{end}}</td><td>{{.Action}}{{if .Detail}} <span class="muted">{{.Detail}}</span>{{end}}</td></tr>{{end}}</table>
+<div class="scroll"><table><tr><th>When</th><th>Who</th><th>What</th></tr>{{range $c.Activity}}<tr><td class="muted">{{date .At}}</td><td>{{.Actor}}{{if and .Client (ne .Client "panel")}} <span class="muted">via {{.Client}}</span>{{end}}</td><td>{{.Action}}{{if .Detail}} <span class="muted">{{.Detail}}</span>{{end}}</td></tr>{{end}}</table></div>
 {{template "foot"}}{{end}}
 `
