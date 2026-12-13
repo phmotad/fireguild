@@ -12,7 +12,7 @@ import (
 // instanceLock is the advisory lock a serving hub holds on its database
 // (docs/spec/10, D15). Advisory locks belong to one database, so hubs on
 // other databases of the same server do not meet.
-const instanceLock = 7350118205
+const instanceLock int64 = 7350118205
 
 // lockRow finds the lock in pg_locks, where a bigint key is split in two.
 var lockRow = fmt.Sprintf("locktype = 'advisory' AND classid = %d AND objid = %d AND objsubid = 1", instanceLock>>32, instanceLock&0xffffffff)
@@ -60,7 +60,7 @@ func (l *InstanceLock) take() error {
 		return fmt.Errorf("database: %w", err)
 	}
 	var ok bool
-	if err := c.QueryRowContext(ctx, `SELECT pg_try_advisory_lock($1)`, int64(instanceLock)).Scan(&ok); err != nil {
+	if err := c.QueryRowContext(ctx, `SELECT pg_try_advisory_lock($1)`, instanceLock).Scan(&ok); err != nil {
 		c.Close()
 		return fmt.Errorf("database: %w", err)
 	}

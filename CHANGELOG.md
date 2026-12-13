@@ -6,6 +6,10 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 ## [Unreleased]
 
+### Fixed
+
+- The hub builds on 32-bit targets again (`GOARCH=386`): two advisory lock ids overflowed `int`. CI now vets the module for 386. Releases stay 64-bit.
+
 ## [1.1.0] - 2026-12-08
 
 The interface and the docs in Brazilian Portuguese. No change to the contract or the database schema: upgrading from 1.0.0 is replacing the image.

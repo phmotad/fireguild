@@ -170,7 +170,7 @@ func (s *Store) DDL(ctx context.Context, q string) error {
 }
 
 // migrationLock serializes migrations when several servers start at once.
-const migrationLock = 7350118204
+const migrationLock int64 = 7350118204
 
 func migrate(d db) error {
 	t, err := d.Begin()
