@@ -79,7 +79,10 @@ const pageTemplates = `
 {{else if $d.Why}}<div class="card muted">{{$d.Why}}</div>{{end}}
 {{template "foot"}}{{end}}
 
+{{define "orgtabs"}}<nav class="tabs" aria-label="Members and teams"><a href="/panel/o/{{.Org}}/members"{{if eq .Nav "members"}} class="on"{{end}}>People</a><a href="/panel/o/{{.Org}}/teams"{{if eq .Nav "teams"}} class="on"{{end}}>Teams</a></nav>{{end}}
+
 {{define "members"}}{{template "head" .}}{{$d := .D}}
+{{template "orgtabs" .}}
 <h1>Members</h1><p class="lead">People and service accounts of the organization.</p>
 <table><tr><th>Account</th><th>Kind</th><th>Role</th><th>Teams</th><th></th></tr>
 {{range $d.Rows}}{{$m := .M}}<tr><td>{{$m.UserID}}{{if $m.Name}} <span class="muted">{{$m.Name}}</span>{{end}}{{if .Me}} <span class="muted">(you)</span>{{end}}</td><td>{{label "kind" $m.Kind}}</td>
@@ -100,7 +103,7 @@ const pageTemplates = `
 <form class="card" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="service">
 <div class="inline"><div><label for="su">Id</label><input id="su" name="user" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="pr-reviewer"></div>
 <div><label for="sn">Name</label><input id="sn" name="name" type="text"></div>
-<div><label for="sr">Role</label><select id="sr" name="role"><option>guest</option><option selected>member</option><option>admin</option></select></div>
+<div><label for="sr">Role</label><select id="sr" name="role"><option value="guest">Guest</option><option value="member" selected>Member</option><option value="admin">Admin</option></select></div>
 <button type="submit">Add</button></div>
 <p class="muted" style="margin:10px 0 0">For agents that run on their own (review, curation, CI). They never use a person's token.</p></form>
 {{end}}
@@ -113,13 +116,14 @@ const pageTemplates = `
 {{template "foot"}}{{end}}
 
 {{define "teams"}}{{template "head" .}}{{$d := .D}}
+{{template "orgtabs" .}}
 <h1>Teams</h1><p class="lead">Teams have their own skill layer; maintainers manage members and approve the team's skills.</p>
 {{range $d.Rows}}<div class="card"><h2 style="margin:0 0 8px">{{.T.Slug}}{{if .T.Name}} <span class="muted" style="font-weight:400">{{.T.Name}}</span>{{end}}</h2>
 {{if .Members}}<table><tr><th>Member</th><th>Team role</th><th></th></tr>{{$team := .T}}{{$edit := .CanEdit}}
 {{range .Members}}<tr><td>{{.}}</td><td><span class="badge">{{index $team.Members .}}</span></td><td>{{if $edit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="unmember"><input type="hidden" name="team" value="{{$team.Slug}}"><input type="hidden" name="user" value="{{.}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{end}}</table>{{else}}<p class="muted">No members yet.</p>{{end}}
 {{if .CanEdit}}<form method="post" class="inline" style="margin-top:10px">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="member"><input type="hidden" name="team" value="{{.T.Slug}}">
 <div><label>Add or change</label><select name="user" aria-label="Member">{{range $d.People}}<option value="{{.UserID}}">{{.UserID}}</option>{{end}}</select></div>
-<div><label>Team role</label><select name="role" aria-label="Team role"><option>member</option><option>maintainer</option></select></div><button type="submit">Save</button></form>{{end}}
+<div><label>Team role</label><select name="role" aria-label="Team role"><option value="member">Member</option><option value="maintainer">Maintainer</option></select></div><button type="submit">Save</button></form>{{end}}
 </div>{{else}}<div class="card muted">No teams yet.</div>{{end}}
 {{if .Admin}}<h2>New team</h2><form class="card inline" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="create">
 <div><label for="ts">Slug</label><input id="ts" name="team" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="backend"></div>
@@ -135,7 +139,7 @@ const pageTemplates = `
 <div class="inline"><div><label for="ps">Slug</label><input id="ps" name="project" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="site"></div>
 <div><label for="pn">Name</label><input id="pn" name="name" type="text"></div>
 <div><label for="pv">Visibility</label><select id="pv" name="visibility"><option value="internal">internal: every member</option><option value="private">private: only grants</option></select></div>
-<div><label for="pd">Default role</label><select id="pd" name="default_role"><option>reader</option><option selected>contributor</option><option>maintainer</option></select></div></div>
+<div><label for="pd">Default role</label><select id="pd" name="default_role"><option value="reader">Reader</option><option value="contributor" selected>Contributor</option><option value="maintainer">Maintainer</option></select></div></div>
 <label for="pr">Repository (git remote)</label><input id="pr" name="repo" type="text" placeholder="git@github.com:acme/site.git">
 <label for="pde">Description</label><input id="pde" name="description" type="text">
 <p style="margin-top:12px"><button class="primary" type="submit">Create project</button></p></form>{{end}}
@@ -159,7 +163,7 @@ const pageTemplates = `
 <table><tr><th>Who</th><th>Role</th><th></th></tr>{{range $p.Grants}}<tr><td>{{.Subject}}</td><td><span class="badge">{{label "role" .Role}}</span></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="revoke"><input type="hidden" name="subject" value="{{.Subject}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="3">No direct grants.{{if eq $p.Visibility "internal"}} Members get {{$p.DefaultRole}}.{{end}}</td></tr>{{end}}</table>
 {{if $d.CanEdit}}<form class="inline" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="grant">
 <div><label for="gs">Who</label><select id="gs" name="subject">{{range $d.Teams}}<option value="team:{{.Slug}}">team {{.Slug}}</option>{{end}}{{range $d.People}}<option value="user:{{.UserID}}">{{.UserID}}</option>{{end}}</select></div>
-<div><label for="gr">Role</label><select id="gr" name="role"><option>reader</option><option selected>contributor</option><option>maintainer</option></select></div><button type="submit">Grant</button></form>{{end}}
+<div><label for="gr">Role</label><select id="gr" name="role"><option value="reader">Reader</option><option value="contributor" selected>Contributor</option><option value="maintainer">Maintainer</option></select></div><button type="submit">Grant</button></form>{{end}}
 <p class="muted" style="margin-top:12px">Owners and admins of the organization are maintainers of every project.</p>
 {{template "foot"}}{{end}}
 

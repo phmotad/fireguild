@@ -32,7 +32,7 @@ func (pn *Panel) profile(q *req) error {
 	}
 	return q.render("profile", "Profile and preferences", "me", map[string]any{
 		"Prefs": q.prefs, "Langs": i18n.Langs, "LangNames": i18n.Names, "Zones": list,
-		"ServerZone": time.Local.String(), "Browser": i18n.Pick(q.r),
+		"ServerZone": serverZone(), "Browser": i18n.Pick(q.r),
 	})
 }
 
@@ -125,4 +125,13 @@ func (pn *Panel) reviewInbox(q *req) error {
 
 func memoryRow(typ string, it memory.Item, base string) inboxRow {
 	return inboxRow{Type: typ, Title: it.Title, Sub: it.Kind, Who: it.CreatedBy, When: it.CreatedAt, Link: base + "/memory/" + it.ID}
+}
+
+// serverZone names the server's time zone, or its offset when the system
+// gives no name.
+func serverZone() string {
+	if z := time.Local.String(); z != "Local" && z != "" {
+		return z
+	}
+	return time.Now().Format("UTC-07:00")
 }
