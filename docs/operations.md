@@ -18,12 +18,12 @@ Releases and images are signed with cosign keyless (decision D17): the signature
 **Image:**
 
 ```sh
-cosign verify ghcr.io/phmotad/fireguild:1.1.0 \
+cosign verify ghcr.io/phmotad/fireguild:0.9.0 \
   --certificate-identity-regexp '^https://github.com/phmotad/fireguild/\.github/workflows/image\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The image also carries its SBOM (SPDX) and build provenance. To read them: `docker buildx imagetools inspect ghcr.io/phmotad/fireguild:1.1.0 --format '{{ json .SBOM }}'`.
+The image also carries its SBOM (SPDX) and build provenance. To read them: `docker buildx imagetools inspect ghcr.io/phmotad/fireguild:0.9.0 --format '{{ json .SBOM }}'`.
 
 **Release binaries, chart and SBOM:** download from the release page the files you will use, plus `SHA256SUMS` and `SHA256SUMS.sigstore.json`, and check:
 
@@ -53,7 +53,7 @@ The chart lives in `deploy/helm/fireguild` and ships with each release (`firegui
 2. Install:
 
    ```sh
-   helm install fireguild ./fireguild-1.1.0.tgz \
+   helm install fireguild ./fireguild-0.9.0.tgz \
      --set publicURL=https://guild.example.com \
      --set existingSecret=fireguild \
      --set ingress.enabled=true --set ingress.host=guild.example.com
@@ -70,7 +70,7 @@ What the chart does for you:
 
 ## Upgrading
 
-1. Read the [CHANGELOG](../CHANGELOG.md) for the new version: the `Changed`, `Deprecated` and `Removed` sections. Within 1.x nothing breaks ([versioning policy](versioning.md)), but a deprecation warns what will go in 2.0.
+1. Read the [CHANGELOG](../CHANGELOG.md) for the new version: the `Changed`, `Deprecated` and `Removed` sections. In beta a minor version may break something, and then says what to do ([versioning policy](versioning.md)); a patch version never does.
 2. See what will migrate, with the new hub pointed at the database:
 
    ```sh

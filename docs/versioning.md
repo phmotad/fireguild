@@ -1,12 +1,14 @@
 # Versions and public contract
 
-From 1.0.0 on, FireGuild follows [semantic versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
+FireGuild is in **beta**: the versions are 0.x, following [semantic versioning](https://semver.org/) for that phase (D19).
 
-- **PATCH** (1.0.1): fixes a bug without changing the contract.
-- **MINOR** (1.1.0): adds something compatible, like a tool, an optional field, a command, a flag or a configuration key. It can also mark something as deprecated.
-- **MAJOR** (2.0.0): the only one that can break the contract: removing or renaming something, or changing what a field accepts or returns.
+- **PATCH** (0.9.1): fixes a bug without changing the contract.
+- **MINOR** (0.10.0): adds something, and may break the contract when real use shows it is wrong. Each break is listed in the CHANGELOG under `Changed` or `Removed`, with what to do.
+- **1.0.0** comes once teams have used FireGuild in production and the contract held. From then on, only a major version (2.0.0) breaks it.
 
-Before 1.0 (the 0.x versions), any version could break. From now on, what is below holds for all of 1.x.
+1.0.0 and 1.1.0 were published on 2026-12-08, before anyone used FireGuild, and withdrawn: their content is in 0.9.0, and `go.mod` retracts them.
+
+The contract below is frozen by tests even in beta, so that a break is always a decision and never an accident.
 
 ## What the contract is
 
@@ -20,7 +22,7 @@ Everything an agent, a script or an operator uses from outside. A minor or patch
 | HTTP endpoints | `/mcp`, `/healthz`, `/readyz`, `/metrics` (metric names and labels too), OAuth (`/oauth/*`, `/.well-known/*`), invitations (`/invite/{code}`) and the connectors' client document | `internal/server/testdata/contract/routes.json` and `metrics.json` |
 | CLI | Commands (`fireguild users add`…) and flags | `cmd/fireguild/testdata/contract/commands.json` and `flags.json` |
 | Configuration | `fireguild.yaml` keys and their types; the `FIREGUILD_*` variables | `internal/config/testdata/contract/config.json` and `env.json` |
-| Files | The backup and export formats (the `format` field of `manifest.json`): a 1.x restores the backup of any earlier 1.x | `backup.Format`, `datarights.Format` |
+| Files | The backup and export formats (the `format` field of `manifest.json`): a version restores the backup of any earlier version from 0.9.0 on | `backup.Format`, `datarights.Format` |
 | Helm chart | The values documented in `values.yaml` | Reviewed by hand |
 
 In a tool result, an **extra** field may start coming in a minor version. Consumers must ignore fields they do not know. By the same rule, the list of possible values (`enum`) of an argument may grow, but not that of a result: an agent that handles `status` with three values cannot get a fourth without notice.

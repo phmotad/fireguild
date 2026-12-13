@@ -33,7 +33,7 @@ How to harden an installation and what each role sees, in practice, is in the [s
 
 ## Requirements
 
-0. **State at 1.0:** isolation between organizations has two layers: the application filters by organization and Postgres enforces RLS (D16) on every table with an `org` column, even for the tables' owner. A test checks that no table with `org` is left without the policy, and the tests run with RLS on. Export (`fireguild export`) and erasure on request (`fireguild users erase`) exist. Two tests check the schema: no column that looks like a credential goes into the export, and no column that names a person escapes erasure.
+0. **State at 0.9:** isolation between organizations has two layers: the application filters by organization and Postgres enforces RLS (D16) on every table with an `org` column, even for the tables' owner. A test checks that no table with `org` is left without the policy, and the tests run with RLS on. Export (`fireguild export`) and erasure on request (`fireguild users erase`) exist. Two tests check the schema: no column that looks like a credential goes into the export, and no column that names a person escapes erasure.
 1. **Encryption:** TLS on all external traffic. Connector, model and webhook secrets encrypted at rest, with the key outside the database (`FIREGUILD_SECRET_KEY`), and a command to rotate it (`fireguild secrets rekey`).
 2. **Audit:** immutable for whoever is audited. Records sign-in, gateway calls, Code Mode, skill publishing, curation decisions and policy changes.
 3. **Redaction:** detectors for secrets (known key patterns plus entropy) and configurable personal data (email, CPF, phone), applied **before** writing.
