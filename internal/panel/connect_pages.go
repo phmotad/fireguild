@@ -23,7 +23,7 @@ const connectTemplates = `
 {{range $d.Connectors}}<tr><td><a href="/panel/o/{{$.Org}}/connectors/{{.Slug}}"><strong>{{.Name}}</strong></a>{{if .Title}} <span class="muted">{{.Slug}}</span>{{end}}{{if .Disabled}} <span class="badge">off</span>{{end}}</td>
 <td class="muted">{{if eq .Kind "openapi"}}<span class="badge">OpenAPI</span> {{end}}<code>{{.Destination}}</code></td><td>{{if eq .Auth "org"}}<span class="badge medium">organization</span>{{else if eq .Auth "user"}}each person (OAuth){{else if eq .Auth "user_key"}}each person (key){{else}}<span class="muted">none</span>{{end}}</td>
 <td>{{.Live}} of {{.Tools}} on{{if .Held}} <span class="badge high">{{.Held}} changed</span>{{end}}</td>
-<td>{{range $i, $g := .Grants}}{{if $i}}, {{end}}{{$g.Kind}} {{$g.Subject}}{{else}}<span class="muted">nobody</span>{{end}}</td>
+<td>{{range $i, $g := .Grants}}{{if $i}}, {{end}}{{label "kind" $g.Kind}} {{$g.Subject}}{{else}}<span class="muted">nobody</span>{{end}}</td>
 <td>{{if .SyncError}}<span class="badge high" title="{{.SyncError}}">failed</span>{{else}}{{date .SyncedAt}}{{end}}</td></tr>
 {{else}}<tr><td colspan="6" class="muted">No connectors yet. Add one below.</td></tr>{{end}}</table>
 
@@ -122,7 +122,7 @@ const connectTemplates = `
 
 <h2>Granted to</h2>
 <table><tr><th>Who</th><th>Since</th><th></th></tr>
-{{range $d.Grants}}<tr><td>{{.Kind}} <strong>{{.Subject}}</strong></td><td class="muted">{{date .CreatedAt}} by {{.CreatedBy}}</td>
+{{range $d.Grants}}<tr><td>{{label "kind" .Kind}} <strong>{{.Subject}}</strong></td><td class="muted">{{date .CreatedAt}} by {{.CreatedBy}}</td>
 <td><form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="revoke"><input type="hidden" name="grant" value="{{.Kind}}:{{.Subject}}"><button class="small danger" type="submit">Remove</button></form></td></tr>
 {{else}}<tr><td colspan="3" class="muted">Nobody yet: no agent sees these tools.</td></tr>{{end}}</table>
 <form class="card inline" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="grant">

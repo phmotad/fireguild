@@ -4,41 +4,51 @@ const pageTemplates = `
 {{define "home"}}{{template "head" .}}
 <h1>Organizations</h1><p class="lead">Where you are a member.</p>
 {{if .Orgs}}<table><tr><th>Organization</th><th>Your role</th></tr>
-{{range .Orgs}}<tr><td><a href="/panel/o/{{.Org}}/">{{.Org}}</a></td><td><span class="badge">{{.Role}}</span></td></tr>{{end}}</table>
+{{range .Orgs}}<tr><td><a href="/panel/o/{{.Org}}/">{{.Org}}</a></td><td><span class="badge">{{label "role" .Role}}</span></td></tr>{{end}}</table>
 {{else}}<div class="card"><p>You are not in any organization yet.</p>{{if .User.Superadmin}}<p>As superadmin you can create one on the <a href="/panel/instance">instance page</a>. Being superadmin does not open an organization's content: make yourself its owner to work in it.</p>{{else}}<p class="muted">Ask an admin to add you.</p>{{end}}</div>{{end}}
 {{template "foot"}}{{end}}
 
-{{define "overview"}}{{template "head" .}}{{$d := .D}}
-<h1>{{if $d.OrgInfo.Name}}{{$d.OrgInfo.Name}}{{else}}{{.Org}}{{end}}</h1><p class="lead">You are <strong>{{.Role}}</strong>{{if $d.Teams}}, in the teams {{range $i, $t := keys $d.Teams}}{{if $i}}, {{end}}{{$t}}{{end}}{{end}}.</p>
+{{define "overview"}}{{template "head" .}}{{$d := .D}}{{$name := .User.ID}}{{if .User.Name}}{{$name = .User.Name}}{{end}}
+<div class="pagehead"><div><h1>Hello, {{$name}}</h1><p class="lead">{{if $d.OrgInfo.Name}}{{$d.OrgInfo.Name}}{{else}}{{.Org}}{{end}} · {{label "role" .Role}}{{if $d.Teams}} · {{range $i, $t := keys $d.Teams}}{{if $i}}, {{end}}{{$t}}{{end}}{{end}}</p></div>
+{{if .ReviewCount}}<a class="button primary" href="/panel/o/{{.Org}}/review">{{icon "inbox"}}Open the review inbox</a>{{end}}</div>
 <div class="grid">
-<a class="card tile" href="/panel/o/{{.Org}}/proposals"><span class="ico">{{icon "proposal"}}</span><span class="stat">{{len $d.Review}}</span><span class="label">Proposals waiting for you</span></a>
+<a class="card tile" href="/panel/o/{{.Org}}/review"><span class="ico">{{icon "inbox"}}</span><span class="stat">{{.ReviewCount}}</span><span class="label">Waiting for your review</span></a>
 <a class="card tile" href="/panel/o/{{.Org}}/skills"><span class="ico blue">{{icon "catalog"}}</span><span class="stat">{{$d.Skills}}</span><span class="label">Skills you can see</span></a>
 <a class="card tile" href="/panel/o/{{.Org}}/projects"><span class="ico green">{{icon "projects"}}</span><span class="stat">{{len $d.Projects}}</span><span class="label">Your projects</span></a>
 </div>
-{{if $d.Review}}<h2>Waiting for your review</h2><table><tr><th>Skill</th><th>Layer</th><th>Risk</th><th>Author</th><th>Proposed</th></tr>
-{{range $d.Review}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{.ID}}">{{.Skill}}</a></td><td>{{.Layer}}</td><td><span class="badge {{.Risk}}">{{.Risk}}</span></td><td>{{.Author}}</td><td>{{date .CreatedAt}}</td></tr>{{end}}</table>{{end}}
-<h2>Connect your agent</h2>
-<div class="card"><p>In the folder of a project, run:</p><pre>{{"fireguild setup -server "}}{{$d.Server}}</pre>
-<p class="muted" style="margin-top:10px">It configures Claude Code and Cursor; the agent opens the browser to sign in on first use. Endpoint: <code>{{$d.Endpoint}}</code></p></div>
-{{if .Owner}}<h2>Policy</h2><form class="card" method="post" action="/panel/o/{{.Org}}/settings">{{template "csrf" .CSRF}}
-<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--text);font-weight:400"><input type="checkbox" name="auto_publish_low"{{if $d.OrgInfo.AutoPublishLow}} checked{{end}}> Publish low-risk personal skills without review</label>
-<p class="muted" style="margin:6px 0 10px">Personal skills only affect their author. Turn this off to review every proposal.</p><button type="submit">Save policy</button></form>{{end}}
+<div class="twocol"><div class="main">
+<h2>Waiting for you</h2>
+{{if $d.Review}}<div class="card" style="padding:4px 20px"><div class="list">{{range $d.Review}}<a href="/panel/o/{{$.Org}}/proposals/{{.ID}}"><span class="ico">{{icon "catalog"}}</span><span class="txt"><strong>{{.Skill}}</strong><span>{{label "layer" .Layer}} · {{.Author}} · {{ago .CreatedAt}}</span></span><span class="badge {{.Risk}}">{{label "risk" .Risk}}</span>{{icon "chevron"}}</a>{{end}}</div></div>
+{{if gt .ReviewCount (len $d.Review)}}<p><a href="/panel/o/{{.Org}}/review">See everything in the review inbox</a></p>{{end}}
+{{else if .ReviewCount}}<div class="card"><p style="margin:0"><a href="/panel/o/{{.Org}}/review">{{.ReviewCount}} items in the review inbox</a></p></div>
+{{else}}<div class="card empty">{{icon "check"}}<strong>Nothing waits for you</strong><p>Skill proposals and memory that need a decision show up here.</p></div>{{end}}
 {{if and .Admin $d.Problems}}<h2>Skills that did not load</h2><div class="card">{{range $d.Problems}}<p class="muted">{{.}}</p>{{end}}</div>{{end}}
+</div><div class="aside">
+<h2>Connect your agent</h2>
+<div class="card"><ol class="steps"><li><span class="n">1</span><div>Open a terminal in the folder of a project<small>Any repository your team works on.</small></div></li>
+<li><span class="n">2</span><div>Run the setup<small>It configures Claude Code and Cursor.</small></div></li>
+<li><span class="n">3</span><div>Sign in when the browser opens<small>The agent asks on first use.</small></div></li></ol>
+<pre>{{"fireguild setup -server "}}{{$d.Server}}</pre>
+<p class="hint">MCP endpoint: <code>{{$d.Endpoint}}</code></p></div>
+{{if .Owner}}<h2>Policy</h2><form class="card" method="post" action="/panel/o/{{.Org}}/settings">{{template "csrf" .CSRF}}
+<label style="display:flex;gap:10px;align-items:flex-start;font-weight:600;margin:0"><input type="checkbox" name="auto_publish_low"{{if $d.OrgInfo.AutoPublishLow}} checked{{end}} style="margin-top:2px"> Publish low-risk personal skills without review</label>
+<p class="hint" style="margin:6px 0 12px 26px">Personal skills only affect their author. Turn this off to review every proposal.</p><button type="submit">Save policy</button></form>{{end}}
+</div></div>
 {{template "foot"}}{{end}}
 
 {{define "skills"}}{{template "head" .}}{{$d := .D}}
 <h1>Skills</h1><p class="lead">Every skill in layers you can see. Agents receive them resolved: personal beats project beats team beats org, except required org skills.</p>
 <form class="filters" method="get"><input type="text" name="q" value="{{$d.Q}}" placeholder="Filter by name, description or tag" aria-label="Filter">
-<select name="layer" aria-label="Layer"><option value="">All layers</option>{{range $d.Layers}}<option value="{{.}}"{{if eq . $d.Layer}} selected{{end}}>{{.}}</option>{{end}}</select><button type="submit">Filter</button></form>
+<select name="layer" aria-label="Layer"><option value="">All layers</option>{{range $d.Layers}}<option value="{{.}}"{{if eq . $d.Layer}} selected{{end}}>{{label "layer" .}}</option>{{end}}</select><button type="submit">Filter</button></form>
 {{if $d.Rows}}<table><tr><th>Skill</th><th>Layer</th><th>Declared risk</th><th>Description</th></tr>
-{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/skill?layer={{.Layer}}&name={{.Name}}">{{.Name}}</a>{{if .Front.Required}} <span class="badge">required</span>{{end}}</td><td>{{.Layer}}</td><td>{{if .Risk}}<span class="badge {{.Risk}}">{{.Risk}}</span>{{else}}<span class="muted">—</span>{{end}}</td><td class="muted">{{.Front.Description}}</td></tr>{{end}}</table>
+{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/skill?layer={{.Layer}}&name={{.Name}}">{{.Name}}</a>{{if .Front.Required}} <span class="badge">required</span>{{end}}</td><td>{{label "layer" .Layer}}</td><td>{{if .Risk}}<span class="badge {{.Risk}}">{{label "risk" .Risk}}</span>{{else}}<span class="muted">—</span>{{end}}</td><td class="muted">{{.Front.Description}}</td></tr>{{end}}</table>
 {{else}}<div class="card"><p>No skills here yet.</p><p class="muted">Agents propose skills with the <code>skills_propose</code> tool; approved ones show up here.</p></div>{{end}}
 {{template "foot"}}{{end}}
 
 {{define "skill"}}{{template "head" .}}{{$d := .D}}{{$s := $d.S}}
 <p><a href="/panel/o/{{.Org}}/skills">← Skills</a></p>
 <h1>{{$s.Name}}</h1><p class="lead">{{$s.Front.Description}}</p>
-<div class="card"><p>Layer <strong>{{$d.Layer}}</strong>{{if $s.Front.Owner}} · owner {{$s.Front.Owner}}{{end}}{{if $s.Front.Risk}} · risk <span class="badge {{$s.Front.Risk}}">{{$s.Front.Risk}}</span>{{end}}{{if $s.Front.Required}} · <span class="badge">required</span>{{end}}{{if $s.Front.Tags}} · tags {{join $s.Front.Tags ", "}}{{end}}</p>
+<div class="card"><p>Layer <strong>{{label "layer" $d.Layer}}</strong>{{if $s.Front.Owner}} · owner {{$s.Front.Owner}}{{end}}{{if $s.Front.Risk}} · risk <span class="badge {{$s.Front.Risk}}">{{$s.Front.Risk}}</span>{{end}}{{if $s.Front.Required}} · <span class="badge">required</span>{{end}}{{if $s.Front.Tags}} · tags {{join $s.Front.Tags ", "}}{{end}}</p>
 <p class="muted" style="margin:0">URI <code>{{$d.URI}}</code></p></div>
 <div class="tabs">{{range $s.Files}}<a href="/panel/o/{{$.Org}}/skill?layer={{$d.Layer}}&name={{$s.Name}}{{if ne .Path "SKILL.md"}}&file={{.Path}}{{end}}" {{if or (eq .Path $d.File) (and (eq .Path "SKILL.md") (eq $d.File ""))}}class="on"{{end}}>{{.Path}}</a>{{end}}</div>
 {{if or (eq $d.File "") (eq $d.File "SKILL.md")}}<pre>{{$s.Body}}</pre>{{else if $d.Binary}}<div class="card muted">Binary file, not shown.</div>{{else}}<pre>{{$d.Content}}</pre>{{end}}
@@ -48,19 +58,19 @@ const pageTemplates = `
 <h1>Proposals</h1><p class="lead">Skill changes proposed by people and agents. Nobody approves their own.</p>
 <div class="tabs">{{range $s := (list "pending" "published" "rejected")}}<a href="?status={{$s}}" {{if eq $s $d.Status}}class="on"{{end}}>{{$s}}</a>{{end}}</div>
 {{if $d.Rows}}<table><tr><th>Skill</th><th>Layer</th><th>Risk</th><th>Author</th><th>Proposed</th><th></th></tr>
-{{range $d.Rows}}{{$p := .P}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{$p.ID}}">{{$p.Skill}}</a></td><td>{{$p.Layer}}</td><td><span class="badge {{$p.Risk}}">{{$p.Risk}}</span></td><td>{{$p.Author}}{{if .Mine}} (you){{end}}{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">#{{$p.PR}}</a>{{end}}</td><td>{{date $p.CreatedAt}}</td><td>{{if .CanDecide}}<span class="badge ok">you can review</span>{{else if $p.DecidedBy}}<span class="muted">by {{$p.DecidedBy}}</span>{{end}}</td></tr>{{end}}</table>
-{{else}}<div class="card muted">Nothing {{$d.Status}}.</div>{{end}}
+{{range $d.Rows}}{{$p := .P}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{$p.ID}}">{{$p.Skill}}</a></td><td>{{label "layer" $p.Layer}}</td><td><span class="badge {{$p.Risk}}">{{label "risk" $p.Risk}}</span></td><td>{{$p.Author}}{{if .Mine}} (you){{end}}{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">#{{$p.PR}}</a>{{end}}</td><td>{{date $p.CreatedAt}}</td><td>{{if .CanDecide}}<span class="badge ok">you can review</span>{{else if $p.DecidedBy}}<span class="muted">by {{$p.DecidedBy}}</span>{{end}}</td></tr>{{end}}</table>
+{{else}}<div class="card muted">Nothing {{label "status" $d.Status}}.</div>{{end}}
 {{template "foot"}}{{end}}
 
 {{define "proposal"}}{{template "head" .}}{{$d := .D}}{{$p := $d.P}}
 <p><a href="/panel/o/{{.Org}}/proposals">← Proposals</a></p>
-<h1>{{$p.Skill}} <span class="badge">{{$p.Status}}</span></h1>
-<p class="lead">{{if $d.Exists}}New version{{else}}New skill{{end}} in <strong>{{$p.Layer}}</strong> by {{$p.Author}}, {{date $p.CreatedAt}} · risk <span class="badge {{$p.Risk}}">{{$p.Risk}}</span>{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">pull request #{{$p.PR}}</a>{{end}}</p>
+<h1>{{$p.Skill}} <span class="badge">{{label "status" $p.Status}}</span></h1>
+<p class="lead">{{if $d.Exists}}New version{{else}}New skill{{end}} in <strong>{{label "layer" $p.Layer}}</strong> by {{$p.Author}}, {{date $p.CreatedAt}} · risk <span class="badge {{$p.Risk}}">{{label "risk" $p.Risk}}</span>{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">pull request #{{$p.PR}}</a>{{end}}</p>
 {{if $p.MergeRequestedBy}}<div class="card">{{$p.MergeRequestedBy}} approved it; the forge is still merging the pull request. It is published as soon as the merge lands.</div>{{end}}
 {{if $p.Reason}}<div class="card"><div class="muted">Why</div><p style="margin:0">{{$p.Reason}}</p></div>{{end}}
-{{if $p.DecidedBy}}<div class="card"><p style="margin:0">{{$p.Status}} by <strong>{{$p.DecidedBy}}</strong>, {{date $p.DecidedAt}}{{if $p.Note}}: {{$p.Note}}{{end}}</p></div>{{end}}
+{{if $p.DecidedBy}}<div class="card"><p style="margin:0">{{label "status" $p.Status}} by <strong>{{$p.DecidedBy}}</strong>, {{date $p.DecidedAt}}{{if $p.Note}}: {{$p.Note}}{{end}}</p></div>{{end}}
 <h2>Files</h2>
-{{range $d.Files}}<h3 style="font-size:14px;margin:18px 0 6px"><code>{{.Path}}</code> <span class="badge">{{.State}}</span></h3>
+{{range $d.Files}}<h3 style="font-size:14px;margin:18px 0 6px"><code>{{.Path}}</code> <span class="badge">{{label "state" .State}}</span></h3>
 {{if .Binary}}<div class="card muted">Binary file, not shown.</div>{{else if eq .State "unavailable"}}<div class="card muted">Could not read this file from the proposal branch.</div>{{else}}<pre>{{.Content}}</pre>{{end}}{{end}}
 {{if $d.Removed}}<h2>Removed by this version</h2><div class="card">{{range $d.Removed}}<p style="margin:0"><code>{{.}}</code></p>{{end}}</div>{{end}}
 {{if $d.CanDecide}}<h2>Decision</h2><form class="card" method="post">{{template "csrf" .CSRF}}
@@ -72,9 +82,9 @@ const pageTemplates = `
 {{define "members"}}{{template "head" .}}{{$d := .D}}
 <h1>Members</h1><p class="lead">People and service accounts of the organization.</p>
 <table><tr><th>Account</th><th>Kind</th><th>Role</th><th>Teams</th><th></th></tr>
-{{range $d.Rows}}{{$m := .M}}<tr><td>{{$m.UserID}}{{if $m.Name}} <span class="muted">{{$m.Name}}</span>{{end}}{{if .Me}} <span class="muted">(you)</span>{{end}}</td><td>{{$m.Kind}}</td>
+{{range $d.Rows}}{{$m := .M}}<tr><td>{{$m.UserID}}{{if $m.Name}} <span class="muted">{{$m.Name}}</span>{{end}}{{if .Me}} <span class="muted">(you)</span>{{end}}</td><td>{{label "kind" $m.Kind}}</td>
 <td>{{if and .CanEdit (not .Me)}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="role"><input type="hidden" name="user" value="{{$m.UserID}}">
-<select name="role" aria-label="Role of {{$m.UserID}}">{{range $d.Roles}}<option{{if eq . $m.Role}} selected{{end}}>{{.}}</option>{{end}}</select> <button class="small" type="submit">Save</button></form>{{else}}<span class="badge">{{$m.Role}}</span>{{end}}</td>
+<select name="role" aria-label="Role of {{$m.UserID}}">{{range $d.Roles}}<option value="{{.}}"{{if eq . $m.Role}} selected{{end}}>{{label "role" .}}</option>{{end}}</select> <button class="small" type="submit">Save</button></form>{{else}}<span class="badge">{{label "role" $m.Role}}</span>{{end}}</td>
 <td class="muted">{{range $i, $t := keys $m.Teams}}{{if $i}}, {{end}}{{$t}}{{end}}</td>
 <td>{{if and .CanEdit (not .Me)}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="remove"><input type="hidden" name="user" value="{{$m.UserID}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{end}}</table>
 {{if .Admin}}
@@ -83,7 +93,7 @@ const pageTemplates = `
 <div class="inline"><div><label for="iu">User id</label><input id="iu" name="user" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="ana"></div>
 <div><label for="in">Name</label><input id="in" name="name" type="text"></div>
 <div><label for="ie">E-mail</label><input id="ie" name="email" type="email"></div>
-<div><label for="ir">Role</label><select id="ir" name="role">{{range $d.Roles}}<option{{if eq . "member"}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+<div><label for="ir">Role</label><select id="ir" name="role">{{range $d.Roles}}<option value="{{.}}"{{if eq . "member"}} selected{{end}}>{{label "role" .}}</option>{{end}}</select></div>
 <button class="primary" type="submit">Invite</button></div>
 <p class="muted" style="margin:10px 0 0">A new account gets a link to set its password. An existing account is just added.</p></form>
 <h2>Add a service account</h2>
@@ -138,15 +148,15 @@ const pageTemplates = `
 <div class="grid">
 <div class="card"><h2 style="margin-top:0">Access</h2>{{if $d.CanEdit}}<form method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="settings">
 <label for="v">Visibility</label><select id="v" name="visibility"><option value="internal"{{if eq $p.Visibility "internal"}} selected{{end}}>internal: every member</option><option value="private"{{if eq $p.Visibility "private"}} selected{{end}}>private: only grants</option></select>
-<label for="dr">Default role of members</label><select id="dr" name="default_role">{{range (list "reader" "contributor" "maintainer")}}<option{{if eq . $p.DefaultRole}} selected{{end}}>{{.}}</option>{{end}}</select>
-<p style="margin-top:10px"><button type="submit">Save</button></p></form>{{else}}<p>{{$p.Visibility}}, default role {{$p.DefaultRole}}</p>{{end}}</div>
+<label for="dr">Default role of members</label><select id="dr" name="default_role">{{range (list "reader" "contributor" "maintainer")}}<option value="{{.}}"{{if eq . $p.DefaultRole}} selected{{end}}>{{label "role" .}}</option>{{end}}</select>
+<p style="margin-top:10px"><button type="submit">Save</button></p></form>{{else}}<p>{{label "visibility" $p.Visibility}}, default role {{$p.DefaultRole}}</p>{{end}}</div>
 <div class="card"><h2 style="margin-top:0">Connect</h2><p class="muted">In a clone of one of the repositories:</p><pre>{{$d.Setup}}</pre></div>
 </div>
 <h2>Repositories</h2>
 <table><tr><th>Git remote</th><th></th></tr>{{range $p.Repos}}<tr><td><code>{{.}}</code></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="repo-remove"><input type="hidden" name="repo" value="{{.}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="2">No repositories: agents must name the project themselves.</td></tr>{{end}}</table>
 {{if $d.CanEdit}}<form class="inline" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="repo-add"><div><input type="text" name="repo" required placeholder="git@github.com:acme/site.git" aria-label="Repository"></div><button type="submit">Add repository</button></form>{{end}}
 <h2>Grants</h2>
-<table><tr><th>Who</th><th>Role</th><th></th></tr>{{range $p.Grants}}<tr><td>{{.Subject}}</td><td><span class="badge">{{.Role}}</span></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="revoke"><input type="hidden" name="subject" value="{{.Subject}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="3">No direct grants.{{if eq $p.Visibility "internal"}} Members get {{$p.DefaultRole}}.{{end}}</td></tr>{{end}}</table>
+<table><tr><th>Who</th><th>Role</th><th></th></tr>{{range $p.Grants}}<tr><td>{{.Subject}}</td><td><span class="badge">{{label "role" .Role}}</span></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="revoke"><input type="hidden" name="subject" value="{{.Subject}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="3">No direct grants.{{if eq $p.Visibility "internal"}} Members get {{$p.DefaultRole}}.{{end}}</td></tr>{{end}}</table>
 {{if $d.CanEdit}}<form class="inline" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="grant">
 <div><label for="gs">Who</label><select id="gs" name="subject">{{range $d.Teams}}<option value="team:{{.Slug}}">team {{.Slug}}</option>{{end}}{{range $d.People}}<option value="user:{{.UserID}}">{{.UserID}}</option>{{end}}</select></div>
 <div><label for="gr">Role</label><select id="gr" name="role"><option>reader</option><option selected>contributor</option><option>maintainer</option></select></div><button type="submit">Grant</button></form>{{end}}
@@ -195,7 +205,7 @@ const pageTemplates = `
 <button class="primary" type="submit">Create organization</button></form>
 <h2>Accounts</h2>
 <table><tr><th>Account</th><th>Kind</th><th>E-mail</th><th>State</th><th></th></tr>
-{{range $d.Users}}<tr><td>{{.ID}}{{if .Name}} <span class="muted">{{.Name}}</span>{{end}}{{if .Superadmin}} <span class="badge">superadmin</span>{{end}}</td><td>{{.Kind}}</td><td class="muted">{{.Email}}</td><td>{{if .Disabled}}<span class="badge high">disabled</span>{{else}}active{{end}}</td>
+{{range $d.Users}}<tr><td>{{.ID}}{{if .Name}} <span class="muted">{{.Name}}</span>{{end}}{{if .Superadmin}} <span class="badge">superadmin</span>{{end}}</td><td>{{label "kind" .Kind}}</td><td class="muted">{{.Email}}</td><td>{{if .Disabled}}<span class="badge high">disabled</span>{{else}}active{{end}}</td>
 <td>{{if ne .ID $.User.ID}}<form method="post" action="/panel/instance/users/{{.ID}}">{{template "csrf" $.CSRF}}{{if .Disabled}}<button class="small" name="action" value="enable">Enable</button>{{else}}<button class="small danger" name="action" value="disable">Disable</button>{{end}}</form>{{end}}
 {{if eq .Kind "person"}}<form method="post" action="/panel/instance/users/{{.ID}}">{{template "csrf" $.CSRF}}<button class="small" name="action" value="invite">New password link</button></form>{{end}}</td></tr>{{end}}</table>
 <form class="card inline" method="post" action="/panel/instance/users" style="margin-top:10px">{{template "csrf" .CSRF}}

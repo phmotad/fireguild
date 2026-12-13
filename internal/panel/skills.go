@@ -35,13 +35,17 @@ func (pn *Panel) overview(q *req) error {
 			visible++
 		}
 	}
+	review := q.reviewable()
+	if len(review) > 5 {
+		review = review[:5]
+	}
 	title := org.Name
 	if title == "" {
 		title = q.org
 	}
 	return q.render("overview", title, "overview", map[string]any{
 		"OrgInfo": org, "Teams": q.p.Teams, "Projects": projects, "ProjectRoles": q.p.Projects,
-		"Skills": visible, "Review": q.reviewable(), "Server": pn.PublicURL, "Endpoint": pn.PublicURL + "/mcp",
+		"Skills": visible, "Review": review, "Server": pn.PublicURL, "Endpoint": pn.PublicURL + "/mcp",
 		"Problems": q.rt.Catalog.Problems(),
 	})
 }

@@ -74,7 +74,7 @@ func TestWeeklyCuration(t *testing.T) {
 	// Bob: the decision's archive is high risk, so not in a batch.
 	_, page := bob.get("/panel/o/acme/curation")
 	m := regexp.MustCompile(`value="approve:(\d+)"`).FindStringSubmatch(page)
-	if m == nil || !strings.Contains(page, "high risk") || strings.Contains(page, `name="id" value="`+m[1]+`"`) ||
+	if m == nil || !strings.Contains(page, `<span class="badge high">High</span>`) || strings.Contains(page, `name="id" value="`+m[1]+`"`) ||
 		!strings.Contains(page, "Duplicates stopped") || !strings.Contains(page, "Model cost by week") || !strings.Contains(page, `Curation</span><span class="count">1</span>`) {
 		t.Fatalf("Bob's open proposals: %s", page)
 	}

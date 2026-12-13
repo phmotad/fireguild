@@ -20,7 +20,7 @@ const peopleTemplates = `
 {{else}}<p class="muted">No card this week.</p>{{end}}
 
 <h2>Pull requests</h2>
-{{if $d.PRs}}<ul>{{range $d.PRs}}<li>{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}} <span class="badge{{if eq .State "merged"}} ok{{end}}">{{.State}}</span> <span class="muted">{{.Repo}}</span></li>{{end}}</ul>
+{{if $d.PRs}}<ul>{{range $d.PRs}}<li>{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}} <span class="badge{{if eq .State "merged"}} ok{{end}}">{{label "state" .State}}</span> <span class="muted">{{.Repo}}</span></li>{{end}}</ul>
 {{else}}<p class="muted">None linked to these cards this week.</p>{{end}}
 
 <h2>Agent sessions</h2>
@@ -30,7 +30,7 @@ const peopleTemplates = `
 {{else}}<p class="muted">None you can see this week.</p>{{end}}
 
 <h2>Memory written</h2>
-{{if $d.Memory}}<ul>{{range $d.Memory}}<li><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a> <span class="badge">{{.Kind}}</span>{{if .Project}} <span class="muted">{{.Project}}</span>{{end}}{{if eq .Visibility "private"}} <span class="muted">private</span>{{end}}</li>{{end}}</ul>
+{{if $d.Memory}}<ul>{{range $d.Memory}}<li><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a> <span class="badge">{{label "kind" .Kind}}</span>{{if .Project}} <span class="muted">{{.Project}}</span>{{end}}{{if eq .Visibility "private"}} <span class="muted">private</span>{{end}}</li>{{end}}</ul>
 {{else}}<p class="muted">Nothing you can see this week.</p>{{end}}
 {{template "foot"}}{{end}}
 `

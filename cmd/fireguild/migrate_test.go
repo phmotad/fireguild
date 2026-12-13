@@ -39,11 +39,11 @@ func TestMigrateCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer admin.Close()
-	if _, err := admin.Exec(`DROP TABLE login_failures; UPDATE fireguild_schema SET version = version - 1`); err != nil {
+	if _, err := admin.Exec(`ALTER TABLE users DROP COLUMN prefs; UPDATE fireguild_schema SET version = version - 1`); err != nil {
 		t.Fatal(err)
 	}
 	out, err := cli("migrate", "-check")
-	if err != nil || !strings.Contains(out, "CREATE TABLE login_failures") {
+	if err != nil || !strings.Contains(out, "ADD COLUMN prefs") {
 		t.Fatalf("one behind: %v %s", err, out)
 	}
 

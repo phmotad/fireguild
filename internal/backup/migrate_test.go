@@ -39,7 +39,7 @@ func TestBeforeMigrate(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { admin.Close() })
-	if _, err := admin.Exec(`DROP TABLE login_failures; UPDATE fireguild_schema SET version = version - 1`); err != nil {
+	if _, err := admin.Exec(`ALTER TABLE users DROP COLUMN prefs; UPDATE fireguild_schema SET version = version - 1`); err != nil {
 		t.Fatal(err)
 	}
 	up, err := BeforeMigrate(cfg, "test")

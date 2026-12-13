@@ -48,7 +48,7 @@ const cardsTemplates = `
 <p class="lead">{{$c.Column}}{{if $c.Done}} <span class="badge ok">done</span>{{end}} · {{if $c.Assignee}}assigned to {{$c.Assignee}}{{else}}nobody assigned{{end}}{{range $c.Labels}} <span class="badge">{{.}}</span>{{end}} · created by {{$c.CreatedBy}} {{date $c.CreatedAt}}{{if $c.ExternalID}} · {{$c.ExternalID}}{{end}}</p>
 {{if $c.Body}}<div class="card" style="white-space:pre-wrap">{{$c.Body}}</div>{{end}}
 {{if $c.Links}}<h2>Linked</h2>
-<table><tr><th>What</th><th></th><th>Who</th><th>Last</th></tr>{{range $c.Links}}<tr><td>{{if eq .Kind "pr"}}pull request{{else}}{{.Kind}}{{end}}{{if .State}} <span class="badge{{if eq .State "merged"}} ok{{end}}">{{.State}}</span>{{end}}</td>
+<table><tr><th>What</th><th></th><th>Who</th><th>Last</th></tr>{{range $c.Links}}<tr><td>{{if eq .Kind "pr"}}pull request{{else}}{{label "kind" .Kind}}{{end}}{{if .State}} <span class="badge{{if eq .State "merged"}} ok{{end}}">{{label "state" .State}}</span>{{end}}</td>
 <td>{{if eq .Kind "pr"}}{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{else if eq .Kind "session"}}<a href="/panel/o/{{$.Org}}/sessions/{{pathesc .Actor}}/{{pathesc .Key}}">{{.Title}}</a>{{else}}<code>{{.Key}}</code>{{end}}{{if .Repo}} <span class="muted">{{.Repo}}</span>{{end}}</td>
 <td>{{.Actor}}</td><td class="muted">{{date .UpdatedAt}}</td></tr>{{end}}</table>{{else}}<p class="muted">Nothing linked yet: a branch, pull request or agent session that names {{$c.Ref}} links here.</p>{{end}}
 {{if $d.CanWrite}}<form method="post" class="inline" style="margin-bottom:16px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="move">
