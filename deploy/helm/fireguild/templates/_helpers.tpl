@@ -30,6 +30,7 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
   "trust_proxy" .Values.trustProxy
   "code_mode" (dict "enabled" .Values.codeMode.enabled)
   "metrics" (dict "enabled" .Values.metrics.enabled)
+  "egress" (dict "allow" .Values.egress.allow)
 -}}
 {{- toYaml (mergeOverwrite $base (deepCopy .Values.config)) -}}
 {{- end -}}

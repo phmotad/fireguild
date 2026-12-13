@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/egress"
 	"github.com/phmotad/fireguild/internal/tenant"
 	"log/slog"
 	"net/http"
@@ -172,7 +173,7 @@ func New(db *sql.DB, cfg Config, o Options) (*Service, error) {
 		s.box, _ = secret.New("")
 	}
 	if s.hc == nil {
-		s.hc = &http.Client{}
+		s.hc = egress.Default(0)
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)

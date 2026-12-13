@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"github.com/phmotad/fireguild/internal/tenant"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -303,15 +302,17 @@ type oauthMeta struct {
 func (s *Service) oauthClient() *http.Client {
 	base := s.hc.Transport
 	if base == nil {
-		base = http.DefaultTransport
+		base = s.egress.Transport()
 	}
 	return &http.Client{Transport: base, Timeout: 20 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
 // allowedURL: the authorization server is https, or plain http on the
-// connector's own host or the machine itself (local servers and tests).
-func allowedURL(raw string, c Connector) bool {
+// connector's own host or a host the operator allowed for egress (a
+// server on the hub's own network). Whether the hub may connect at all is
+// decided on the connection (package egress).
+func (s *Service) allowedURL(raw string, c Connector) bool {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.User != nil {
 		return false
@@ -326,9 +327,7 @@ func allowedURL(raw string, c Connector) bool {
 	if cu != nil && strings.EqualFold(cu.Hostname(), u.Hostname()) {
 		return true
 	}
-	h := u.Hostname()
-	ip := net.ParseIP(h)
-	return h == "localhost" || (ip != nil && ip.IsLoopback())
+	return s.egress.AllowsHost(u.Hostname())
 }
 
 func (s *Service) getJSON(ctx context.Context, raw string, v any) (int, error) {
@@ -398,7 +397,7 @@ func (s *Service) discover(ctx context.Context, c Connector) (oauthMeta, error) 
 	}
 	found := false
 	for _, u := range prmURLs {
-		if !allowedURL(u, c) {
+		if !s.allowedURL(u, c) {
 			continue
 		}
 		if _, err := s.getJSON(ctx, u, &prm); err == nil && len(prm.AuthorizationServers) > 0 {
@@ -419,7 +418,7 @@ func (s *Service) discover(ctx context.Context, c Connector) (oauthMeta, error) 
 	if len(challengeScopes) > 0 {
 		m.Scopes = challengeScopes
 	}
-	if !allowedURL(issuer, c) {
+	if !s.allowedURL(issuer, c) {
 		return m, invalid("the authorization server %s is not https", issuer)
 	}
 	var as struct {
@@ -456,7 +455,7 @@ func (s *Service) discover(ctx context.Context, c Connector) (oauthMeta, error) 
 		return m, invalid("the authorization server says it is %q, not %q", as.Issuer, issuer)
 	}
 	for _, u := range []string{as.Authorize, as.Token, as.Registration, as.Revocation} {
-		if u != "" && !allowedURL(u, c) {
+		if u != "" && !s.allowedURL(u, c) {
 			return m, invalid("the authorization server's endpoint %s is not https", u)
 		}
 	}

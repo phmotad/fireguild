@@ -644,7 +644,7 @@ func scalar(v any) string {
 func (s *Service) apiClient() *http.Client {
 	base := s.hc.Transport
 	if base == nil {
-		base = http.DefaultTransport
+		base = s.egress.Transport()
 	}
 	return &http.Client{Transport: base, Timeout: s.timeout, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {

@@ -9,6 +9,7 @@ Como endurecer uma instalação do FireGuild e o que cada papel enxerga. As amea
 - Sirva o hub só por HTTPS, atrás de um proxy (Caddy, nginx, um ingress) que termina o TLS. O `public_url` precisa ser o endereço `https://` que as pessoas usam: ele entra nos tokens do OAuth e nos links.
 - Ligue `trust_proxy` só quando há um proxy na frente. Com ele, o endereço do cliente é o último do `X-Forwarded-For`, o que o proxy acrescentou. Sem proxy, ligar `trust_proxy` deixa qualquer um escolher o próprio endereço e fugir do limite de tentativas no login.
 - Não exponha a porta do Postgres. O hub é o único cliente.
+- O hub se recusa a acessar endereços internos em nome das organizações (conectores, provedores de modelos, embeddings, APIs dos provedores de git): só endereços públicos, mais o que você listar em `egress.allow` ou `FIREGUILD_EGRESS_ALLOW` (endereços, faixas como `10.0.0.0/8` ou nomes de host). Liste só o que as organizações devem usar, como `ollama`; nunca o banco, o proxy ou uma faixa que os contenha. Os endereços de modelos e embeddings do `fireguild.yaml` já são permitidos. O compose permite `ollama` e `files`.
 - `/metrics` fica desligado por padrão. Ligado, exige `FIREGUILD_METRICS_TOKEN` com pelo menos 16 caracteres; restrinja também o acesso pela rede, se der.
 
 **Segredos**

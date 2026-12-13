@@ -15,6 +15,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/phmotad/fireguild/internal/egress"
 )
 
 // Embedder turns texts into vectors, one per text and in the same order.
@@ -77,7 +79,7 @@ func New(c Config, hc *http.Client) (Embedder, error) {
 		c.Timeout = 30 * time.Second
 	}
 	if hc == nil {
-		hc = &http.Client{}
+		hc = egress.Default(0)
 	}
 	key := c.APIKey
 	if key == "" {

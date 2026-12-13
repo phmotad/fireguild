@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/egress"
 	"github.com/phmotad/fireguild/internal/tenant"
 	"log/slog"
 	"net/http"
@@ -97,7 +98,7 @@ func New(db *sql.DB, o Options) *Service {
 	s := &Service{db: db, box: o.Box, mem: o.Memory, llm: o.LLM, project: o.Project, onPR: o.OnPR, redact: o.Redact, hc: o.HTTP,
 		log: o.Log, now: time.Now, wake: make(chan struct{}, 1)}
 	if s.hc == nil {
-		s.hc = &http.Client{Timeout: 30 * time.Second}
+		s.hc = egress.Default(30 * time.Second)
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)

@@ -22,6 +22,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/phmotad/fireguild/internal/egress"
 )
 
 // Protocols.
@@ -241,7 +243,7 @@ func (p Provider) Models(ctx context.Context, hc *http.Client) ([]string, error)
 
 func (p Provider) call(ctx context.Context, hc *http.Client, method, path string, body, out any) error {
 	if hc == nil {
-		hc = http.DefaultClient
+		hc = egress.Default(0)
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

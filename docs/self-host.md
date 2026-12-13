@@ -164,6 +164,10 @@ For memory (time zone, CPF and email redaction, search weights), default models 
 
 Keys for providers defined in the file come from variables, which you put in `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and the others listed in `.env.example`).
 
+### Internal addresses
+
+Connectors, model providers, embeddings and git provider APIs that organizations set up may only reach public addresses. A server on your own network (a GitLab, a model server, an internal API) needs to be listed by you, the operator, in `FIREGUILD_EGRESS_ALLOW` in `.env` or in `egress.allow` in `fireguild.yaml`: addresses (`10.0.0.5`), ranges (`10.0.0.0/8`) or host names (`gitlab.internal`). The compose file allows the `ollama` and `files` services. The addresses of models and embeddings configured in `fireguild.yaml` are allowed without listing them. A refused call says `egress: refusing to connect to <address>`.
+
 ### Managed Postgres
 
 The hub also isolates organizations in the database, with Row-Level Security. On startup it logs how that is in effect (`row-level security on: …`).

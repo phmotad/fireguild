@@ -75,3 +75,10 @@ catalog_ttl: 5s
 # code_mode:
 #   enabled: true
 #   limits: {timeout_ms: 30000, memory_mb: 128, max_calls: 100, max_output: 1048576}
+
+# Internal addresses organizations may point connectors, model providers,
+# embeddings and git provider APIs at. Public addresses are always allowed,
+# and so are the llm: and memory.embeddings addresses of this file.
+# FIREGUILD_EGRESS_ALLOW adds more, separated by commas.
+# egress:
+#   allow: [ollama, gitlab.internal, 10.20.0.0/16]

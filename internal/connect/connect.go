@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/phmotad/fireguild/internal/egress"
 	"github.com/phmotad/fireguild/internal/tenant"
 	"log/slog"
 	"net/http"
@@ -196,6 +197,7 @@ type Service struct {
 	db      *sql.DB
 	box     *secret.Box
 	hc      *http.Client
+	egress  egress.Policy
 	log     *slog.Logger
 	timeout time.Duration
 	now     func() time.Time
@@ -216,6 +218,10 @@ type Options struct {
 	Timeout time.Duration
 	// PublicURL is the hub's address, for OAuth redirects and links.
 	PublicURL string
+	// Egress is what the operator lets connectors reach besides public
+	// addresses. HTTP, when set, must already enforce it; when nil, the
+	// service builds its client from Egress.
+	Egress egress.Policy
 }
 
 // DefaultTimeout bounds a call to a connector.
@@ -223,12 +229,15 @@ const DefaultTimeout = 60 * time.Second
 
 // New builds the service.
 func New(db *sql.DB, o Options) *Service {
-	s := &Service{db: db, box: o.Box, hc: o.HTTP, log: o.Log, timeout: o.Timeout, now: time.Now, publicURL: strings.TrimRight(o.PublicURL, "/"), remotes: map[string]*remote{}}
+	s := &Service{db: db, box: o.Box, hc: o.HTTP, egress: o.Egress, log: o.Log, timeout: o.Timeout, now: time.Now, publicURL: strings.TrimRight(o.PublicURL, "/"), remotes: map[string]*remote{}}
 	if s.box == nil {
 		s.box, _ = secret.New("")
 	}
+	if s.egress.IsZero() {
+		s.egress = egress.EnvPolicy()
+	}
 	if s.hc == nil {
-		s.hc = &http.Client{}
+		s.hc = s.egress.Client(0)
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)

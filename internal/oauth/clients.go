@@ -8,11 +8,14 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/phmotad/fireguild/internal/egress"
 )
 
 // client is what the authorization server knows about a client.
@@ -193,9 +196,8 @@ func safeFetch(ctx context.Context, rawURL string) ([]byte, error) {
 	return b, nil
 }
 
+// publicIP is egress.Public for a net.IP.
 func publicIP(ip net.IP) bool {
-	return !(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-		ip.IsMulticast() || ip.IsUnspecified() || ip.IsInterfaceLocalMulticast() ||
-		// Carrier-grade NAT and IPv4-mapped forms of the above are not public either.
-		(ip.To4() != nil && ip.To4()[0] == 100 && ip.To4()[1]&0xc0 == 64))
+	a, ok := netip.AddrFromSlice(ip)
+	return ok && egress.Public(a)
 }
