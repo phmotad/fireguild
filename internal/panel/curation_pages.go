@@ -30,7 +30,7 @@ const curationTemplates = `
 
 {{if $d.Views}}<form method="post">{{template "csrf" .CSRF}}
 {{if $d.Batch}}<div class="inline" style="margin-bottom:10px"><button class="primary" type="submit" name="act" value="approve-selected">Approve selected</button><button type="submit" name="act" value="dismiss-selected">Dismiss selected</button>{{if $d.Late}}<span class="muted">{{$d.Late}} waiting more than {{$d.StaleDays}} days</span>{{end}}</div>{{end}}
-<table><tr><th></th><th>Proposal</th><th>Items</th><th>When</th><th></th></tr>
+<div class="scroll"><table><tr><th></th><th>Proposal</th><th>Items</th><th>When</th><th></th></tr>
 {{range $d.Views}}<tr id="p{{.ID}}"{{if .Late}} class="late"{{end}}>
 <td>{{if .Batch}}<input type="checkbox" name="id" value="{{.ID}}" aria-label="Select proposal {{.ID}}">{{end}}</td>
 <td><strong>{{words .Kind}}</strong> <span class="badge {{.Risk}}">{{label "risk" .Risk}}</span>{{if .Late}} <span class="badge high">late</span>{{end}}{{if ne .Status "open"}} <span class="badge">{{label "status" .Status}}</span>{{end}}
@@ -42,14 +42,14 @@ const curationTemplates = `
 </details></td>
 <td>{{range .Items}}<a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a> <span class="badge {{statusClass .Status}}">{{label "status" .Status}}</span><br>{{end}}{{if .Project}}<span class="muted">{{.Project}}</span>{{end}}</td>
 <td style="white-space:nowrap">{{date .CreatedAt}}{{if and .DecidedBy (ne .DecidedBy "curation")}}<br><span class="muted">{{label "status" .Status}} by {{.DecidedBy}}</span>{{end}}</td>
-<td style="white-space:nowrap">{{if eq .Status "open"}}<button class="small primary" type="submit" name="act" value="approve:{{.ID}}">Approve</button> <button class="small" type="submit" name="act" value="dismiss:{{.ID}}">Dismiss</button>{{end}}{{if .Undo}}<button class="small" type="submit" name="act" value="undo:{{.ID}}">Undo</button>{{end}}</td></tr>{{end}}</table></form>
+<td style="white-space:nowrap">{{if eq .Status "open"}}<button class="small primary" type="submit" name="act" value="approve:{{.ID}}">Approve</button> <button class="small" type="submit" name="act" value="dismiss:{{.ID}}">Dismiss</button>{{end}}{{if .Undo}}<button class="small" type="submit" name="act" value="undo:{{.ID}}">Undo</button>{{end}}</td></tr>{{end}}</table></div></form>
 {{else}}<div class="card muted">{{if eq $d.Status ""}}No proposal waits for you.{{else}}Nothing here.{{end}}</div>{{end}}
 
 {{if .Admin}}<h2>Weekly runs</h2>
 <p class="muted">{{if $d.Schedule}}{{$d.Schedule}} (memory time zone){{else}}The weekly run is off on this server (memory.curation_weekday: off){{end}}. Merges and contradictions need a model in the <em>contradictions</em> task (Models); the other checks run without one.</p>
-{{if $d.Runs}}<table><tr><th>Week</th><th>Status</th><th>Checked</th><th>Proposed</th><th>Applied</th><th>Cost</th><th>Note</th></tr>
+{{if $d.Runs}}<div class="scroll"><table><tr><th>Week</th><th>Status</th><th>Checked</th><th>Proposed</th><th>Applied</th><th>Cost</th><th>Note</th></tr>
 {{range $d.Runs}}<tr><td>{{.Week}}</td><td><span class="badge{{if eq .Status "done"}} ok{{else if eq .Status "failed"}} high{{end}}">{{label "status" .Status}}</span></td><td>{{.Checked}}</td><td>{{.Proposals}}</td><td>{{.Applied}}</td><td>US$ {{money .Cost}}</td>
-<td class="muted">{{.Note}}{{if .Error}} {{.Error}}{{end}}{{if .StartedBy}} (asked by {{.StartedBy}}){{end}}</td></tr>{{end}}</table>{{end}}
+<td class="muted">{{.Note}}{{if .Error}} {{.Error}}{{end}}{{if .StartedBy}} (asked by {{.StartedBy}}){{end}}</td></tr>{{end}}</table></div>{{end}}
 <form method="post" class="card inline" style="margin-top:12px">{{template "csrf" .CSRF}}
 <div style="flex:2"><label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:28px 0 0"><input type="checkbox" name="force"> Run {{$d.Week}} again if it already ran</label></div>
 <button class="primary" type="submit" name="act" value="curate">Curate now</button></form>{{end}}

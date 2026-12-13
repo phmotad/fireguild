@@ -3,8 +3,8 @@ package panel
 const pageTemplates = `
 {{define "home"}}{{template "head" .}}
 <h1>Organizations</h1><p class="lead">Where you are a member.</p>
-{{if .Orgs}}<table><tr><th>Organization</th><th>Your role</th></tr>
-{{range .Orgs}}<tr><td><a href="/panel/o/{{.Org}}/">{{.Org}}</a></td><td><span class="badge">{{label "role" .Role}}</span></td></tr>{{end}}</table>
+{{if .Orgs}}<div class="scroll"><table><tr><th>Organization</th><th>Your role</th></tr>
+{{range .Orgs}}<tr><td><a href="/panel/o/{{.Org}}/">{{.Org}}</a></td><td><span class="badge">{{label "role" .Role}}</span></td></tr>{{end}}</table></div>
 {{else}}<div class="card"><p>You are not in any organization yet.</p>{{if .User.Superadmin}}<p>As superadmin you can create one on the <a href="/panel/instance">instance page</a>. Being superadmin does not open an organization's content: make yourself its owner to work in it.</p>{{else}}<p class="muted">Ask an admin to add you.</p>{{end}}</div>{{end}}
 {{template "foot"}}{{end}}
 
@@ -40,8 +40,8 @@ const pageTemplates = `
 <h1>Skills</h1><p class="lead">Every skill in layers you can see. Agents receive them resolved: personal beats project beats team beats org, except required org skills.</p>
 <form class="filters" method="get"><input type="text" name="q" value="{{$d.Q}}" placeholder="Filter by name, description or tag" aria-label="Filter">
 <select name="layer" aria-label="Layer"><option value="">All layers</option>{{range $d.Layers}}<option value="{{.}}"{{if eq . $d.Layer}} selected{{end}}>{{label "layer" .}}</option>{{end}}</select><button type="submit">Filter</button></form>
-{{if $d.Rows}}<table><tr><th>Skill</th><th>Layer</th><th>Declared risk</th><th>Description</th></tr>
-{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/skill?layer={{.Layer}}&name={{.Name}}">{{.Name}}</a>{{if .Front.Required}} <span class="badge">required</span>{{end}}</td><td>{{label "layer" .Layer}}</td><td>{{if .Risk}}<span class="badge {{.Risk}}">{{label "risk" .Risk}}</span>{{else}}<span class="muted">—</span>{{end}}</td><td class="muted">{{.Front.Description}}</td></tr>{{end}}</table>
+{{if $d.Rows}}<div class="scroll"><table><tr><th>Skill</th><th>Layer</th><th>Declared risk</th><th>Description</th></tr>
+{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/skill?layer={{.Layer}}&name={{.Name}}">{{.Name}}</a>{{if .Front.Required}} <span class="badge">required</span>{{end}}</td><td>{{label "layer" .Layer}}</td><td>{{if .Risk}}<span class="badge {{.Risk}}">{{label "risk" .Risk}}</span>{{else}}<span class="muted">—</span>{{end}}</td><td class="muted">{{.Front.Description}}</td></tr>{{end}}</table></div>
 {{else}}<div class="card"><p>No skills here yet.</p><p class="muted">Agents propose skills with the <code>skills_propose</code> tool; approved ones show up here.</p></div>{{end}}
 {{template "foot"}}{{end}}
 
@@ -57,8 +57,8 @@ const pageTemplates = `
 {{define "proposals"}}{{template "head" .}}{{$d := .D}}
 <h1>Proposals</h1><p class="lead">Skill changes proposed by people and agents. Nobody approves their own.</p>
 <div class="tabs">{{range $s := (list "pending" "published" "rejected")}}<a href="?status={{$s}}" {{if eq $s $d.Status}}class="on"{{end}}>{{$s}}</a>{{end}}</div>
-{{if $d.Rows}}<table><tr><th>Skill</th><th>Layer</th><th>Risk</th><th>Author</th><th>Proposed</th><th></th></tr>
-{{range $d.Rows}}{{$p := .P}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{$p.ID}}">{{$p.Skill}}</a></td><td>{{label "layer" $p.Layer}}</td><td><span class="badge {{$p.Risk}}">{{label "risk" $p.Risk}}</span></td><td>{{$p.Author}}{{if .Mine}} (you){{end}}{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">#{{$p.PR}}</a>{{end}}</td><td>{{date $p.CreatedAt}}</td><td>{{if .CanDecide}}<span class="badge ok">you can review</span>{{else if $p.DecidedBy}}<span class="muted">by {{$p.DecidedBy}}</span>{{end}}</td></tr>{{end}}</table>
+{{if $d.Rows}}<div class="scroll"><table><tr><th>Skill</th><th>Layer</th><th>Risk</th><th>Author</th><th>Proposed</th><th></th></tr>
+{{range $d.Rows}}{{$p := .P}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{$p.ID}}">{{$p.Skill}}</a></td><td>{{label "layer" $p.Layer}}</td><td><span class="badge {{$p.Risk}}">{{label "risk" $p.Risk}}</span></td><td>{{$p.Author}}{{if .Mine}} (you){{end}}{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">#{{$p.PR}}</a>{{end}}</td><td>{{date $p.CreatedAt}}</td><td>{{if .CanDecide}}<span class="badge ok">you can review</span>{{else if $p.DecidedBy}}<span class="muted">by {{$p.DecidedBy}}</span>{{end}}</td></tr>{{end}}</table></div>
 {{else}}<div class="card muted">Nothing {{label "status" $d.Status}}.</div>{{end}}
 {{template "foot"}}{{end}}
 
@@ -84,12 +84,12 @@ const pageTemplates = `
 {{define "members"}}{{template "head" .}}{{$d := .D}}
 {{template "orgtabs" .}}
 <h1>Members</h1><p class="lead">People and service accounts of the organization.</p>
-<table><tr><th>Account</th><th>Kind</th><th>Role</th><th>Teams</th><th></th></tr>
+<div class="scroll"><table><tr><th>Account</th><th>Kind</th><th>Role</th><th>Teams</th><th></th></tr>
 {{range $d.Rows}}{{$m := .M}}<tr><td>{{$m.UserID}}{{if $m.Name}} <span class="muted">{{$m.Name}}</span>{{end}}{{if .Me}} <span class="muted">(you)</span>{{end}}</td><td>{{label "kind" $m.Kind}}</td>
 <td>{{if and .CanEdit (not .Me)}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="role"><input type="hidden" name="user" value="{{$m.UserID}}">
 <select name="role" aria-label="Role of {{$m.UserID}}">{{range $d.Roles}}<option value="{{.}}"{{if eq . $m.Role}} selected{{end}}>{{label "role" .}}</option>{{end}}</select> <button class="small" type="submit">Save</button></form>{{else}}<span class="badge">{{label "role" $m.Role}}</span>{{end}}</td>
 <td class="muted">{{range $i, $t := keys $m.Teams}}{{if $i}}, {{end}}{{$t}}{{end}}</td>
-<td>{{if and .CanEdit (not .Me)}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="remove"><input type="hidden" name="user" value="{{$m.UserID}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{end}}</table>
+<td>{{if and .CanEdit (not .Me)}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="remove"><input type="hidden" name="user" value="{{$m.UserID}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{end}}</table></div>
 {{if .Admin}}
 <h2>Invite a person</h2>
 <form class="card" method="post" action="/panel/o/{{.Org}}/invite">{{template "csrf" .CSRF}}
@@ -119,8 +119,8 @@ const pageTemplates = `
 {{template "orgtabs" .}}
 <h1>Teams</h1><p class="lead">Teams have their own skill layer; maintainers manage members and approve the team's skills.</p>
 {{range $d.Rows}}<div class="card"><h2 style="margin:0 0 8px">{{.T.Slug}}{{if .T.Name}} <span class="muted" style="font-weight:400">{{.T.Name}}</span>{{end}}</h2>
-{{if .Members}}<table><tr><th>Member</th><th>Team role</th><th></th></tr>{{$team := .T}}{{$edit := .CanEdit}}
-{{range .Members}}<tr><td>{{.}}</td><td><span class="badge">{{index $team.Members .}}</span></td><td>{{if $edit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="unmember"><input type="hidden" name="team" value="{{$team.Slug}}"><input type="hidden" name="user" value="{{.}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{end}}</table>{{else}}<p class="muted">No members yet.</p>{{end}}
+{{if .Members}}<div class="scroll"><table><tr><th>Member</th><th>Team role</th><th></th></tr>{{$team := .T}}{{$edit := .CanEdit}}
+{{range .Members}}<tr><td>{{.}}</td><td><span class="badge">{{index $team.Members .}}</span></td><td>{{if $edit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="unmember"><input type="hidden" name="team" value="{{$team.Slug}}"><input type="hidden" name="user" value="{{.}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{end}}</table></div>{{else}}<p class="muted">No members yet.</p>{{end}}
 {{if .CanEdit}}<form method="post" class="inline" style="margin-top:10px">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="member"><input type="hidden" name="team" value="{{.T.Slug}}">
 <div><label>Add or change</label><select name="user" aria-label="Member">{{range $d.People}}<option value="{{.UserID}}">{{.UserID}}</option>{{end}}</select></div>
 <div><label>Team role</label><select name="role" aria-label="Team role"><option value="member">Member</option><option value="maintainer">Maintainer</option></select></div><button type="submit">Save</button></form>{{end}}
@@ -132,8 +132,8 @@ const pageTemplates = `
 
 {{define "projects"}}{{template "head" .}}{{$d := .D}}
 <h1>Projects</h1><p class="lead">The projects you can work in. Agents find the project from the folder's git remote.</p>
-{{if $d.Rows}}<table><tr><th>Project</th><th>Visibility</th><th>Repositories</th><th>Your role</th></tr>
-{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/projects/{{.P.Slug}}">{{.P.Slug}}</a>{{if .P.Name}} <span class="muted">{{.P.Name}}</span>{{end}}</td><td>{{.P.Visibility}}</td><td class="muted">{{range $i, $r := .P.Repos}}{{if $i}}<br>{{end}}{{$r}}{{end}}</td><td><span class="badge">{{.MyRole}}</span></td></tr>{{end}}</table>
+{{if $d.Rows}}<div class="scroll"><table><tr><th>Project</th><th>Visibility</th><th>Repositories</th><th>Your role</th></tr>
+{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/projects/{{.P.Slug}}">{{.P.Slug}}</a>{{if .P.Name}} <span class="muted">{{.P.Name}}</span>{{end}}</td><td>{{.P.Visibility}}</td><td class="muted">{{range $i, $r := .P.Repos}}{{if $i}}<br>{{end}}{{$r}}{{end}}</td><td><span class="badge">{{.MyRole}}</span></td></tr>{{end}}</table></div>
 {{else}}<div class="card muted">No projects you can see.</div>{{end}}
 {{if .Admin}}<h2>New project</h2><form class="card" method="post">{{template "csrf" .CSRF}}
 <div class="inline"><div><label for="ps">Slug</label><input id="ps" name="project" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="site"></div>
@@ -157,10 +157,10 @@ const pageTemplates = `
 <div class="card"><h2 style="margin-top:0">Connect</h2><p class="muted">In a clone of one of the repositories:</p><pre>{{$d.Setup}}</pre></div>
 </div>
 <h2>Repositories</h2>
-<table><tr><th>Git remote</th><th></th></tr>{{range $p.Repos}}<tr><td><code>{{.}}</code></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="repo-remove"><input type="hidden" name="repo" value="{{.}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="2">No repositories: agents must name the project themselves.</td></tr>{{end}}</table>
+<div class="scroll"><table><tr><th>Git remote</th><th></th></tr>{{range $p.Repos}}<tr><td><code>{{.}}</code></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="repo-remove"><input type="hidden" name="repo" value="{{.}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="2">No repositories: agents must name the project themselves.</td></tr>{{end}}</table></div>
 {{if $d.CanEdit}}<form class="inline" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="repo-add"><div><input type="text" name="repo" required placeholder="git@github.com:acme/site.git" aria-label="Repository"></div><button type="submit">Add repository</button></form>{{end}}
 <h2>Grants</h2>
-<table><tr><th>Who</th><th>Role</th><th></th></tr>{{range $p.Grants}}<tr><td>{{.Subject}}</td><td><span class="badge">{{label "role" .Role}}</span></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="revoke"><input type="hidden" name="subject" value="{{.Subject}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="3">No direct grants.{{if eq $p.Visibility "internal"}} Members get {{$p.DefaultRole}}.{{end}}</td></tr>{{end}}</table>
+<div class="scroll"><table><tr><th>Who</th><th>Role</th><th></th></tr>{{range $p.Grants}}<tr><td>{{.Subject}}</td><td><span class="badge">{{label "role" .Role}}</span></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="revoke"><input type="hidden" name="subject" value="{{.Subject}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="3">No direct grants.{{if eq $p.Visibility "internal"}} Members get {{$p.DefaultRole}}.{{end}}</td></tr>{{end}}</table></div>
 {{if $d.CanEdit}}<form class="inline" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="grant">
 <div><label for="gs">Who</label><select id="gs" name="subject">{{range $d.Teams}}<option value="team:{{.Slug}}">team {{.Slug}}</option>{{end}}{{range $d.People}}<option value="user:{{.UserID}}">{{.UserID}}</option>{{end}}</select></div>
 <div><label for="gr">Role</label><select id="gr" name="role"><option value="reader">Reader</option><option value="contributor" selected>Contributor</option><option value="maintainer">Maintainer</option></select></div><button type="submit">Grant</button></form>{{end}}
@@ -168,12 +168,12 @@ const pageTemplates = `
 {{template "foot"}}{{end}}
 
 {{define "tokens"}}{{template "head" .}}{{$d := .D}}
-<h1>Tokens</h1><p class="lead">Agents normally sign in through the browser. Tokens are for hooks, CI and clients without sign-in.</p>
-<table><tr><th>Name</th><th>Owner</th><th>Permissions</th><th>Project</th><th>Expires</th><th>Last used</th><th></th></tr>
+<div class="pagehead"><h1>Tokens</h1><a class="button primary" href="#new">{{icon "plus"}}New token</a></div><p class="lead">Agents normally sign in through the browser. Tokens are for hooks, CI and clients without sign-in.</p>
+<div class="scroll"><table><tr><th>Name</th><th>Owner</th><th>Permissions</th><th>Project</th><th>Expires</th><th>Last used</th><th></th></tr>
 {{range $d.Rows}}<tr><td>{{.Label}}</td><td>{{.UserID}}</td><td class="muted">{{join .Scopes ", "}}</td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">any</span>{{end}}</td><td>{{date .ExpiresAt}}</td><td>{{date .LastUsedAt}}</td>
 <td><form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="revoke"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="owner" value="{{.UserID}}"><button class="small danger" type="submit">Revoke</button></form></td></tr>
-{{else}}<tr><td colspan="7" class="muted">No active tokens or sign-ins.</td></tr>{{end}}</table>
-<h2>New token</h2><form class="card" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="create">
+{{else}}<tr><td colspan="7" class="muted">No active tokens or sign-ins.</td></tr>{{end}}</table></div>
+<h2 id="new">New token</h2><form class="card" method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="create">
 <div class="inline"><div><label for="tn">Name</label><input id="tn" name="name" type="text" required placeholder="laptop, ci, pre-commit hook"></div>
 {{if $d.Services}}<div><label for="to">For</label><select id="to" name="owner"><option value="">me ({{.User.ID}})</option>{{range $d.Services}}<option value="{{.UserID}}">{{.UserID}} (service)</option>{{end}}</select></div>{{end}}
 <div><label for="tp">Project</label><select id="tp" name="project"><option value="">any (per folder)</option>{{range $d.Projects}}<option>{{.}}</option>{{end}}</select></div>
@@ -192,26 +192,27 @@ const pageTemplates = `
 {{template "foot"}}{{end}}
 
 {{define "audit"}}{{template "head" .}}{{$d := .D}}
-<h1>{{.Title}}</h1><p class="lead">The latest administrative events in {{$d.Scope}}, newest first.</p>
-<table><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr>
+<h1>{{T .Title}}</h1><p class="lead">The latest administrative events in {{$d.Scope}}, newest first.</p>
+{{if $d.Areas}}<nav class="chips" aria-label="Filter by area"><a href="?"{{if not $d.Area}} class="on" aria-current="true"{{end}}>All <b>{{$d.All}}</b></a>{{range $d.Areas}}<a href="?area={{.}}"{{if eq . $d.Area}} class="on" aria-current="true"{{end}}>{{.}} <b>{{index $d.Counts .}}</b></a>{{end}}</nav>{{end}}
+<div class="scroll"><table><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr>
 {{range $d.Events}}<tr><td style="white-space:nowrap">{{date .Time}}</td><td>{{.Actor}}</td><td><code>{{.Action}}</code></td><td>{{if .Org}}{{if ne .Org $.Org}}{{.Org}}/{{end}}{{end}}{{.Target}}</td><td class="muted">{{detail .Detail}}</td></tr>
-{{else}}<tr><td colspan="5" class="muted">No events yet.</td></tr>{{end}}</table>
+{{else}}<tr><td colspan="5" class="muted">No events yet.</td></tr>{{end}}</table></div>
 {{template "foot"}}{{end}}
 
 {{define "instance"}}{{template "head" .}}{{$d := .D}}
 <h1>Instance</h1><p class="lead">Organizations and accounts of this server. This page does not open an organization's skills or projects: to work in one, be its member.</p>
 <h2>Organizations</h2>
-<table><tr><th>Slug</th><th>Name</th><th>Created</th></tr>{{range $d.Orgs}}<tr><td>{{.Slug}}</td><td>{{.Name}}</td><td>{{date .CreatedAt}}</td></tr>{{else}}<tr><td colspan="3" class="muted">None yet.</td></tr>{{end}}</table>
+<div class="scroll"><table><tr><th>Slug</th><th>Name</th><th>Created</th></tr>{{range $d.Orgs}}<tr><td>{{.Slug}}</td><td>{{.Name}}</td><td>{{date .CreatedAt}}</td></tr>{{else}}<tr><td colspan="3" class="muted">None yet.</td></tr>{{end}}</table></div>
 <form class="card inline" method="post" action="/panel/instance/orgs" style="margin-top:10px">{{template "csrf" .CSRF}}
 <div><label for="os">Slug</label><input id="os" name="org" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="acme"></div>
 <div><label for="on">Name</label><input id="on" name="name" type="text"></div>
 <div><label for="oo">Owner</label><select id="oo" name="owner">{{range $d.Users}}{{if and (eq .Kind "person") (not .Disabled)}}<option{{if eq .ID $.User.ID}} selected{{end}}>{{.ID}}</option>{{end}}{{end}}</select></div>
 <button class="primary" type="submit">Create organization</button></form>
 <h2>Accounts</h2>
-<table><tr><th>Account</th><th>Kind</th><th>E-mail</th><th>State</th><th></th></tr>
+<div class="scroll"><table><tr><th>Account</th><th>Kind</th><th>E-mail</th><th>State</th><th></th></tr>
 {{range $d.Users}}<tr><td>{{.ID}}{{if .Name}} <span class="muted">{{.Name}}</span>{{end}}{{if .Superadmin}} <span class="badge">superadmin</span>{{end}}</td><td>{{label "kind" .Kind}}</td><td class="muted">{{.Email}}</td><td>{{if .Disabled}}<span class="badge high">disabled</span>{{else}}active{{end}}</td>
 <td>{{if ne .ID $.User.ID}}<form method="post" action="/panel/instance/users/{{.ID}}">{{template "csrf" $.CSRF}}{{if .Disabled}}<button class="small" name="action" value="enable">Enable</button>{{else}}<button class="small danger" name="action" value="disable">Disable</button>{{end}}</form>{{end}}
-{{if eq .Kind "person"}}<form method="post" action="/panel/instance/users/{{.ID}}">{{template "csrf" $.CSRF}}<button class="small" name="action" value="invite">New password link</button></form>{{end}}</td></tr>{{end}}</table>
+{{if eq .Kind "person"}}<form method="post" action="/panel/instance/users/{{.ID}}">{{template "csrf" $.CSRF}}<button class="small" name="action" value="invite">New password link</button></form>{{end}}</td></tr>{{end}}</table></div>
 <form class="card inline" method="post" action="/panel/instance/users" style="margin-top:10px">{{template "csrf" .CSRF}}
 <div><label for="uu">User id</label><input id="uu" name="user" type="text" required pattern="[a-z0-9][a-z0-9-]*"></div>
 <div><label for="un">Name</label><input id="un" name="name" type="text"></div>

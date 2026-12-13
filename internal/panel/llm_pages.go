@@ -8,12 +8,12 @@ const llmTemplates = `
 <h2>Providers</h2>
 {{if $d.Tested}}<div class="card"><p style="margin:0 0 6px"><strong>{{$d.Tested}}</strong>: {{if $d.TestError}}<span style="color:var(--warn)">{{$d.TestError}}</span>{{else}}answers with {{len $d.TestModels}} models.{{end}}</p>
 {{if $d.TestModels}}<p class="muted" style="margin:0">{{range $i, $m := $d.TestModels}}{{if lt $i 60}}{{if $i}}, {{end}}<code>{{$m}}</code>{{end}}{{end}}{{if gt (len $d.TestModels) 60}} …{{end}}</p>{{end}}</div>{{end}}
-<table><tr><th>Name</th><th>Kind</th><th>Address</th><th>Key</th><th>Where</th><th></th></tr>
+<div class="scroll"><table><tr><th>Name</th><th>Kind</th><th>Address</th><th>Key</th><th>Where</th><th></th></tr>
 {{range $d.Providers}}<tr><td><strong>{{.Name}}</strong>{{if .Shared}} <span class="badge">server</span>{{end}}</td><td>{{.Preset}}</td><td class="muted"><code>{{.BaseURL}}</code></td>
 <td>{{if .HasKey}}<code>{{.KeyHint}}</code>{{else}}<span class="muted">none</span>{{end}}</td><td>{{if .Local}}<span class="badge ok">local</span>{{else}}<span class="badge">cloud</span>{{end}}</td>
 <td style="white-space:nowrap"><form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="test"><input type="hidden" name="name" value="{{.Name}}"><button class="small" type="submit">Test</button></form>
 {{if not .Shared}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="remove"><input type="hidden" name="name" value="{{.Name}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>
-{{else}}<tr><td colspan="6" class="muted">No providers yet. Add one below.</td></tr>{{end}}</table>
+{{else}}<tr><td colspan="6" class="muted">No providers yet. Add one below.</td></tr>{{end}}</table></div>
 <form class="card" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="provider">
 <div class="inline"><div><label for="pp">Provider</label><select id="pp" name="preset">{{range $d.Presets}}<option value="{{.Name}}">{{.Label}}</option>{{end}}</select></div>
 <div><label for="pn">Name</label><input id="pn" name="name" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="openrouter"></div>
@@ -46,9 +46,9 @@ const llmTemplates = `
 
 <h2>This month</h2>
 <div class="grid"><div class="card"><div class="muted">Spent</div><div class="stat">US$ {{money $d.Spent}}</div>{{if $st.MonthlyBudget}}<div class="muted">of {{money $st.MonthlyBudget}}</div>{{end}}</div></div>
-{{if $d.Usage}}<table><tr><th>Task</th><th>Model</th><th>Calls</th><th>Failed</th><th>Tokens in / out</th><th>Cost</th></tr>
+{{if $d.Usage}}<div class="scroll"><table><tr><th>Task</th><th>Model</th><th>Calls</th><th>Failed</th><th>Tokens in / out</th><th>Cost</th></tr>
 {{range $d.Usage}}<tr><td>{{.Task}}</td><td>{{.Provider}} · {{.Model}}</td><td>{{.Calls}}</td><td>{{if .Failures}}<span title="{{.LastError}}">{{.Failures}}</span>{{else}}0{{end}}</td><td>{{.InputTokens}} / {{.OutputTokens}}</td><td>US$ {{money .Cost}}</td></tr>
-{{if .LastError}}<tr><td></td><td colspan="5" class="muted">Last error: {{.LastError}}</td></tr>{{end}}{{end}}</table>
+{{if .LastError}}<tr><td></td><td colspan="5" class="muted">Last error: {{.LastError}}</td></tr>{{end}}{{end}}</table></div>
 {{else}}<div class="card muted">No calls yet this month.</div>{{end}}
 {{template "foot"}}{{end}}
 `

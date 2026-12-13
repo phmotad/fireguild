@@ -16,7 +16,7 @@ const peopleTemplates = `
 {{if $d.Assigned}}<h2>Open cards assigned</h2><ul>{{range $d.Assigned}}<li><a href="/panel/o/{{$.Org}}/cards/{{.Ref}}">{{.Ref}}</a> {{.Title}} <span class="badge">{{.Column}}</span></li>{{end}}</ul>{{end}}
 
 <h2>Cards worked on</h2>
-{{if $d.Worked}}<table><tr><th>Card</th><th>Now</th><th>What happened</th></tr>{{range $d.Worked}}<tr><td><a href="/panel/o/{{$.Org}}/cards/{{.Ref}}">{{.Ref}}</a> {{.Title}}</td><td><span class="badge{{if .Done}} ok{{end}}">{{.Column}}</span></td><td class="muted">{{.Summary}}</td></tr>{{end}}</table>
+{{if $d.Worked}}<div class="scroll"><table><tr><th>Card</th><th>Now</th><th>What happened</th></tr>{{range $d.Worked}}<tr><td><a href="/panel/o/{{$.Org}}/cards/{{.Ref}}">{{.Ref}}</a> {{.Title}}</td><td><span class="badge{{if .Done}} ok{{end}}">{{.Column}}</span></td><td class="muted">{{.Summary}}</td></tr>{{end}}</table></div>
 {{else}}<p class="muted">No card this week.</p>{{end}}
 
 <h2>Pull requests</h2>
@@ -24,9 +24,9 @@ const peopleTemplates = `
 {{else}}<p class="muted">None linked to these cards this week.</p>{{end}}
 
 <h2>Agent sessions</h2>
-{{if $d.Sessions}}<table><tr><th>Started</th><th>Project</th><th>Length</th><th>Cards</th><th>What</th></tr>{{range $d.Sessions}}<tr><td><a href="/panel/o/{{$.Org}}/sessions/{{pathesc .User}}/{{pathesc .ID}}">{{date .Start}}</a> <span class="muted">{{.Client}}</span></td>
+{{if $d.Sessions}}<div class="scroll"><table><tr><th>Started</th><th>Project</th><th>Length</th><th>Cards</th><th>What</th></tr>{{range $d.Sessions}}<tr><td><a href="/panel/o/{{$.Org}}/sessions/{{pathesc .User}}/{{pathesc .ID}}">{{date .Start}}</a> <span class="muted">{{.Client}}</span></td>
 <td>{{if .Project}}{{.Project}}{{else}}<span class="muted">none</span>{{end}}</td><td>{{dur .Duration}}</td><td>{{range .Cards}}<a href="/panel/o/{{$.Org}}/cards/{{.}}">{{.}}</a> {{end}}</td>
-<td>{{if eq .View "full"}}{{.Title}}{{else}}<span class="badge">summary</span>{{end}}</td></tr>{{end}}</table>
+<td>{{if eq .View "full"}}{{.Title}}{{else}}<span class="badge">summary</span>{{end}}</td></tr>{{end}}</table></div>
 {{else}}<p class="muted">None you can see this week.</p>{{end}}
 
 <h2>Memory written</h2>

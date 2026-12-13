@@ -1144,3 +1144,6 @@ Members and teams ⇒ Membros e times
 Browse ⇒ Explorar
 Evaluation ⇒ Avaliação
 Review ⇒ Revisar
+Filter by area ⇒ Filtrar por área
+New card ⇒ Novo card
+all organizations ⇒ todas as organizações

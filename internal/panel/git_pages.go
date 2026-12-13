@@ -15,11 +15,11 @@ const gitTemplates = `
 <p class="muted">Only repositories linked to a project (Projects) are summarized; merges from others wait as <em>ignored</em> until you link the repository and retry.</p>
 
 <h2>Merges received</h2>
-{{if $d.Deliveries}}<table><tr><th>Received</th><th>Pull request</th><th>Project</th><th>Status</th><th></th></tr>
+{{if $d.Deliveries}}<div class="scroll"><table><tr><th>Received</th><th>Pull request</th><th>Project</th><th>Status</th><th></th></tr>
 {{range $d.Deliveries}}<tr><td class="muted">{{.ReceivedAt.Format "2006-01-02 15:04"}}</td><td>{{.Provider}} · {{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Repo}}#{{.Number}}</a>{{else}}{{.Repo}}#{{.Number}}{{end}}<br><span class="muted">{{.Title}}</span></td>
 <td>{{.Project}}</td><td>{{if eq .Status "done"}}<span class="badge ok">done</span>{{else if eq .Status "failed"}}<span class="badge high">failed</span>{{else}}<span class="badge">{{label "status" .Status}}</span>{{end}}
 {{if .ItemID}}<br><a href="/panel/o/{{$.Org}}/memory/{{.ItemID}}">summary</a>{{end}}{{if .Error}}<br><span class="muted">{{.Error}}</span>{{end}}{{if .Note}}<br><span class="muted">{{.Note}}</span>{{end}}</td>
-<td>{{if or (eq .Status "failed") (eq .Status "ignored")}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="retry"><input type="hidden" name="id" value="{{.ID}}"><button class="small" type="submit">Retry</button></form>{{end}}</td></tr>{{end}}</table>
+<td>{{if or (eq .Status "failed") (eq .Status "ignored")}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="retry"><input type="hidden" name="id" value="{{.ID}}"><button class="small" type="submit">Retry</button></form>{{end}}</td></tr>{{end}}</table></div>
 {{else}}<div class="card muted">Nothing yet. After you turn a webhook on, merged pull requests show up here.</div>{{end}}
 {{template "foot"}}{{end}}
 `

@@ -9,23 +9,23 @@ const sessionsTemplates = `
 {{else}}<form class="filters" method="get"><select name="project" aria-label="Project"><option value="">All projects</option>{{range $d.Projects}}<option value="{{.}}"{{if eq . $d.Filter.Project}} selected{{end}}>{{.}}</option>{{end}}</select>
 <select name="user" aria-label="Person"><option value="">Everyone</option>{{range $d.Members}}<option value="{{.UserID}}"{{if eq $d.Filter.User .UserID}} selected{{end}}>{{.UserID}}</option>{{end}}</select><button type="submit">Filter</button></form>{{end}}
 
-{{if $d.Sessions}}<table><tr><th>Started</th><th>Who</th><th>Project</th><th>Length</th><th>Prompts</th><th>Tools</th><th>Cards</th><th>What</th></tr>
+{{if $d.Sessions}}<div class="scroll"><table><tr><th>Started</th><th>Who</th><th>Project</th><th>Length</th><th>Prompts</th><th>Tools</th><th>Cards</th><th>What</th></tr>
 {{range $d.Sessions}}<tr><td><a href="/panel/o/{{$.Org}}/sessions/{{pathesc .User}}/{{pathesc .ID}}{{if $d.Team}}?view=team{{end}}">{{date .Start}}</a></td>
 <td>{{.User}} <span class="muted">{{.Client}}</span></td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">none</span>{{end}}</td>
 <td>{{dur .Duration}}{{if not .Ended}} <span class="muted">open</span>{{end}}</td><td>{{.Prompts}}</td><td>{{.ToolCalls}}</td>
 <td>{{range .Cards}}<a href="/panel/o/{{$.Org}}/cards/{{.}}">{{.}}</a> {{end}}</td>
-<td>{{if eq .View "full"}}{{.Title}}{{else}}<span class="badge">summary</span>{{end}}</td></tr>{{end}}</table>
+<td>{{if eq .View "full"}}{{.Title}}{{else}}<span class="badge">summary</span>{{end}}</td></tr>{{end}}</table></div>
 {{else}}<div class="card muted">{{if $d.Team}}Others see none of your sessions.{{else}}No sessions yet. They come from the hooks: <code>fireguild setup -hooks</code>.{{end}}</div>{{end}}
 
 {{if not $d.Team}}<h2>Who sees sessions</h2>
 <p class="muted"><strong>full</strong>: the project's members see the timeline, prompts included. <strong>summary</strong>: card, pull requests, files touched, length and counts, without prompts or commands. <strong>private</strong>: only the person and the organization's admins.</p>
-<table><tr><th>Where</th><th>Visibility</th><th></th></tr>
+<div class="scroll"><table><tr><th>Where</th><th>Visibility</th><th></th></tr>
 <tr><td>The organization <span class="muted">(projects that did not choose)</span></td><td><span class="badge">{{$d.OrgMode}}</span></td>
 <td>{{if .Admin}}<form method="post" class="inline">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="visibility"><input type="hidden" name="project" value="">
 <select name="mode" aria-label="Organization visibility">{{range $d.Modes}}<option value="{{.}}"{{if eq . $d.OrgMode}} selected{{end}}>{{label "mode" .}}</option>{{end}}</select><button class="small" type="submit">Save</button></form>{{end}}</td></tr>
 {{range $d.Visibility}}<tr><td>{{.Project}}</td><td><span class="badge">{{label "mode" .Mode}}</span>{{if not .Own}} <span class="muted">from the organization</span>{{end}}</td>
 <td>{{if .CanChange}}<form method="post" class="inline">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="visibility"><input type="hidden" name="project" value="{{.Project}}">
-<select name="mode" aria-label="Visibility of {{.Project}}"><option value=""{{if not .Own}} selected{{end}}>as the organization</option>{{$m := .Mode}}{{$own := .Own}}{{range $d.Modes}}<option value="{{.}}"{{if and $own (eq . $m)}} selected{{end}}>{{label "mode" .}}</option>{{end}}</select><button class="small" type="submit">Save</button></form>{{end}}</td></tr>{{end}}</table>{{end}}
+<select name="mode" aria-label="Visibility of {{.Project}}"><option value=""{{if not .Own}} selected{{end}}>as the organization</option>{{$m := .Mode}}{{$own := .Own}}{{range $d.Modes}}<option value="{{.}}"{{if and $own (eq . $m)}} selected{{end}}>{{label "mode" .}}</option>{{end}}</select><button class="small" type="submit">Save</button></form>{{end}}</td></tr>{{end}}</table></div>{{end}}
 {{template "foot"}}{{end}}
 
 {{define "session"}}{{template "head" .}}{{$d := .D}}{{$s := $d.S}}
