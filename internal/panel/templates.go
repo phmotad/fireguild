@@ -37,21 +37,22 @@ var funcs = template.FuncMap{
 		}
 		return m
 	},
-	"hasPrefix": strings.HasPrefix,
-	"ago":       func(t time.Time) string { return clock{lang: i18n.English, loc: time.Local, now: time.Now}.ago(t) },
-	"label":     labelText,
-	"navGroup":  navGroup,
-	"icon":      icon,
-	"brand":     func() template.HTML { return brandMark },
-	"initials":  initials,
-	"list5":     list5,
-	"pct":       func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
-	"num":       func(f float64) string { return fmt.Sprintf("%.2f", f) },
-	"words":     func(s string) string { return strings.ReplaceAll(s, "_", " ") },
-	"delta":     func(a, b float64) string { return fmt.Sprintf("%+.2f", a-b) },
-	"money":     func(f float64) string { return fmt.Sprintf("%.2f", f) },
-	"inc":       func(i int) int { return i + 1 },
-	"plain":     func(s string) string { return strings.ReplaceAll(s, "**", "") },
+	"hasPrefix":  strings.HasPrefix,
+	"ago":        func(t time.Time) string { return clock{lang: i18n.English, loc: time.Local, now: time.Now}.ago(t) },
+	"label":      labelText,
+	"cardDetail": func(action, detail string) string { return cardDetail(i18n.English, action, detail) },
+	"navGroup":   navGroup,
+	"icon":       icon,
+	"brand":      func() template.HTML { return brandMark },
+	"initials":   initials,
+	"list5":      list5,
+	"pct":        func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
+	"num":        func(f float64) string { return fmt.Sprintf("%.2f", f) },
+	"words":      func(s string) string { return strings.ReplaceAll(s, "_", " ") },
+	"delta":      func(a, b float64) string { return fmt.Sprintf("%+.2f", a-b) },
+	"money":      func(f float64) string { return fmt.Sprintf("%.2f", f) },
+	"inc":        func(i int) int { return i + 1 },
+	"plain":      func(s string) string { return strings.ReplaceAll(s, "**", "") },
 	"ranks": func(m map[string]int) string {
 		var parts []string
 		for _, l := range []string{"text", "vector", "graph"} {
@@ -164,9 +165,9 @@ func writePage(w http.ResponseWriter, lang string, status int, name string, data
 // another one keep their entry lit.
 func navGroup(nav string) string {
 	switch nav {
-	case "proposals", "memory-review", "curation", "review":
+	case "proposals", "review":
 		return "review"
-	case "memory-eval":
+	case "memory-review", "curation", "memory-eval":
 		return "memory"
 	case "teams":
 		return "members"

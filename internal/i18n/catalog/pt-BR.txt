@@ -367,7 +367,7 @@ Others see less of this page: ⇒ Os outros veem menos desta página:
 Others see none of your sessions. ⇒ Os outros não veem nenhuma das suas sessões.
 Outdated ⇒ Desatualizado
 Owner ⇒ Dono
-Owners and admins of the organization are maintainers of every project. ⇒ Donos e admins da organização são maintainers de todo projeto.
+Owners and admins of the organization are maintainers of every project. ⇒ Donos e admins da organização são mantenedores de todo projeto.
 PR ⇒ =
 PR and session summaries ⇒ Resumos de PR e de sessão
 PR: ⇒ =
@@ -477,7 +477,7 @@ Task ⇒ Tarefa
 Team ⇒ Time
 Team role ⇒ Papel no time
 Teams ⇒ Times
-Teams have their own skill layer; maintainers manage members and approve the team's skills. ⇒ Os times têm a própria camada de skills; os maintainers cuidam dos membros e aprovam as skills do time.
+Teams have their own skill layer; maintainers manage members and approve the team's skills. ⇒ Os times têm a própria camada de skills; os mantenedores cuidam dos membros e aprovam as skills do time.
 Test ⇒ Testar
 Thanks: marked as useful. ⇒ Obrigado: marcado como útil.
 The arguments are not kept, only their fingerprint (SHA-256), to tell repeated calls apart. ⇒ Os argumentos não são guardados, só a impressão digital deles (SHA-256), para distinguir chamadas repetidas.
@@ -593,7 +593,7 @@ approved it; the forge is still merging the pull request. It is published as soo
 archived ⇒ arquivado
 as ⇒ como
 as the organization ⇒ como a organização
-assigned to ⇒ atribuídos a
+assigned to ⇒ atribuído a
 backend ⇒ =
 batches ⇒ lotes
 by ⇒ por
@@ -1147,3 +1147,37 @@ Review ⇒ Revisar
 Filter by area ⇒ Filtrar por área
 New card ⇒ Novo card
 all organizations ⇒ todas as organizações
+Anthropic (Claude) ⇒ Anthropic (Claude)
+Contradiction checks in the weekly curation ⇒ Busca de contradições na curadoria semanal
+Google Gemini ⇒ Google Gemini
+Knowledge extraction in the nightly consolidation ⇒ Extração de conhecimento na consolidação noturna
+Ollama (Llama, Qwen, Mistral… on your server) ⇒ Ollama (Llama, Qwen, Mistral… no seu servidor)
+OpenAI (GPT) ⇒ OpenAI (GPT)
+OpenRouter (many models, one key) ⇒ OpenRouter (vários modelos, uma chave)
+Other OpenAI-compatible server (vLLM, LM Studio, Azure OpenAI) ⇒ Outro servidor compatível com a OpenAI (vLLM, LM Studio, Azure OpenAI)
+Project or group › Settings › Webhooks. The secret below as the secret token, trigger "Merge request events". ⇒ Projeto ou grupo › Settings › Webhooks. O segredo abaixo como "Secret token", gatilho "Merge request events".
+Project settings › Service hooks › Web Hooks, events "Pull request created" and "Pull request updated" (any change). Basic authentication: any user name, the secret below as the password. ⇒ Project settings › Service hooks › Web Hooks, eventos "Pull request created" e "Pull request updated" (qualquer mudança). Autenticação básica: qualquer nome de usuário, o segredo abaixo como senha.
+Repository or organization › Settings › Webhooks › Add webhook. Content type application/json, the secret below, event "Pull requests". ⇒ Repositório ou organização › Settings › Webhooks › Add webhook. Content type application/json, o segredo abaixo, evento "Pull requests".
+Summaries of pull requests and sessions ⇒ Resumos de pull requests e sessões
+To do ⇒ A fazer
+In progress ⇒ Em andamento
+Backlog ⇒ Backlog
+%s after %d:00 ⇒ %s depois das %d:00
+Sundays ⇒ Domingos
+Mondays ⇒ Segundas-feiras
+Tuesdays ⇒ Terças-feiras
+Wednesdays ⇒ Quartas-feiras
+Thursdays ⇒ Quintas-feiras
+Fridays ⇒ Sextas-feiras
+Saturdays ⇒ Sábados
+Azure DevOps ⇒ Azure DevOps
+GitHub ⇒ GitHub
+GitLab ⇒ GitLab
+Agent session ⇒ Sessão de agente
+Assigned ⇒ Atribuído
+Edited ⇒ Editado
+Labels changed ⇒ Etiquetas alteradas
+Moved ⇒ Movido
+Restored ⇒ Restaurado
+Unassigned ⇒ Sem responsável
+in %s ⇒ em %s

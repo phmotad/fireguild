@@ -133,7 +133,7 @@ const pageTemplates = `
 {{define "projects"}}{{template "head" .}}{{$d := .D}}
 <h1>Projects</h1><p class="lead">The projects you can work in. Agents find the project from the folder's git remote.</p>
 {{if $d.Rows}}<div class="scroll"><table><tr><th>Project</th><th>Visibility</th><th>Repositories</th><th>Your role</th></tr>
-{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/projects/{{.P.Slug}}">{{.P.Slug}}</a>{{if .P.Name}} <span class="muted">{{.P.Name}}</span>{{end}}</td><td>{{.P.Visibility}}</td><td class="muted">{{range $i, $r := .P.Repos}}{{if $i}}<br>{{end}}{{$r}}{{end}}</td><td><span class="badge">{{.MyRole}}</span></td></tr>{{end}}</table></div>
+{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/projects/{{.P.Slug}}">{{.P.Slug}}</a>{{if .P.Name}} <span class="muted">{{.P.Name}}</span>{{end}}</td><td>{{label "visibility" .P.Visibility}}</td><td class="muted">{{range $i, $r := .P.Repos}}{{if $i}}<br>{{end}}{{$r}}{{end}}</td><td><span class="badge">{{label "role" .MyRole}}</span></td></tr>{{end}}</table></div>
 {{else}}<div class="card muted">No projects you can see.</div>{{end}}
 {{if .Admin}}<h2>New project</h2><form class="card" method="post">{{template "csrf" .CSRF}}
 <div class="inline"><div><label for="ps">Slug</label><input id="ps" name="project" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="site"></div>
@@ -148,19 +148,19 @@ const pageTemplates = `
 {{define "project"}}{{template "head" .}}{{$d := .D}}{{$p := $d.P}}
 <p><a href="/panel/o/{{.Org}}/projects">← Projects</a></p>
 <h1>{{$p.Slug}}{{if $p.Name}} <span class="muted" style="font-weight:400">{{$p.Name}}</span>{{end}}</h1>
-<p class="lead">{{if $p.Description}}{{$p.Description}} · {{end}}You are <strong>{{$d.MyRole}}</strong></p>
+<p class="lead">{{if $p.Description}}{{$p.Description}} · {{end}}You are <strong>{{label "role" $d.MyRole}}</strong></p>
 <div class="grid">
 <div class="card"><h2 style="margin-top:0">Access</h2>{{if $d.CanEdit}}<form method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="settings">
 <label for="v">Visibility</label><select id="v" name="visibility"><option value="internal"{{if eq $p.Visibility "internal"}} selected{{end}}>internal: every member</option><option value="private"{{if eq $p.Visibility "private"}} selected{{end}}>private: only grants</option></select>
 <label for="dr">Default role of members</label><select id="dr" name="default_role">{{range (list "reader" "contributor" "maintainer")}}<option value="{{.}}"{{if eq . $p.DefaultRole}} selected{{end}}>{{label "role" .}}</option>{{end}}</select>
-<p style="margin-top:10px"><button type="submit">Save</button></p></form>{{else}}<p>{{label "visibility" $p.Visibility}}, default role {{$p.DefaultRole}}</p>{{end}}</div>
+<p style="margin-top:10px"><button type="submit">Save</button></p></form>{{else}}<p>{{label "visibility" $p.Visibility}}, default role {{label "role" $p.DefaultRole}}</p>{{end}}</div>
 <div class="card"><h2 style="margin-top:0">Connect</h2><p class="muted">In a clone of one of the repositories:</p><pre>{{$d.Setup}}</pre></div>
 </div>
 <h2>Repositories</h2>
 <div class="scroll"><table><tr><th>Git remote</th><th></th></tr>{{range $p.Repos}}<tr><td><code>{{.}}</code></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="repo-remove"><input type="hidden" name="repo" value="{{.}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="2">No repositories: agents must name the project themselves.</td></tr>{{end}}</table></div>
 {{if $d.CanEdit}}<form class="inline" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="repo-add"><div><input type="text" name="repo" required placeholder="git@github.com:acme/site.git" aria-label="Repository"></div><button type="submit">Add repository</button></form>{{end}}
 <h2>Grants</h2>
-<div class="scroll"><table><tr><th>Who</th><th>Role</th><th></th></tr>{{range $p.Grants}}<tr><td>{{.Subject}}</td><td><span class="badge">{{label "role" .Role}}</span></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="revoke"><input type="hidden" name="subject" value="{{.Subject}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="3">No direct grants.{{if eq $p.Visibility "internal"}} Members get {{$p.DefaultRole}}.{{end}}</td></tr>{{end}}</table></div>
+<div class="scroll"><table><tr><th>Who</th><th>Role</th><th></th></tr>{{range $p.Grants}}<tr><td>{{.Subject}}</td><td><span class="badge">{{label "role" .Role}}</span></td><td>{{if $d.CanEdit}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="revoke"><input type="hidden" name="subject" value="{{.Subject}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{else}}<tr><td class="muted" colspan="3">No direct grants.{{if eq $p.Visibility "internal"}} Members get {{label "role" $p.DefaultRole}}.{{end}}</td></tr>{{end}}</table></div>
 {{if $d.CanEdit}}<form class="inline" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="grant">
 <div><label for="gs">Who</label><select id="gs" name="subject">{{range $d.Teams}}<option value="team:{{.Slug}}">team {{.Slug}}</option>{{end}}{{range $d.People}}<option value="user:{{.UserID}}">{{.UserID}}</option>{{end}}</select></div>
 <div><label for="gr">Role</label><select id="gr" name="role"><option value="reader">Reader</option><option value="contributor" selected>Contributor</option><option value="maintainer">Maintainer</option></select></div><button type="submit">Grant</button></form>{{end}}
