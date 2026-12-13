@@ -144,7 +144,7 @@ func (s *Service) session(ctx context.Context, c Connector, user string) (*mcp.C
 	})
 	base := s.hc.Transport
 	if base == nil {
-		base = http.DefaultTransport
+		base = s.egress.Transport()
 	}
 	// The SDK keeps redirects within the server's origin, so the credential
 	// never follows a redirect elsewhere.

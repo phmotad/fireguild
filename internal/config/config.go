@@ -56,6 +56,19 @@ type Config struct {
 	// enabled; it then needs FIREGUILD_METRICS_TOKEN, which scrapers send
 	// as a bearer token.
 	Metrics Metrics `yaml:"metrics"`
+	// Egress lists internal destinations the hub may reach on behalf of
+	// organizations (docs/security.md). Also FIREGUILD_EGRESS_ALLOW.
+	Egress Egress `yaml:"egress"`
+}
+
+// Egress configures which non-public addresses connectors, model
+// providers, embeddings and git provider APIs may use. Public addresses are
+// always allowed; the hosts of the llm: and memory.embeddings addresses in
+// this file are allowed too.
+type Egress struct {
+	// Allow takes addresses (10.0.0.5), ranges (10.0.0.0/8) and host names
+	// (ollama).
+	Allow []string `yaml:"allow"`
 }
 
 // Metrics configures /metrics.

@@ -164,6 +164,10 @@ Para memória (fuso, redação de CPF e e-mail, pesos da busca), modelos padrão
 
 Chaves de provedores definidos no arquivo vêm de variáveis, que você coloca no `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` e as outras listadas no `.env.example`).
 
+### Endereços internos
+
+Conectores, provedores de modelos, embeddings e APIs dos provedores de git configurados pelas organizações só alcançam endereços públicos. Um servidor da sua rede (um GitLab, um servidor de modelos, uma API interna) precisa ser listado por você, o operador, em `FIREGUILD_EGRESS_ALLOW` no `.env` ou em `egress.allow` no `fireguild.yaml`: endereços (`10.0.0.5`), faixas (`10.0.0.0/8`) ou nomes de host (`gitlab.interno`). O compose permite os serviços `ollama` e `files`. Os endereços de modelos e embeddings configurados no `fireguild.yaml` são permitidos sem precisar listar. Uma chamada recusada diz `egress: refusing to connect to <endereço>`.
+
 ### Postgres gerenciado
 
 O hub isola as organizações também no banco, com Row-Level Security. Ao subir, ele escreve no log como isso está valendo (`row-level security on: …`).

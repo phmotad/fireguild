@@ -34,6 +34,13 @@ metrics:
     enabled: false
     interval: 30s
 
+# Internal destinations organizations may point connectors and model
+# providers at: addresses, ranges (10.0.0.0/8) or host names, such as an
+# Ollama service in the cluster (ollama.ai.svc.cluster.local). Public
+# addresses are always allowed; nothing internal is unless listed here.
+egress:
+  allow: []
+
 # More fireguild.yaml, merged over what the chart writes: memory, llm,
 # remotes, code_mode.limits (docs/self-host.md).
 config: {}

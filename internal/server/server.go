@@ -23,6 +23,7 @@ import (
 	"github.com/phmotad/fireguild/internal/connect"
 	"github.com/phmotad/fireguild/internal/consolidate"
 	"github.com/phmotad/fireguild/internal/curate"
+	"github.com/phmotad/fireguild/internal/egress"
 	"github.com/phmotad/fireguild/internal/embed"
 	"github.com/phmotad/fireguild/internal/forge"
 	"github.com/phmotad/fireguild/internal/gitevents"
@@ -108,7 +109,12 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 		return nil, err
 	}
 	st.Resource = cfg.PublicURL + "/mcp"
-	emb, err := embed.New(cfg.Memory.Embeddings, nil)
+	out, err := egressPolicy(cfg)
+	if err != nil {
+		st.Close()
+		return nil, err
+	}
+	emb, err := embed.New(cfg.Memory.Embeddings, out.Client(0))
 	if err != nil {
 		st.Close()
 		return nil, err
@@ -130,14 +136,14 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 		redactOpts = *cfg.Memory.Redact
 	}
 	models, err := llm.New(st.DB(), cfg.LLM, llm.Options{Box: box, DefaultEmbed: emb, DefaultLocal: cfg.Memory.Embeddings.Local,
-		Redact: redactOpts, Log: logger})
+		Redact: redactOpts, Log: logger, HTTP: out.Client(0)})
 	if err != nil {
 		st.Close()
 		return nil, err
 	}
 	mem.SetEmbedders(models)
 	cardSvc := cards.New(st.DB(), redactOpts)
-	git := gitevents.New(st.DB(), gitevents.Options{Box: box, Memory: mem, LLM: models, Redact: redactOpts, Log: logger,
+	git := gitevents.New(st.DB(), gitevents.Options{Box: box, Memory: mem, LLM: models, Redact: redactOpts, Log: logger, HTTP: out.Client(30 * time.Second),
 		Project: func(org, repo string) (string, error) {
 			p, err := st.ProjectByRepo(org, repo)
 			if errors.Is(err, store.ErrNotFound) {
@@ -166,13 +172,32 @@ func New(cfg *config.Config, logger *slog.Logger) (*Hub, error) {
 	cur := curate.New(st.DB(), curate.Options{Memory: mem, LLM: models, Weekday: weekday, Hour: max(hour, 0), Off: !on, Log: logger})
 	ctx, stop := context.WithCancel(context.Background())
 	connect.Version = Version
-	conn := connect.New(st.DB(), connect.Options{Box: box, Log: logger, PublicURL: cfg.PublicURL})
+	conn := connect.New(st.DB(), connect.Options{Box: box, Log: logger, PublicURL: cfg.PublicURL, HTTP: out.Client(0), Egress: out})
 	var code *codemode.Runner
 	if cfg.CodeMode.Enabled {
 		code = &codemode.Runner{Limits: cfg.CodeMode.Limits}
 	}
 	return &Hub{Config: cfg, metricsToken: metricsToken, Store: st, Audit: log, Logger: logger, Memory: mem, LLM: models, Git: git, Consolidation: cons, Curation: cur,
 		Connect: conn, Cards: cardSvc, Sessions: sessions.New(st.DB()), Code: code, orgs: map[string]*Org{}, ctx: ctx, stop: stop}, nil
+}
+
+// egressPolicy is what the hub may reach for organizations: public
+// addresses, the operator's egress.allow and FIREGUILD_EGRESS_ALLOW, and
+// the hosts of the model and embedding servers this file configures.
+func egressPolicy(cfg *config.Config) (egress.Policy, error) {
+	p, err := egress.FromEnv(cfg.Egress.Allow...)
+	if err != nil {
+		return egress.Policy{}, err
+	}
+	urls := []string{cfg.Memory.Embeddings.BaseURL}
+	for _, pc := range cfg.LLM.Providers {
+		base := pc.BaseURL
+		if ps, ok := llm.PresetByName(pc.Preset); ok && base == "" {
+			base = ps.BaseURL
+		}
+		urls = append(urls, base)
+	}
+	return p.WithURLs(urls...), nil
 }
 
 // backfillEvery is how often chunks without vectors are embedded.

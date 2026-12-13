@@ -9,6 +9,7 @@ How to harden a FireGuild installation and what each role sees. The threats and 
 - Serve the hub over HTTPS only, behind a proxy (Caddy, nginx, an ingress) that terminates TLS. `public_url` must be the `https://` address people use: it goes into OAuth tokens and links.
 - Turn on `trust_proxy` only when there is a proxy in front. With it, the client's address is the last one in `X-Forwarded-For`, the one the proxy added. Without a proxy, turning on `trust_proxy` lets anyone pick their own address and dodge the sign-in throttling.
 - Do not expose the Postgres port. The hub is its only client.
+- The hub refuses to reach internal addresses for organizations (connectors, model providers, embeddings, git provider APIs): only public addresses, plus what you list in `egress.allow` or `FIREGUILD_EGRESS_ALLOW` (addresses, ranges such as `10.0.0.0/8`, or host names). List only what organizations should use, such as `ollama`; never the database, the proxy or a range that holds them. The model and embedding addresses in `fireguild.yaml` are allowed already. The compose file allows `ollama` and `files`.
 - `/metrics` is off by default. When on, it needs `FIREGUILD_METRICS_TOKEN` with at least 16 characters; restrict access by network too, if you can.
 
 **Secrets**
