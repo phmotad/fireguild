@@ -6,12 +6,15 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 ## [Unreleased]
 
+To be released as **0.9.0**: FireGuild goes back to beta.
+
 ### Security
 
 - An organization's admin could point a connector (MCP or OpenAPI, including its OAuth discovery), a model provider or embeddings at the hub's own network (cloud metadata at `169.254.169.254`, the database, other internal services) and read the answer through the tools, breaking the isolation between organizations. Every outbound client of the hub now checks the address on the connection, after DNS, so names that resolve inside, DNS rebinding and redirects are covered too. Git provider APIs are checked the same way. Thanks to the external review that reported it.
 
 ### Changed
 
+- **Back to beta (D19).** 1.0.0 and 1.1.0 were withdrawn before anyone used them: their releases, tags and images are gone, `go.mod` retracts v1.0.0 to v1.1.1, and their content ships as 0.9.0. Until 1.0 a minor version may break the contract, always listed here ([versioning](docs/versioning.md)).
 - Internal addresses are refused unless the operator lists them in `egress.allow` (`fireguild.yaml`) or `FIREGUILD_EGRESS_ALLOW`; the Helm chart takes `egress.allow`. The compose file allows `ollama` and `files`, and the model and embedding addresses in `fireguild.yaml` are allowed without listing them. **Upgrading:** list any internal GitLab, model server or API that organizations use, or their calls fail with `egress: refusing to connect`.
 - These clients no longer use `HTTP_PROXY` and `HTTPS_PROXY`, and follow redirects only on the same origin (a model provider's key no longer follows a redirect to another host).
 - Plain `http` for a connector's authorization server is accepted on the connector's own host or a host the operator allowed, no longer on any loopback address.
@@ -20,7 +23,9 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 - The hub builds on 32-bit targets again (`GOARCH=386`): two advisory lock ids overflowed `int`. CI now vets the module for 386. Releases stay 64-bit.
 
-## [1.1.0] - 2026-12-08
+## [1.1.0] - 2026-12-08 [YANKED]
+
+Withdrawn: part of 0.9.0 (D19).
 
 The interface and the docs in Brazilian Portuguese. No change to the contract or the database schema: upgrading from 1.0.0 is replacing the image.
 
@@ -31,9 +36,11 @@ The interface and the docs in Brazilian Portuguese. No change to the contract or
 - Guides and specs in Portuguese under [`docs/pt-BR`](docs/pt-BR), linked from `README.pt-BR.md`.
 - `internal/i18n`: translations live in `internal/i18n/catalog/pt-BR.txt`, one line per text. Tests fail when a text of the panel or the sign-in pages has no translation.
 
-## [1.0.0] - 2026-12-08
+## [1.0.0] - 2026-12-08 [YANKED]
 
-Stability: what already worked becomes reliable to run and to upgrade ([spec 09](docs/spec/09-roadmap.md#v10-stability)). From this version on, the public contract only breaks in a major version.
+Withdrawn: part of 0.9.0 (D19).
+
+Stability: what already worked becomes reliable to run and to upgrade ([spec 09](docs/spec/09-roadmap.md#v09-stability)).
 
 ### Added
 
@@ -130,6 +137,4 @@ Skills hub.
 - Panel: catalog, proposals, members, projects and audit log.
 - Proposals as pull requests (GitHub, GitLab, Azure Repos), backup and restore.
 
-[Unreleased]: https://github.com/phmotad/fireguild/compare/v1.1.0...HEAD
-[1.1.0]: https://github.com/phmotad/fireguild/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/phmotad/fireguild/releases/tag/v1.0.0
+[Unreleased]: https://github.com/phmotad/fireguild/commits/main

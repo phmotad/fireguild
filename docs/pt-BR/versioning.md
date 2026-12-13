@@ -1,12 +1,14 @@
 # Versões e contrato público
 
-A partir da 1.0.0, o FireGuild segue [versionamento semântico](https://semver.org/lang/pt-BR/): `MAIOR.MENOR.CORREÇÃO`.
+O FireGuild está em **beta**: as versões são 0.x, seguindo o [versionamento semântico](https://semver.org/lang/pt-BR/) para essa fase (D19).
 
-- **CORREÇÃO** (1.0.1): conserta um defeito sem mudar o contrato.
-- **MENOR** (1.1.0): acrescenta algo compatível, como uma ferramenta, um campo opcional, um comando, uma flag ou uma chave de configuração. Também pode marcar algo como obsoleto.
-- **MAIOR** (2.0.0): a única que pode quebrar o contrato: remover ou renomear algo, ou mudar o que um campo aceita ou devolve.
+- **CORREÇÃO** (0.9.1): conserta um defeito sem mudar o contrato.
+- **MENOR** (0.10.0): acrescenta algo, e pode quebrar o contrato quando o uso real mostrar que ele está errado. Cada quebra vai no CHANGELOG em `Changed` ou `Removed`, com o que fazer.
+- **1.0.0** vem quando times tiverem usado o FireGuild em produção e o contrato tiver se sustentado. A partir daí, só uma versão maior (2.0.0) o quebra.
 
-Antes da 1.0 (as versões 0.x), qualquer versão podia quebrar. Daqui para a frente, o que está abaixo vale para toda a 1.x.
+A 1.0.0 e a 1.1.0 foram publicadas em 08/12/2026, antes de alguém usar o FireGuild, e retiradas: o conteúdo delas está na 0.9.0, e o `go.mod` as retrata.
+
+O contrato abaixo continua congelado por testes mesmo no beta, para que uma quebra seja sempre uma decisão e nunca um acidente.
 
 ## O que é o contrato
 
@@ -20,7 +22,7 @@ Tudo o que um agente, um script ou quem opera usa por fora. Uma versão menor ou
 | Endpoints HTTP | `/mcp`, `/healthz`, `/readyz`, `/metrics` (inclusive nomes e labels das métricas), OAuth (`/oauth/*`, `/.well-known/*`), convites (`/invite/{code}`) e o documento de cliente dos conectores | `internal/server/testdata/contract/routes.json` e `metrics.json` |
 | CLI | Comandos (`fireguild users add`…) e flags | `cmd/fireguild/testdata/contract/commands.json` e `flags.json` |
 | Configuração | As chaves do `fireguild.yaml` e seus tipos; as variáveis `FIREGUILD_*` | `internal/config/testdata/contract/config.json` e `env.json` |
-| Arquivos | Os formatos de backup e de exportação (o campo `format` do `manifest.json`): uma 1.x restaura o backup de qualquer 1.x anterior | `backup.Format`, `datarights.Format` |
+| Arquivos | Os formatos de backup e de exportação (o campo `format` do `manifest.json`): uma versão restaura o backup de qualquer versão anterior a partir da 0.9.0 | `backup.Format`, `datarights.Format` |
 | Chart Helm | Os valores documentados em `values.yaml` | Revisado à mão |
 
 No resultado de uma ferramenta, um campo **a mais** pode começar a vir numa versão menor. Quem consome deve ignorar campos que não conhece. Pela mesma regra, a lista de valores possíveis (`enum`) de um argumento pode crescer, mas a de um resultado não: um agente que trata `status` com três valores não pode receber um quarto sem aviso.

@@ -64,7 +64,9 @@ FireGuild's own cards instead of integrating a tracker (D8), with a look inspire
 | 4 | Live board: cards with branch, PR and active sessions, drag between columns, updates over SSE | Done |
 | 5 | People screen: the week's sessions, PRs and cards, without ranking | Done |
 
-## v1.0: Stability
+## v0.9: Stability
+
+Published first as 1.0.0 and 1.1.0 and renumbered 0.9.0 before anyone used it (D19).
 
 What already works becomes reliable to run and to upgrade, and what the security spec (08) required and was still missing comes in. Decisions: one instance per database (D15), RLS (D16), signed releases (D17) and metrics (D18).
 
@@ -77,11 +79,15 @@ What already works becomes reliable to run and to upgrade, and what the security
 | 5 | Stable contract: versioning policy (what is API: MCP tools and their schemas, hooks, webhooks, CLI and configuration), tests that freeze the schemas and fail on an incompatible change, `CHANGELOG.md` and a deprecation rule | Done: [versioning](../versioning.md), `TestContract*` tests (also CLI, configuration, hooks, webhooks, routes and metrics) and the [CHANGELOG](../../CHANGELOG.md) |
 | 6 | Observability (D18): optional, protected `/metrics` (requests, gateway calls, webhook and embedding queues, Code Mode, errors) and `/readyz` | Done: own package in the Prometheus format (no new dependency), required token, `/readyz` checks the database; guide in [self-host](../self-host.md#monitoring) |
 | 7 | Delivery: Helm chart, releases and image signed with cosign keyless with SBOM (D17), and the operations guides (upgrading, backup and restore, rotating `FIREGUILD_SECRET_KEY`, monitoring) and security guide (hardening, what each role sees) | Done: chart in `deploy/helm/fireguild`, image and `SHA256SUMS` signed in CI with SBOM, `fireguild secrets rekey`, [operations](../operations.md) and [security](../security.md) guides |
-| 8 | 1.0.0: final review of the specs (and the translation promised in D3), release checklist and the tag. Publishing the repository and the tag is up to the author | Done: specs and docs in English, README also in Portuguese ([README.pt-BR.md](../../README.pt-BR.md)), [release checklist](../release-checklist.md) |
+| 8 | First release: final review of the specs (and the translation promised in D3), release checklist and the tag. Publishing the repository and the tag is up to the author | Done: specs and docs in English, README also in Portuguese ([README.pt-BR.md](../../README.pt-BR.md)), [release checklist](../release-checklist.md) |
 
-## v1.1: Portuguese
+## v0.9: Portuguese
 
 The panel, the sign-in pages and the CLI in Brazilian Portuguese, with the language chosen by the browser (or the locale, for the CLI) and switched per person in the panel; guides and specs in Portuguese under `docs/pt-BR`. Names that must match the CLI and the docs (roles, kinds, tools, commands) stay in English.
+
+## Until 1.0
+
+Real use: teams running FireGuild in production, and what they learn turned into fixes to the contract while it can still change. 1.0.0 comes when the contract holds.
 
 ## After 1.0
 

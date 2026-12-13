@@ -33,3 +33,7 @@ require (
 	golang.org/x/oauth2 v0.35.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 )
+
+// 1.0.0 and 1.1.0 were published before anyone used FireGuild and were
+// withdrawn: it is in beta (0.x). v1.1.1 only carries the retraction.
+retract [v1.0.0, v1.1.1]

@@ -14,7 +14,7 @@ What to do before tagging a version. The CI publishes everything from the tag (i
 8. **After the CI.** On the release page: binaries, `fireguild-X.Y.Z.tgz`, `fireguild.spdx.json`, `SHA256SUMS` and `SHA256SUMS.sigstore.json` are there. Run the `cosign verify` and `cosign verify-blob` commands from [operations](operations.md#verifying-what-you-install) against the published artifacts. Paste the CHANGELOG section into the release notes.
 9. **Security fixes.** If the release fixes a reported vulnerability, publish the GitHub Security Advisory with it ([SECURITY.md](../SECURITY.md)).
 
-## Before the first public release (1.0.0)
+## Before the first public release
 
 Only once, before the repository is opened:
 
@@ -24,4 +24,4 @@ Only once, before the repository is opened:
 - [x] **Packages:** after the first image build, make `ghcr.io/phmotad/fireguild` public and link it to the repository. Public since 2026-12-08, and anonymous pulls work.
 - [x] **History:** look over the history for secrets and personal data (`git log -p`, a secret scanner) before pushing; the history becomes public.
 - [x] **README:** the links in [README.md](../README.md) and [README.pt-BR.md](../README.pt-BR.md) work on GitHub.
-- [x] **Tag `v1.0.0`** following the steps above (then `v1.1.0`).
+- [x] **First tag** following the steps above: `v1.0.0` and `v1.1.0`, later withdrawn; the line restarts at `v0.9.0` (D19).

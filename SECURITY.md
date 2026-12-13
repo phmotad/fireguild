@@ -7,9 +7,8 @@ team memory, so we take reports seriously and answer them first.
 
 | Version            | Security fixes                         |
 |--------------------|----------------------------------------|
-| latest minor (1.x) | yes                                    |
-| previous minor     | critical and high, for 3 months        |
-| 0.x                | no: upgrade to 1.x                     |
+| latest version     | yes                                    |
+| older 0.x          | no: upgrade to the latest (beta, D19)  |
 
 ## Reporting a vulnerability
 
