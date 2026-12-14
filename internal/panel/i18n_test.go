@@ -49,6 +49,9 @@ func panelTexts(t *testing.T) []string {
 		texts = append(texts, s)
 	}
 	texts = append(texts, weekdays[:]...)
+	for _, w := range editedParts {
+		texts = append(texts, w)
+	}
 	// The labels of database values (format.go).
 	for _, group := range labels {
 		for _, l := range group {
@@ -195,5 +198,16 @@ func TestPagesInPortuguese(t *testing.T) {
 	}
 	if got := w.Header().Get("Content-Language"); got != i18n.Portuguese {
 		t.Errorf("Content-Language %q", got)
+	}
+}
+
+// TestOptionsKeepTheirValue: an <option> without a value submits its text,
+// and its text is translated, so a form in Portuguese sent "30 dias" where
+// the handler wanted "30d". Every option with fixed text needs a value.
+func TestOptionsKeepTheirValue(t *testing.T) {
+	for _, m := range regexp.MustCompile(`<option([^>]*)>([^<{]*[A-Za-z][^<{]*)</option>`).FindAllStringSubmatch(pageSource, -1) {
+		if !strings.Contains(m[1], "value=") {
+			t.Errorf("<option>%s</option> has no value: its translated text would be submitted", m[2])
+		}
 	}
 }

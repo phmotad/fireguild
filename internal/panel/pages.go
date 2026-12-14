@@ -177,7 +177,7 @@ const pageTemplates = `
 <div class="inline"><div><label for="tn">Name</label><input id="tn" name="name" type="text" required placeholder="laptop, ci, pre-commit hook"></div>
 {{if $d.Services}}<div><label for="to">For</label><select id="to" name="owner"><option value="">me ({{.User.ID}})</option>{{range $d.Services}}<option value="{{.UserID}}">{{.UserID}} (service)</option>{{end}}</select></div>{{end}}
 <div><label for="tp">Project</label><select id="tp" name="project"><option value="">any (per folder)</option>{{range $d.Projects}}<option>{{.}}</option>{{end}}</select></div>
-<div><label for="tt">Expires in</label><select id="tt" name="ttl"><option>30d</option><option selected>90d</option><option>365d</option>{{if $d.Services}}<option value="never">never (service accounts only)</option>{{end}}</select></div></div>
+<div><label for="tt">Expires in</label><select id="tt" name="ttl"><option value="30d">30d</option><option value="90d" selected>90d</option><option value="365d">365d</option>{{if $d.Services}}<option value="never">never (service accounts only)</option>{{end}}</select></div></div>
 <label>Permissions</label><div class="inline">{{range $d.Scopes}}<label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:0"><input type="checkbox" name="scope" value="{{.}}"{{if or (eq . "skills:read") (eq . "skills:propose")}} checked{{end}}> {{.}}</label>{{end}}</div>
 <p class="muted" style="margin:8px 0 12px"><code>skills:review</code> lets the agent publish skills; <code>admin</code> lets it change permissions. Grant them on purpose.</p>
 <button class="primary" type="submit">Create token</button></form>
