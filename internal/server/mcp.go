@@ -194,7 +194,7 @@ func (h *Hub) newMCPServer(org *Org, p identity.Principal, profile string) *mcp.
 	if p.HasScope(identity.ScopeSkillsReview) {
 		mcp.AddTool(srv, &mcp.Tool{
 			Name: "skills_review",
-			Description: "Approve or reject a pending skill proposal you are allowed to review. Nobody reviews their own proposal. " +
+			Description: "Approve or reject a pending skill proposal you are allowed to review, your own included. " +
 				"Approving publishes the skill to everyone in its layer.",
 		}, func(_ context.Context, _ *mcp.CallToolRequest, in reviewIn) (*mcp.CallToolResult, *proposals.Proposal, error) {
 			switch in.Decision {

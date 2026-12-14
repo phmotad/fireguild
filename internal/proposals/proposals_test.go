@@ -118,14 +118,11 @@ func TestProjectLayer(t *testing.T) {
 	}
 }
 
-func TestFourEyesAndScopes(t *testing.T) {
+func TestOwnProposalsAndScopes(t *testing.T) {
 	s := newService(t)
 	p, err := s.Propose(carla, "team:mobile", "own-skill", skillMD("own-skill", ""), "")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if _, err := s.Approve(p.ID, carla, ""); !errors.Is(err, ErrForbidden) {
-		t.Fatal("nobody approves their own proposal")
 	}
 	noReview := carla
 	noReview.UserID, noReview.Scopes = "carla2", identity.DefaultScopes
@@ -139,6 +136,14 @@ func TestFourEyesAndScopes(t *testing.T) {
 	}
 	if _, err := s.Approve(p.ID, System{ID: "cli"}, ""); err != nil {
 		t.Fatal(err)
+	}
+	// A maintainer of the layer approves their own proposal.
+	own, err := s.Propose(carla, "team:mobile", "own-other", skillMD("own-other", ""), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Approve(own.ID, carla, ""); err != nil || got.Status != StatusPublished || got.DecidedBy != carla.UserID {
+		t.Fatalf("the layer's maintainer approves their own proposal: %+v %v", got, err)
 	}
 }
 

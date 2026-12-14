@@ -214,11 +214,11 @@ func TestPanelProposalsAndTokens(t *testing.T) {
 	if _, page := bob.get("/panel/o/acme/proposals"); !strings.Contains(page, "release-notes") || !strings.Contains(page, "you can review") {
 		t.Fatal("the team maintainer sees the proposal in the queue")
 	}
-	if code, page := anaWeb.get("/panel/o/acme/proposals/" + prop.ID); code != 200 || strings.Contains(page, "Approve and publish") || !strings.Contains(page, "someone else") {
-		t.Fatal("the author sees the proposal but cannot approve it")
+	if code, page := anaWeb.get("/panel/o/acme/proposals/" + prop.ID); code != 200 || strings.Contains(page, "Approve and publish") || !strings.Contains(page, "do not maintain") {
+		t.Fatal("the author sees the proposal but, not maintaining the team, cannot approve it")
 	}
 	if _, page := anaWeb.post("/panel/o/acme/proposals/"+prop.ID, url.Values{"decision": {"approve"}}); strings.Contains(page, "Decision saved") {
-		t.Fatal("four eyes: ana cannot approve her own proposal")
+		t.Fatal("ana does not maintain team:mobile, so she cannot approve")
 	}
 	if _, page := bob.get("/panel/o/acme/proposals/" + prop.ID); !strings.Contains(page, "List the changes.") {
 		t.Fatal("the proposal page shows the proposed files")

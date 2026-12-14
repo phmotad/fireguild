@@ -29,7 +29,7 @@ A single source of skills per organization, served over MCP to any compatible ag
 | `skills_read` | `uri` | content and manifest |
 | `skills_propose` | `name`, `files[]`, `layer`, `reason` | proposal id and status |
 | `skills_proposals` | `status?` | your proposals and the ones you can review |
-| `skills_review` | `id`, `decision`, `note?` | approves or rejects; needs the `skills:review` scope and never applies to your own proposal (11) |
+| `skills_review` | `id`, `decision`, `note?` | approves or rejects; needs the `skills:review` scope and the right to review the layer, your own proposals included (11) |
 
 The exact input schemas are part of the public contract and frozen by the `TestContract*` tests ([versioning](../versioning.md)).
 
@@ -74,7 +74,7 @@ org (required and default) → team:<slug> → project:<slug> → user:<id>
 - **Proposing** pushes the branch and opens the PR (title `[FireGuild] <skill> in <layer>`, with author, risk, reason and a link to the panel).
 - **Approving** (panel, MCP or CLI) merges through the forge's API, with the expected commit; if the forge refuses (conflict, checks, branch protection), the proposal stays pending with the reason. The reviewer's note becomes a comment on the PR. **Rejecting** closes the PR with the note.
 - **Sync:** every `sync_interval` (2 min by default) and on `fireguild proposals sync`, the hub pulls the remote's `main` (including changes merged straight on the forge) and closes the proposals whose PRs were merged or closed there, with `forge:<login>` as who decided. On Azure, which completes PRs in the background, the proposal stays "merge requested" until the merge shows up on `main`.
-- **Whoever can merge on the forge also publishes.** FireGuild's risk and four-eyes rules apply to what is decided in FireGuild; on the forge, its permissions and branch protection apply. Set up `CODEOWNERS` and required reviews on the skills repository to keep the same policy.
+- **Whoever can merge on the forge also publishes.** FireGuild's risk and review rules apply to what is decided in FireGuild; on the forge, its permissions and branch protection apply. Set up `CODEOWNERS` and required reviews on the skills repository to keep the same policy.
 - **Automatic checks on every proposal:** valid frontmatter, size limits, a secret scan and obvious prompt-injection detection.
 - Publishing changes the digest. Clients that stored an approval for the old version must approve again.
 

@@ -209,8 +209,6 @@ func (pn *Panel) proposalShow(q *req) error {
 	why := ""
 	if p.Status == proposals.StatusPending && !proposals.CanDecide(q.p, p) {
 		switch {
-		case p.Author == q.user.ID:
-			why = q.t("You wrote this proposal, so someone else has to review it.")
 		case p.Risk == skills.RiskHigh && !q.admin():
 			why = q.t("High-risk proposals are reviewed by owners and admins.")
 		default:
