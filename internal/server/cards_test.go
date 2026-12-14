@@ -65,7 +65,7 @@ func TestCards(t *testing.T) {
 	if _, page := bob.post("/panel/o/acme/cards/APP-2", url.Values{"action": {"move"}, "column": {"done"}}); !strings.Contains(page, "APP-2 saved") {
 		t.Fatalf("move in panel: %s", page)
 	}
-	if _, page := bob.get("/panel/o/acme/cards/APP-2"); !strings.Contains(page, "moved") || !strings.Contains(page, "To do → Done") || !strings.Contains(page, "Nothing linked yet") {
+	if _, page := bob.get("/panel/o/acme/cards/APP-2"); !strings.Contains(page, "Moved") || !strings.Contains(page, "To do → Done") || !strings.Contains(page, "Nothing linked yet") {
 		t.Fatalf("card page: %s", page)
 	}
 	if _, err := f.hub.Cards.LinkPR(t.Context(), "acme", cards.PullRequest{Provider: "github", Key: "github|github.com/acme/app|9", Number: 9,

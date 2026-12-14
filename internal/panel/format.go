@@ -26,6 +26,8 @@ var labels = map[string]map[string]string{
 		"running": "Running", "skipped": "Skipped", "ok": "OK", "denied": "Denied", "needs_approval": "Needs approval", "no_account": "No account",
 		"tool_error": "Tool error", "open": "Open", "superseded": "Superseded", "applied": "Applied", "undone": "Undone"},
 	"risk":       {"low": "Low", "medium": "Medium", "high": "High"},
+	"activity":   {"created": "Created", "moved": "Moved", "archived": "Archived", "restored": "Restored", "assigned": "Assigned", "unassigned": "Unassigned", "edited": "Edited", "labeled": "Labels changed", "linked": "Linked", "session": "Agent session"},
+	"provider":   {"github": "GitHub", "gitlab": "GitLab", "azure": "Azure DevOps"},
 	"state":      {"open": "Open", "closed": "Closed", "merged": "Merged", "new": "New", "changed": "Changed", "unchanged": "Unchanged", "unavailable": "Unavailable", "draft": "Draft"},
 	"mode":       {"full": "Full", "summary": "Summary", "private": "Private"},
 	"visibility": {"internal": "Internal", "private": "Private", "org": "Organization", "team": "Team"},
@@ -132,11 +134,12 @@ func (c clock) money(f float64) string {
 func localFuncs(lang string, loc *time.Location) template.FuncMap {
 	c := clock{lang: lang, loc: loc, now: time.Now}
 	return template.FuncMap{
-		"date":  c.date,
-		"day":   c.day,
-		"ago":   c.ago,
-		"money": c.money,
-		"label": func(group, value string) string { return i18n.T(lang, labelText(group, value)) },
+		"date":       c.date,
+		"day":        c.day,
+		"ago":        c.ago,
+		"money":      c.money,
+		"label":      func(group, value string) string { return i18n.T(lang, labelText(group, value)) },
+		"cardDetail": func(action, detail string) string { return cardDetail(lang, action, detail) },
 	}
 }
 
@@ -163,4 +166,20 @@ func pagesFor(lang, zone string) *template.Template {
 	t := template.Must(base.Clone()).Funcs(localFuncs(lang, loc))
 	actual, _ := localPages.LoadOrStore(key, t)
 	return actual.(*template.Template)
+}
+
+// cardDetail translates the column names in a card's activity: "in To do"
+// when it was created, "To do → Done" when it moved.
+func cardDetail(lang, action, detail string) string {
+	switch action {
+	case "created":
+		if col, ok := strings.CutPrefix(detail, "in "); ok {
+			return i18n.T(lang, "in %s", i18n.T(lang, col))
+		}
+	case "moved":
+		if from, to, ok := strings.Cut(detail, " → "); ok {
+			return i18n.T(lang, from) + " → " + i18n.T(lang, to)
+		}
+	}
+	return detail
 }

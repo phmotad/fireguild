@@ -105,7 +105,7 @@ func (pn *Panel) curationPage(q *req) error {
 	}
 	slices.Sort(projects)
 	data := map[string]any{"Views": views, "Status": status, "Kind": f.Kind, "Risk": f.Risk, "Project": f.Project, "Projects": projects,
-		"Late": late, "Batch": batch, "Schedule": pn.Curation.Schedule(), "Week": pn.Curation.ThisWeek(),
+		"Late": late, "Batch": batch, "Schedule": q.schedule(), "Week": pn.Curation.ThisWeek(),
 		"Kinds":     []string{curate.KindMerge, curate.KindContradiction, curate.KindStaleCode, curate.KindAged, curate.KindPromote},
 		"StaleDays": int(curate.StaleAfter.Hours() / 24)}
 	if q.admin() {
@@ -229,4 +229,16 @@ func wait(lang string, d time.Duration) string {
 	default:
 		return i18n.T(lang, "%.0f days", days)
 	}
+}
+
+// weekdays name the days of the week in English; the catalog translates them.
+var weekdays = [...]string{"Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"}
+
+// schedule says when the weekly curation runs, in the person's language.
+func (q *req) schedule() string {
+	day, hour, on := q.pn.Curation.When()
+	if !on {
+		return ""
+	}
+	return q.t("%s after %d:00", q.t(weekdays[day]), hour)
 }

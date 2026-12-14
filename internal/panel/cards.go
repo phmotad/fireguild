@@ -44,7 +44,7 @@ func (pn *Panel) cardsPage(q *req) error {
 	project := q.cardsProject(v.Get("project"))
 	data := map[string]any{"Projects": q.projects(), "Project": project}
 	if project == "" {
-		return q.render("cards", "Cards", "cards", data)
+		return q.render("cards", "Board", "cards", data)
 	}
 	cols, err := pn.Cards.Columns(ctx, q.p, project)
 	if err != nil {
@@ -89,7 +89,7 @@ func (pn *Panel) cardsPage(q *req) error {
 	if v.Get("fragment") == "board" {
 		return q.renderPart("board", data)
 	}
-	return q.render("cards", "Cards · "+project, "cards", data)
+	return q.render("cards", "Board", "cards", data)
 }
 
 func (pn *Panel) cardsAction(q *req) error {

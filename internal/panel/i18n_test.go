@@ -13,7 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/phmotad/fireguild/internal/gitevents"
 	"github.com/phmotad/fireguild/internal/i18n"
+	"github.com/phmotad/fireguild/internal/llm"
 )
 
 // panelTexts lists every English text the panel shows: the visible text
@@ -32,6 +34,17 @@ func panelTexts(t *testing.T) []string {
 	for _, m := range regexp.MustCompile(`list5 \. "[^"]*" "[^"]*" "[^"]*" "([^"]+)"`).FindAllStringSubmatch(pageSource, -1) {
 		texts = append(texts, m[1])
 	}
+	// Texts other packages give the panel to show.
+	for _, p := range llm.Presets {
+		texts = append(texts, p.Label)
+	}
+	for _, t := range llm.Tasks {
+		texts = append(texts, t.Label)
+	}
+	for _, s := range gitevents.Setup {
+		texts = append(texts, s)
+	}
+	texts = append(texts, weekdays[:]...)
 	// The labels of database values (format.go).
 	for _, group := range labels {
 		for _, l := range group {

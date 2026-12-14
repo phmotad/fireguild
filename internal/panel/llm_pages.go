@@ -15,7 +15,7 @@ const llmTemplates = `
 {{if not .Shared}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="remove"><input type="hidden" name="name" value="{{.Name}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>
 {{else}}<tr><td colspan="6" class="muted">No providers yet. Add one below.</td></tr>{{end}}</table></div>
 <form class="card" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="provider">
-<div class="inline"><div><label for="pp">Provider</label><select id="pp" name="preset">{{range $d.Presets}}<option value="{{.Name}}">{{.Label}}</option>{{end}}</select></div>
+<div class="inline"><div><label for="pp">Provider</label><select id="pp" name="preset">{{range $d.Presets}}<option value="{{.Name}}">{{T .Label}}</option>{{end}}</select></div>
 <div><label for="pn">Name</label><input id="pn" name="name" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="openrouter"></div>
 <div><label for="pu">Address (optional for the known ones)</label><input id="pu" name="base_url" type="text" placeholder="http://ollama:11434/v1"></div></div>
 <div class="inline"><div><label for="pk">API key (stored sealed; leave empty to keep the current one)</label><input id="pk" name="key" type="password" autocomplete="off"{{if not $d.Secrets}} disabled placeholder="needs FIREGUILD_SECRET_KEY on the server"{{end}}></div>
@@ -25,7 +25,7 @@ const llmTemplates = `
 
 <h2>Models of each task</h2><p class="muted">First choice first: when a call fails, the next model answers. Prices (US$ per million tokens) count the cost of providers that do not report it; OpenRouter reports its own.</p>
 {{range $d.Tasks}}{{$task := .}}<form class="card" method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="route"><input type="hidden" name="task" value="{{.Name}}">
-<h3 style="margin:0 0 4px;font-size:15px">{{.Label}} <code>{{.Name}}</code></h3>
+<h3 style="margin:0 0 4px;font-size:15px">{{T .Label}} <code>{{.Name}}</code></h3>
 {{if .Inherited}}<p class="muted" style="margin:0 0 8px">Using the server's default: {{range $i, $t := .Targets}}{{if $i}}, then {{end}}{{$t.Provider}} · {{$t.Model}}{{end}}.</p>{{else if not .Targets}}<p class="muted" style="margin:0 0 8px">No model: this task is off.</p>{{end}}
 {{range $i, $t := .Rows}}<div class="inline" style="margin-bottom:6px"><div style="flex:0 0 24px;min-width:0" class="muted">{{inc $i}}.</div>
 <div><select name="provider_{{$i}}" aria-label="Provider {{inc $i}}"><option value="">—</option>{{range $d.Providers}}<option{{if eq .Name $t.Provider}} selected{{end}}>{{.Name}}</option>{{end}}</select></div>

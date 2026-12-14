@@ -130,6 +130,12 @@ func (s *Service) Schedule() string {
 	return fmt.Sprintf("%ss after %d:00", s.weekday, s.hour)
 }
 
+// When says the weekday and hour of the weekly run; on is false when it is
+// turned off.
+func (s *Service) When() (day time.Weekday, hour int, on bool) {
+	return s.weekday, s.hour, !s.off
+}
+
 // Week is the ISO week a time falls in, such as 2026-W49.
 func Week(t time.Time) string {
 	y, w := t.ISOWeek()
