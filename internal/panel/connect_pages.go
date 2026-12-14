@@ -82,7 +82,7 @@ const connectTemplates = `
 {{else}}<form method="post" action="{{$to}}">{{template "csrf" .CSRF}}<input type="hidden" name="back" value="{{.Back}}"><button class="small primary" type="submit" name="action" value="connect">Connect my account</button></form>{{end}}
 {{else if eq $c.Auth "user_key"}}{{if .A}}{{template "accountState" .A}}{{end}}
 <form method="post" action="{{$to}}" class="inline" style="gap:6px">{{template "csrf" .CSRF}}<input type="hidden" name="back" value="{{.Back}}">
-<div><input name="key" type="password" autocomplete="off" placeholder="{{if .A}}a new key{{else}}your key or token{{end}}" aria-label="Your key for {{$c.Name}}"></div><button class="small" type="submit" name="action" value="key">Save</button>
+<div><input name="key" type="password" autocomplete="off" placeholder="{{if .A}}{{T "a new key"}}{{else}}{{T "your key or token"}}{{end}}" aria-label="{{T "Your key for %s" $c.Name}}"></div><button class="small" type="submit" name="action" value="key">Save</button>
 {{if .A}}<button class="small danger" type="submit" name="action" value="disconnect">Remove</button>{{end}}</form>
 {{else if eq $c.Auth "org"}}<span class="muted">the organization's</span>{{else}}<span class="muted">none needed</span>{{end}}{{end}}
 
@@ -91,7 +91,7 @@ const connectTemplates = `
 {{define "calls"}}{{if .}}<div class="scroll"><table><tr><th>When</th><th>Who</th><th>Tool</th><th>Result</th><th>Time</th><th>Client · project</th></tr>
 {{range .}}<tr><td>{{date .At}}</td><td>{{.User}}</td><td><code>{{.Connector}}__{{.Tool}}</code>{{if eq .Credential "org"}} <span class="muted">as the organization</span>{{else if or (eq .Credential "user") (eq .Credential "user_key")}} <span class="muted">as {{.User}}</span>{{end}}</td>
 <td>{{if eq .Status "ok"}}<span class="badge ok">ok</span>{{else if eq .Status "tool_error"}}<span class="badge medium">tool error</span>{{else if eq .Status "denied"}}<span class="badge">denied</span>{{else if eq .Status "no_account"}}<span class="badge">no account</span>{{else if eq .Status "needs_approval"}}<span class="badge">waiting for approval</span>{{else if eq .Status "declined"}}<span class="badge">declined</span>{{else}}<span class="badge high" title="{{.Error}}">failed</span>{{end}}
-{{if .Approval}} <span class="muted">approved in {{if eq .Approval "client"}}the client{{else}}the panel{{end}}</span>{{end}}{{if .RunID}} <span class="muted" title="run {{.RunID}}">from code</span>{{end}}</td><td>{{.Duration}} ms</td><td class="muted">{{.Client}}{{if .Project}} · {{.Project}}{{end}}</td></tr>
+{{if .Approval}} <span class="muted">approved in {{if eq .Approval "client"}}the client{{else}}the panel{{end}}</span>{{end}}{{if .RunID}} <span class="muted" title="{{T "run %s" .RunID}}">from code</span>{{end}}</td><td>{{.Duration}} ms</td><td class="muted">{{.Client}}{{if .Project}} · {{.Project}}{{end}}</td></tr>
 {{if .Error}}<tr><td></td><td colspan="5" class="muted">{{.Error}}</td></tr>{{end}}{{end}}</table></div>
 <p class="muted">The arguments are not kept, only their fingerprint (SHA-256), to tell repeated calls apart.</p>
 {{else}}<div class="card muted">No calls yet.</div>{{end}}{{end}}
@@ -112,7 +112,7 @@ const connectTemplates = `
 <h2>Tools</h2>
 <form method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="tools">
 <div class="scroll"><table><tr><th style="width:150px">Policy</th><th>Tool agents see</th><th>What it does</th></tr>
-{{range $d.Tools}}{{$on := and .Enabled (not .Changed)}}<tr{{if .Changed}} class="late"{{end}}><td>{{if .Gone}}<span class="muted">gone</span>{{else}}<select name="policy:{{.Name}}" aria-label="Policy of {{.Name}}">
+{{range $d.Tools}}{{$on := and .Enabled (not .Changed)}}<tr{{if .Changed}} class="late"{{end}}><td>{{if .Gone}}<span class="muted">gone</span>{{else}}<select name="policy:{{.Name}}" aria-label="{{T "Policy of %s" .Name}}">
 <option value="off"{{if not $on}} selected{{end}}>Off</option><option value="allow"{{if and $on (eq .Policy "allow")}} selected{{end}}>On</option><option value="approve"{{if and $on (eq .Policy "approve")}} selected{{end}}>On, asks first</option></select>{{end}}</td>
 <td><code>{{.FullName}}</code>{{if .ReadOnly}} <span class="badge ok">read-only</span>{{end}}{{if .Changed}} <span class="badge high">changed</span>{{end}}{{if .Gone}} <span class="badge">gone</span>{{end}}</td>
 <td class="muted">{{if .Changed}}<strong>The server changed this tool since it was approved; it is held until you enable it again. Read its description first.</strong><br>{{end}}{{.Description}}</td></tr>
@@ -143,7 +143,7 @@ const connectTemplates = `
 <div class="inline" style="margin-top:10px">
 <form method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="{{if $c.Disabled}}on{{else}}off{{end}}"><button type="submit">{{if $c.Disabled}}Turn on{{else}}Turn off{{end}}</button></form>
 {{if $d.Editable}}<form method="post" class="inline" style="flex:2">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="remove">
-<div><input name="confirm" type="text" placeholder="type {{$c.Slug}} to remove" aria-label="Type the connector's name to remove it"></div><button class="danger" type="submit">Remove</button></form>{{end}}</div>
+<div><input name="confirm" type="text" placeholder="{{T "type %s to remove" $c.Slug}}" aria-label="Type the connector's name to remove it"></div><button class="danger" type="submit">Remove</button></form>{{end}}</div>
 
 <h2>Calls</h2>{{template "calls" $d.Calls}}
 {{template "foot"}}{{end}}

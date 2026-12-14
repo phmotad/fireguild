@@ -34,6 +34,10 @@ func panelTexts(t *testing.T) []string {
 	for _, m := range regexp.MustCompile(`list5 \. "[^"]*" "[^"]*" "[^"]*" "([^"]+)"`).FindAllStringSubmatch(pageSource, -1) {
 		texts = append(texts, m[1])
 	}
+	// Literal texts given to T in the templates: {{T "Role of %s" .ID}}.
+	for _, m := range regexp.MustCompile(`\{\{T "([^"]+)"`).FindAllStringSubmatch(pageSource, -1) {
+		texts = append(texts, m[1])
+	}
 	// Texts other packages give the panel to show.
 	for _, p := range llm.Presets {
 		texts = append(texts, p.Label)

@@ -25,7 +25,7 @@ const sessionsTemplates = `
 <select name="mode" aria-label="Organization visibility">{{range $d.Modes}}<option value="{{.}}"{{if eq . $d.OrgMode}} selected{{end}}>{{label "mode" .}}</option>{{end}}</select><button class="small" type="submit">Save</button></form>{{end}}</td></tr>
 {{range $d.Visibility}}<tr><td>{{.Project}}</td><td><span class="badge">{{label "mode" .Mode}}</span>{{if not .Own}} <span class="muted">from the organization</span>{{end}}</td>
 <td>{{if .CanChange}}<form method="post" class="inline">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="visibility"><input type="hidden" name="project" value="{{.Project}}">
-<select name="mode" aria-label="Visibility of {{.Project}}"><option value=""{{if not .Own}} selected{{end}}>as the organization</option>{{$m := .Mode}}{{$own := .Own}}{{range $d.Modes}}<option value="{{.}}"{{if and $own (eq . $m)}} selected{{end}}>{{label "mode" .}}</option>{{end}}</select><button class="small" type="submit">Save</button></form>{{end}}</td></tr>{{end}}</table></div>{{end}}
+<select name="mode" aria-label="{{T "Visibility of %s" .Project}}"><option value=""{{if not .Own}} selected{{end}}>as the organization</option>{{$m := .Mode}}{{$own := .Own}}{{range $d.Modes}}<option value="{{.}}"{{if and $own (eq . $m)}} selected{{end}}>{{label "mode" .}}</option>{{end}}</select><button class="small" type="submit">Save</button></form>{{end}}</td></tr>{{end}}</table></div>{{end}}
 {{template "foot"}}{{end}}
 
 {{define "session"}}{{template "head" .}}{{$d := .D}}{{$s := $d.S}}
@@ -36,8 +36,8 @@ const sessionsTemplates = `
 {{else if $d.Mine}}<p><a href="{{$d.Self}}?view=team">See it as others do</a></p>
 {{else if eq $s.View "summary"}}<div class="card muted">Project {{$s.Project}} shows a summary of sessions: no prompts or commands.</div>{{end}}
 {{if or $s.Cards $d.S.Branch}}<p>{{if $s.Branch}}Branch <code>{{$s.Branch}}</code>{{end}}{{if $s.Cards}} · cards {{range $s.Cards}}<a href="/panel/o/{{$.Org}}/cards/{{.}}">{{.}}</a> {{end}}{{end}}</p>{{end}}
-{{if $s.PRs}}<h2>Pull requests</h2><ul>{{range $s.PRs}}<li>{{.Card}}: {{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}} <span class="badge{{if eq .State "merged"}} ok{{end}}">{{label "state" .State}}</span></li>{{end}}</ul>{{end}}
-<h2>Files changed</h2>{{if $s.Files}}<ul>{{range $s.Files}}<li><code>{{.}}</code></li>{{end}}</ul>{{else}}<p class="muted">None.</p>{{end}}
+{{if $s.PRs}}<h2>Pull requests</h2><div class="card rows"><div class="list">{{range $s.PRs}}<div><span class="ico">{{icon "git"}}</span><span class="txt"><strong>{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}</strong><span>{{.Card}}</span></span><span class="badge{{if eq .State "merged"}} ok{{end}}">{{label "state" .State}}</span></div>{{end}}</div></div>{{end}}
+<h2>Files changed</h2>{{if $s.Files}}<div class="card rows"><div class="list">{{range $s.Files}}<div><code>{{.}}</code></div>{{end}}</div></div>{{else}}<p class="muted">None.</p>{{end}}
 {{if $s.Tools}}<p class="muted">Tools: {{join $s.Tools ", "}}{{if $s.Failures}} · {{$s.Failures}} failed calls{{end}}</p>{{end}}
 {{if $s.Timeline}}<h2>Timeline</h2>
 <table class="timeline"><tr><th>When</th><th>What</th><th></th></tr>{{range $s.Timeline}}<tr><td class="muted">{{date .At}}</td>

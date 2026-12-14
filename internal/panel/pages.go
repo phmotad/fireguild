@@ -85,9 +85,9 @@ const pageTemplates = `
 {{template "orgtabs" .}}
 <h1>Members</h1><p class="lead">People and service accounts of the organization.</p>
 <div class="scroll"><table><tr><th>Account</th><th>Kind</th><th>Role</th><th>Teams</th><th></th></tr>
-{{range $d.Rows}}{{$m := .M}}<tr><td>{{$m.UserID}}{{if $m.Name}} <span class="muted">{{$m.Name}}</span>{{end}}{{if .Me}} <span class="muted">(you)</span>{{end}}</td><td>{{label "kind" $m.Kind}}</td>
+{{range $d.Rows}}{{$m := .M}}<tr><td>{{template "who" (who $m.UserID $m.Name)}}{{if .Me}} <span class="muted">(you)</span>{{end}}</td><td>{{label "kind" $m.Kind}}</td>
 <td>{{if and .CanEdit (not .Me)}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="role"><input type="hidden" name="user" value="{{$m.UserID}}">
-<select name="role" aria-label="Role of {{$m.UserID}}">{{range $d.Roles}}<option value="{{.}}"{{if eq . $m.Role}} selected{{end}}>{{label "role" .}}</option>{{end}}</select> <button class="small" type="submit">Save</button></form>{{else}}<span class="badge">{{label "role" $m.Role}}</span>{{end}}</td>
+<select name="role" aria-label="{{T "Role of %s" $m.UserID}}">{{range $d.Roles}}<option value="{{.}}"{{if eq . $m.Role}} selected{{end}}>{{label "role" .}}</option>{{end}}</select> <button class="small" type="submit">Save</button></form>{{else}}<span class="badge">{{label "role" $m.Role}}</span>{{end}}</td>
 <td class="muted">{{range $i, $t := keys $m.Teams}}{{if $i}}, {{end}}{{$t}}{{end}}</td>
 <td>{{if and .CanEdit (not .Me)}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="remove"><input type="hidden" name="user" value="{{$m.UserID}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{end}}</table></div>
 {{if .Admin}}
@@ -133,7 +133,7 @@ const pageTemplates = `
 {{define "projects"}}{{template "head" .}}{{$d := .D}}
 <h1>Projects</h1><p class="lead">The projects you can work in. Agents find the project from the folder's git remote.</p>
 {{if $d.Rows}}<div class="scroll"><table><tr><th>Project</th><th>Visibility</th><th>Repositories</th><th>Your role</th></tr>
-{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/projects/{{.P.Slug}}">{{.P.Slug}}</a>{{if .P.Name}} <span class="muted">{{.P.Name}}</span>{{end}}</td><td>{{label "visibility" .P.Visibility}}</td><td class="muted">{{range $i, $r := .P.Repos}}{{if $i}}<br>{{end}}{{$r}}{{end}}</td><td><span class="badge">{{label "role" .MyRole}}</span></td></tr>{{end}}</table></div>
+{{range $d.Rows}}<tr><td><a class="named" href="/panel/o/{{$.Org}}/projects/{{.P.Slug}}"><strong>{{if .P.Name}}{{.P.Name}}{{else}}{{.P.Slug}}{{end}}</strong>{{if and .P.Name (ne .P.Name .P.Slug)}}<small>{{.P.Slug}}</small>{{end}}</a></td><td>{{label "visibility" .P.Visibility}}</td><td class="muted">{{range $i, $r := .P.Repos}}{{if $i}}<br>{{end}}{{$r}}{{end}}</td><td><span class="badge">{{label "role" .MyRole}}</span></td></tr>{{end}}</table></div>
 {{else}}<div class="card muted">No projects you can see.</div>{{end}}
 {{if .Admin}}<h2>New project</h2><form class="card" method="post">{{template "csrf" .CSRF}}
 <div class="inline"><div><label for="ps">Slug</label><input id="ps" name="project" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="site"></div>
@@ -210,7 +210,7 @@ const pageTemplates = `
 <button class="primary" type="submit">Create organization</button></form>
 <h2>Accounts</h2>
 <div class="scroll"><table><tr><th>Account</th><th>Kind</th><th>E-mail</th><th>State</th><th></th></tr>
-{{range $d.Users}}<tr><td>{{.ID}}{{if .Name}} <span class="muted">{{.Name}}</span>{{end}}{{if .Superadmin}} <span class="badge">superadmin</span>{{end}}</td><td>{{label "kind" .Kind}}</td><td class="muted">{{.Email}}</td><td>{{if .Disabled}}<span class="badge high">disabled</span>{{else}}active{{end}}</td>
+{{range $d.Users}}<tr><td>{{template "who" (who .ID .Name)}}{{if .Superadmin}} <span class="badge">Superadmin</span>{{end}}</td><td>{{label "kind" .Kind}}</td><td class="muted">{{.Email}}</td><td>{{if .Disabled}}<span class="badge high">disabled</span>{{else}}active{{end}}</td>
 <td>{{if ne .ID $.User.ID}}<form method="post" action="/panel/instance/users/{{.ID}}">{{template "csrf" $.CSRF}}{{if .Disabled}}<button class="small" name="action" value="enable">Enable</button>{{else}}<button class="small danger" name="action" value="disable">Disable</button>{{end}}</form>{{end}}
 {{if eq .Kind "person"}}<form method="post" action="/panel/instance/users/{{.ID}}">{{template "csrf" $.CSRF}}<button class="small" name="action" value="invite">New password link</button></form>{{end}}</td></tr>{{end}}</table></div>
 <form class="card inline" method="post" action="/panel/instance/users" style="margin-top:10px">{{template "csrf" .CSRF}}

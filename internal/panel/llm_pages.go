@@ -28,10 +28,10 @@ const llmTemplates = `
 <h3 style="margin:0 0 4px;font-size:15px">{{T .Label}} <code>{{.Name}}</code></h3>
 {{if .Inherited}}<p class="muted" style="margin:0 0 8px">Using the server's default: {{range $i, $t := .Targets}}{{if $i}}, then {{end}}{{$t.Provider}} · {{$t.Model}}{{end}}.</p>{{else if not .Targets}}<p class="muted" style="margin:0 0 8px">No model: this task is off.</p>{{end}}
 {{range $i, $t := .Rows}}<div class="inline" style="margin-bottom:6px"><div style="flex:0 0 24px;min-width:0" class="muted">{{inc $i}}.</div>
-<div><select name="provider_{{$i}}" aria-label="Provider {{inc $i}}"><option value="">—</option>{{range $d.Providers}}<option{{if eq .Name $t.Provider}} selected{{end}}>{{.Name}}</option>{{end}}</select></div>
-<div style="flex:2"><input type="text" name="model_{{$i}}" value="{{$t.Model}}" placeholder="model, like llama3.1:8b" aria-label="Model {{inc $i}}"></div>
-<div><input type="text" name="in_{{$i}}" value="{{if $t.PriceIn}}{{$t.PriceIn}}{{end}}" placeholder="in US$/M" aria-label="Input price {{inc $i}}"></div>
-<div><input type="text" name="out_{{$i}}" value="{{if $t.PriceOut}}{{$t.PriceOut}}{{end}}" placeholder="out US$/M" aria-label="Output price {{inc $i}}"></div></div>{{end}}
+<div><select name="provider_{{$i}}" aria-label="{{T "Provider %d" (inc $i)}}"><option value="">—</option>{{range $d.Providers}}<option{{if eq .Name $t.Provider}} selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+<div style="flex:2"><input type="text" name="model_{{$i}}" value="{{$t.Model}}" placeholder="model, like llama3.1:8b" aria-label="{{T "Model %d" (inc $i)}}"></div>
+<div><input type="text" name="in_{{$i}}" value="{{if $t.PriceIn}}{{$t.PriceIn}}{{end}}" placeholder="in US$/M" aria-label="{{T "Input price %d" (inc $i)}}"></div>
+<div><input type="text" name="out_{{$i}}" value="{{if $t.PriceOut}}{{$t.PriceOut}}{{end}}" placeholder="out US$/M" aria-label="{{T "Output price %d" (inc $i)}}"></div></div>{{end}}
 <div class="inline" style="margin-top:8px"><label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:0;flex:1"><input type="checkbox" name="default"> Clear and use the server's default</label><button type="submit">Save</button></div></form>{{end}}
 
 <h2>Policy</h2>

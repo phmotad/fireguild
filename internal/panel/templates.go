@@ -45,14 +45,20 @@ var funcs = template.FuncMap{
 	"icon":       icon,
 	"brand":      func() template.HTML { return brandMark },
 	"initials":   initials,
-	"list5":      list5,
-	"pct":        func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
-	"num":        func(f float64) string { return fmt.Sprintf("%.2f", f) },
-	"words":      func(s string) string { return strings.ReplaceAll(s, "_", " ") },
-	"delta":      func(a, b float64) string { return fmt.Sprintf("%+.2f", a-b) },
-	"money":      func(f float64) string { return fmt.Sprintf("%.2f", f) },
-	"inc":        func(i int) int { return i + 1 },
-	"plain":      func(s string) string { return strings.ReplaceAll(s, "**", "") },
+	"who": func(id, name string) map[string]string {
+		if name == "" {
+			name = id
+		}
+		return map[string]string{"ID": id, "Label": name}
+	},
+	"list5": list5,
+	"pct":   func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
+	"num":   func(f float64) string { return fmt.Sprintf("%.2f", f) },
+	"words": func(s string) string { return strings.ReplaceAll(s, "_", " ") },
+	"delta": func(a, b float64) string { return fmt.Sprintf("%+.2f", a-b) },
+	"money": func(f float64) string { return fmt.Sprintf("%.2f", f) },
+	"inc":   func(i int) int { return i + 1 },
+	"plain": func(s string) string { return strings.ReplaceAll(s, "**", "") },
 	"ranks": func(m map[string]int) string {
 		var parts []string
 		for _, l := range []string{"text", "vector", "graph"} {

@@ -1181,3 +1181,17 @@ Moved ⇒ Movido
 Restored ⇒ Restaurado
 Unassigned ⇒ Sem responsável
 in %s ⇒ em %s
+a new key ⇒ uma chave nova
+your key or token ⇒ sua chave ou token
+Your key for %s ⇒ Sua chave para %s
+run %s ⇒ execução %s
+Policy of %s ⇒ Política de %s
+type %s to remove ⇒ digite %s para remover
+Select proposal %d ⇒ Selecionar proposta %d
+Provider %d ⇒ Provedor %d
+Model %d ⇒ Modelo %d
+Input price %d ⇒ Preço de entrada %d
+Output price %d ⇒ Preço de saída %d
+Role of %s ⇒ Papel de %s
+Visibility of %s ⇒ Visibilidade de %s
+Week of %s to %s ⇒ Semana de %s a %s
