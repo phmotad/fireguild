@@ -211,3 +211,24 @@ func TestOptionsKeepTheirValue(t *testing.T) {
 		}
 	}
 }
+
+// TestTranslatorSeesEveryAttribute: the translator follows the markup to
+// find attribute values, and markup it misreads (an attribute that starts as
+// text and ends in an action) made it skip the attributes after it, which
+// then showed in English. Every literal placeholder, title, aria-label and
+// alt must reach it.
+func TestTranslatorSeesEveryAttribute(t *testing.T) {
+	texts, err := i18n.Texts("panel", pageSource, funcs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, s := range texts {
+		seen[s] = true
+	}
+	for _, m := range regexp.MustCompile(`\b(?:placeholder|title|aria-label|alt)="([^"{}]*[A-Za-z][^"{}]*)"`).FindAllStringSubmatch(pageSource, -1) {
+		if !seen[strings.TrimSpace(m[1])] {
+			t.Errorf("the translator does not see %q", m[1])
+		}
+	}
+}

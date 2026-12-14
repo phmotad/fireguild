@@ -51,7 +51,7 @@ const pageTemplates = `
 <div class="card"><p>Layer <strong>{{label "layer" $d.Layer}}</strong>{{if $s.Front.Owner}} · owner {{$s.Front.Owner}}{{end}}{{if $s.Front.Risk}} · risk <span class="badge {{$s.Front.Risk}}">{{$s.Front.Risk}}</span>{{end}}{{if $s.Front.Required}} · <span class="badge">required</span>{{end}}{{if $s.Front.Tags}} · tags {{join $s.Front.Tags ", "}}{{end}}</p>
 <p class="muted" style="margin:0">URI <code>{{$d.URI}}</code></p></div>
 <div class="tabs">{{range $s.Files}}<a href="/panel/o/{{$.Org}}/skill?layer={{$d.Layer}}&name={{$s.Name}}{{if ne .Path "SKILL.md"}}&file={{.Path}}{{end}}" {{if or (eq .Path $d.File) (and (eq .Path "SKILL.md") (eq $d.File ""))}}class="on"{{end}}>{{.Path}}</a>{{end}}</div>
-{{if or (eq $d.File "") (eq $d.File "SKILL.md")}}<pre>{{$s.Body}}</pre>{{else if $d.Binary}}<div class="card muted">Binary file, not shown.</div>{{else}}<pre>{{$d.Content}}</pre>{{end}}
+{{if or (eq $d.File "") (eq $d.File "SKILL.md")}}<div class="card">{{markdown $s.Body}}</div>{{else if $d.Binary}}<div class="card muted">Binary file, not shown.</div>{{else}}<pre>{{$d.Content}}</pre>{{end}}
 {{template "foot"}}{{end}}
 
 {{define "proposals"}}{{template "head" .}}{{$d := .D}}

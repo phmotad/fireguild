@@ -46,7 +46,7 @@ const cardsTemplates = `
 <p class="muted"><a href="/panel/o/{{.Org}}/cards?project={{$c.Project}}">Board</a> / {{$c.Project}}</p>
 <h1><span class="muted">{{$c.Ref}}</span> {{$c.Title}} {{if $c.Archived}}<span class="badge">archived</span>{{end}}</h1>
 <p class="lead">{{T $c.Column}}{{if $c.Done}} <span class="badge ok">done</span>{{end}} · {{if $c.Assignee}}assigned to {{$c.Assignee}}{{else}}nobody assigned{{end}}{{range $c.Labels}} <span class="badge">{{.}}</span>{{end}} · created by {{$c.CreatedBy}} {{date $c.CreatedAt}}{{if $c.ExternalID}} · {{$c.ExternalID}}{{end}}</p>
-{{if $c.Body}}<div class="card" style="white-space:pre-wrap">{{$c.Body}}</div>{{end}}
+{{if $c.Body}}<div class="card">{{markdown $c.Body}}</div>{{end}}
 {{if $c.Links}}<h2>Linked</h2>
 <div class="scroll"><table><tr><th>What</th><th></th><th>Who</th><th>Last</th></tr>{{range $c.Links}}<tr><td>{{if eq .Kind "pr"}}pull request{{else}}{{label "kind" .Kind}}{{end}}{{if .State}} <span class="badge{{if eq .State "merged"}} ok{{end}}">{{label "state" .State}}</span>{{end}}</td>
 <td>{{if eq .Kind "pr"}}{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{else if eq .Kind "session"}}<a href="/panel/o/{{$.Org}}/sessions/{{pathesc .Actor}}/{{pathesc .Key}}">{{.Title}}</a>{{else}}<code>{{.Key}}</code>{{end}}{{if .Repo}} <span class="muted">{{.Repo}}</span>{{end}}</td>

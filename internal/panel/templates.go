@@ -45,6 +45,10 @@ var funcs = template.FuncMap{
 	"icon":       icon,
 	"brand":      func() template.HTML { return brandMark },
 	"initials":   initials,
+	"scriptTag": func() template.HTML {
+		return template.HTML(`<script src="/panel/static/panel.js?v=` + panelJSVersion + `" defer></script>`)
+	},
+	"markdown": markdown,
 	"who": func(id, name string) map[string]string {
 		if name == "" {
 			name = id
