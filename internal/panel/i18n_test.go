@@ -232,3 +232,13 @@ func TestTranslatorSeesEveryAttribute(t *testing.T) {
 		}
 	}
 }
+
+// A status names one item ("Arquivado"), and the memory filter tabs use the
+// same words, so the catalog's single translation of each fits both.
+func TestStatusLabelsAreSingular(t *testing.T) {
+	for value, want := range map[string]string{"active": "Ativo", "draft": "Rascunho", "archived": "Arquivado"} {
+		if got := labelIn("pt-BR", "status", value); got != want {
+			t.Errorf("status %s in pt-BR: %q, want %q", value, got, want)
+		}
+	}
+}
