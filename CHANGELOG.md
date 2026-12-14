@@ -6,6 +6,24 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-14
+
+### Added
+
+- **Markdown in the panel.** Card details, memory and a skill's `SKILL.md` render as markdown (GitHub flavor: task lists, tables, links). Raw HTML is dropped and dangerous link schemes (`javascript:`, `data:`) lose their address; links open in a new tab. Proposals still show the source, which is what a reviewer approves.
+
+### Changed
+
+- **Own skill proposals.** Whoever may review a layer (`skills:review` and maintaining the layer; owners and admins for high risk) may approve their own proposal to it. Before, nobody could, so the only maintainer of a layer, or an organization of one person, could never publish a skill it proposed. The audit log still records who proposed and who decided; a team that wants a second reviewer sets it on the forge (`CODEOWNERS` and required reviews).
+- The people page, a person's week and a session page list with the panel's list component; tables of members, projects and accounts show the name over the id.
+
+### Fixed
+
+- Creating a token in the panel failed in Portuguese: the expiry options sent their translated text ("30 dias"). They carry values now.
+- The sidebar went back to the top on every click; it keeps its place from page to page.
+- After an upgrade, browsers kept the old `panel.js` for up to an hour; its address now changes with its content.
+- Texts the panel still showed in English in Portuguese: models and their tasks, git webhook providers and setup steps, the board's columns and card activity, the curation schedule, project roles and visibility, proposal pages, and labels read by screen readers.
+
 ## [0.9.0] - 2026-12-13
 
 FireGuild goes back to beta.
@@ -147,5 +165,6 @@ Skills hub.
 - Panel: catalog, proposals, members, projects and audit log.
 - Proposals as pull requests (GitHub, GitLab, Azure Repos), backup and restore.
 
-[Unreleased]: https://github.com/phmotad/fireguild/compare/v0.9.0...main
+[Unreleased]: https://github.com/phmotad/fireguild/compare/v0.9.1...main
+[0.9.1]: https://github.com/phmotad/fireguild/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/phmotad/fireguild/releases/tag/v0.9.0
