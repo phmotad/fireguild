@@ -9,7 +9,7 @@ const memoryTemplates = `
 
 {{define "memory-tabs"}}{{$d := .D}}<div class="tabs">
 <a href="?q={{$d.Q}}&kind={{$d.Kind}}&project={{$d.Project}}" {{if eq $d.Status ""}}class="on"{{end}}>Current</a>
-<a href="?q={{$d.Q}}&kind={{$d.Kind}}&project={{$d.Project}}&status=draft" {{if eq $d.Status "draft"}}class="on"{{end}}>Drafts</a>
+<a href="?q={{$d.Q}}&kind={{$d.Kind}}&project={{$d.Project}}&status=draft" {{if eq $d.Status "draft"}}class="on"{{end}}>Draft</a>
 <a href="?q={{$d.Q}}&kind={{$d.Kind}}&project={{$d.Project}}&status=needs_review" {{if eq $d.Status "needs_review"}}class="on"{{end}}>Needs review</a>
 <a href="?q={{$d.Q}}&kind={{$d.Kind}}&project={{$d.Project}}&status=archived" {{if eq $d.Status "archived"}}class="on"{{end}}>Archived</a></div>{{end}}
 

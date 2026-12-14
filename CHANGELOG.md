@@ -9,6 +9,7 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 ### Fixed
 
 - **Docs on own proposals.** The Portuguese docs and README still said nobody approves their own proposal, which stopped being true for skills in 0.9.1. They now match the English ones, and the curation spec says a curator approves their own memory drafts too (it always worked that way; a test now covers it).
+- **"Arquivados" on a memory item.** In Portuguese, an archived item showed its status in the plural, because the status shared its text with the memory filter tab. Both now say "Arquivado", and the drafts tab says "Rascunho", like the other statuses.
 
 ## [0.9.1] - 2026-12-14
 

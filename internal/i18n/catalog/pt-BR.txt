@@ -100,7 +100,7 @@ Approve and publish ⇒ Aprovar e publicar
 Approve once ⇒ Aprovar uma vez
 Approve selected ⇒ Aprovar selecionadas
 Archive ⇒ Arquivar
-Archived ⇒ Arquivados
+Archived ⇒ Arquivado
 Arguments ⇒ Argumentos
 As superadmin you can create one on the ⇒ Como superadmin, você pode criar uma na
 Ask an admin to add you. ⇒ Peça a um admin para adicionar você.
@@ -186,7 +186,6 @@ Dismiss ⇒ Descartar
 Dismiss selected ⇒ Descartar selecionadas
 Dismissed ⇒ Descartadas
 Done ⇒ Concluído
-Drafts ⇒ Rascunhos
 Drag a card to move it; the board updates by itself when anyone (or an agent) changes it. Without a mouse, open the card and use its move buttons. ⇒ Arraste um card para movê-lo; o board se atualiza sozinho quando alguém (ou um agente) o muda. Sem mouse, abra o card e use os botões de mover.
 Duplicates stopped at the write gate ⇒ Duplicatas barradas na gravação
 E-mail ⇒ =
