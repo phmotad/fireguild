@@ -81,7 +81,7 @@ O primeiro superadmin é criado por `fireguild init`, na linha de comando do ser
 | Contas de serviço e tokens de outras pessoas | `owner`, `admin` |
 | Modelos, webhooks de git, padrão de visibilidade das sessões | `owner`, `admin` |
 
-**Quatro olhos:** ninguém aprova a própria proposta. A exceção é a publicação automática de baixo risco na camada pessoal, que é uma política da org e pode ser desligada.
+**Propostas próprias:** quem pode revisar uma camada aprova as próprias propostas a ela; o log de auditoria registra quem propôs e quem decidiu. Um time que quer um segundo revisor configura isso no forge (`CODEOWNERS` e revisões obrigatórias no repositório de skills). Propostas de baixo risco na camada pessoal também podem ser publicadas sozinhas, uma política da org que pode ser desligada.
 
 O que cada papel vê na memória, nas sessões e na auditoria está resumido no [guia de segurança](../security.md#o-que-cada-papel-vê).
 

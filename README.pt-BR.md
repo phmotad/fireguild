@@ -75,7 +75,7 @@ O que já funciona:
 - Um endpoint MCP (`/mcp`, Streamable HTTP) que atende várias organizações.
 - Cadastro em Postgres: contas, **superadmin**, organizações, membros com papel (`owner`, `admin`, `member`, `guest`), times, **projetos** com repositórios e concessões, contas de serviço e tokens com escopo, validade e projeto fixo. O modelo está em [11-projects-and-permissions.md](docs/pt-BR/spec/11-projects-and-permissions.md).
 - Skills em camadas org → time → projeto → pessoa num repositório git, com busca BM25.
-- Propostas feitas pelos próprios agentes (cada uma vira um branch; aprovar faz merge), com revisão por quem mantém a camada e a regra dos quatro olhos.
+- Propostas feitas pelos próprios agentes (cada uma vira um branch; aprovar faz merge), com revisão por quem mantém a camada.
 - Login por **OAuth 2.1** embutido: o agente abre o navegador no primeiro uso, a pessoa entra e consente. Detalhes em [04](docs/pt-BR/spec/04-gateway-auth-code-mode.md).
 - `fireguild setup`, que configura Claude Code, Cursor, Codex e Hermes na máquina do dev, e opcionalmente os hooks de Claude Code, Cursor e Codex.
 - **Painel** em `/panel/`: catálogo, fila de propostas com aprovação, memória (busca, curadoria e avaliação), projetos, times, membros, convites, tokens e auditoria, cada um com as permissões do [11](docs/pt-BR/spec/11-projects-and-permissions.md).

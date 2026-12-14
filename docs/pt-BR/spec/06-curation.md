@@ -58,6 +58,8 @@ Cada proposta aparece como um **diff** (antes e depois), com as evidências e os
 | Médio | Mesclar itens, corrigir fato desatualizado, `needs_review` → `active` | 1 curador do projeto ou do time |
 | Alto | Regras para todo o time ou organização, arquivar uma decisão | O maintainer do escopo ou um admin da org |
 
+Um curador aprova os próprios rascunhos também, como nas skills (11): o histórico do item registra quem escreveu e quem aprovou.
+
 Implementado no painel em Memória → Curadoria (`internal/curate/view.go`):
 
 - **Fila:** cada pessoa vê só as propostas cujos itens ela cura (maintainer do projeto ou do time, ou admin da org), com as abas abertas, aplicadas, descartadas, desfeitas e todas, e filtros por tipo, risco e projeto.

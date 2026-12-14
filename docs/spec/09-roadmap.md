@@ -9,7 +9,7 @@ One version at a time, each usable on its own.
 | Slice | Content | State |
 |---|---|---|
 | 1 | MCP endpoint, layered skills in a git repository, search, proposals as branches, static tokens, audit log | Done |
-| 2 | Accounts in a database: accounts, organizations, members, teams, **projects**, grants, roles (11), scoped tokens with expiry, service accounts, project skill layer, review over MCP with four eyes | Done |
+| 2 | Accounts in a database: accounts, organizations, members, teams, **projects**, grants, roles (11), scoped tokens with expiry, service accounts, project skill layer, review over MCP by the layer's maintainers | Done |
 | 3 | OAuth 2.1 (built-in authorization server, PKCE, protected resource metadata) and `fireguild setup` for Claude Code, Cursor, Codex and Hermes, with the project detected from `git remote` | Done (Hermes came in v0.2) |
 | 4 | Minimal panel: sign-in, skills catalog, proposal queue, members, projects and audit log | Done (with teams, tokens and the instance page) |
 | 5 | Skills extension (`skills/list`, `skills/get`) when the SDK supports it, proposals as PRs (GitHub, GitLab, Azure Repos), backup and restore | Done, except the extension: go-sdk v1.9.0 only routes methods from the specification. Skills go through tools and `resources` |
