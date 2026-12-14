@@ -6,6 +6,10 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 ## [Unreleased]
 
+### Fixed
+
+- **Docs on own proposals.** The Portuguese docs and README still said nobody approves their own proposal, which stopped being true for skills in 0.9.1. They now match the English ones, and the curation spec says a curator approves their own memory drafts too (it always worked that way; a test now covers it).
+
 ## [0.9.1] - 2026-12-14
 
 ### Added

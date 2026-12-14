@@ -74,7 +74,7 @@ org (obrigatórias e padrão) → team:<slug> → project:<slug> → user:<id>
 - **Propor** empurra a branch e abre o PR (título `[FireGuild] <skill> in <layer>`, com autor, risco, motivo e link para o painel).
 - **Aprovar** (painel, MCP ou CLI) faz o merge pela API do forge, com o commit esperado; se o forge recusar (conflito, checks, proteção de branch), a proposta continua pendente com o motivo. A nota de quem revisou vira comentário no PR. **Rejeitar** fecha o PR com a nota.
 - **Sincronização:** a cada `sync_interval` (2 min por padrão) e em `fireguild proposals sync`, o hub puxa a `main` do remoto (inclusive mudanças mergeadas direto no forge) e fecha as propostas cujos PRs foram mergeados ou fechados lá, com `forge:<login>` como quem decidiu. No Azure, que completa PRs em segundo plano, a proposta fica "merge pedido" até o merge aparecer na `main`.
-- **Quem pode fazer merge no forge também publica.** As regras de risco e de quatro olhos do FireGuild valem para o que é decidido no FireGuild; no forge, valem as permissões e a proteção de branch dele. Configure `CODEOWNERS` e revisões obrigatórias no repositório de skills para manter a mesma política.
+- **Quem pode fazer merge no forge também publica.** As regras de risco e de revisão do FireGuild valem para o que é decidido no FireGuild; no forge, valem as permissões e a proteção de branch dele. Configure `CODEOWNERS` e revisões obrigatórias no repositório de skills para manter a mesma política.
 - **Verificações automáticas em toda proposta:** frontmatter válido, limites de tamanho, varredura de segredos e detecção de prompt injection óbvio.
 - Publicar muda o digest. Clientes que guardaram uma aprovação da versão antiga precisam aprovar de novo.
 

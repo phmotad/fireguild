@@ -58,6 +58,8 @@ Each proposal shows up as a **diff** (before and after), with the evidence and t
 | Medium | Merging items, fixing an outdated fact, `needs_review` → `active` | 1 project or team curator |
 | High | Rules for the whole team or organization, archiving a decision | The scope's maintainer or an org admin |
 
+A curator approves their own drafts too, as with skills (11): the item's history records who wrote it and who approved it.
+
 Implemented in the panel under Memory → Curation (`internal/curate/view.go`):
 
 - **Queue:** each person only sees the proposals whose items they curate (project or team maintainer, or org admin), with open, applied, dismissed, undone and all tabs, and filters by kind, risk and project.

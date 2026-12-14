@@ -158,10 +158,19 @@ func TestRunDay(t *testing.T) {
 		t.Fatalf("share: %+v %v", it, err)
 	}
 	if _, err := e.mem.SetStatus(e.ctx, ana, it.ID, memory.StatusActive, ""); !errors.Is(err, identity.ErrForbidden) {
-		t.Fatalf("Ana does not approve her own proposal: %v", err)
+		t.Fatalf("Ana does not curate the project, so she does not approve: %v", err)
 	}
 	if it, err = e.mem.SetStatus(e.ctx, bob, it.ID, memory.StatusActive, "checked"); err != nil || it.Status != memory.StatusActive {
 		t.Fatalf("approve: %+v %v", it, err)
+	}
+	// A curator approves their own draft too, as with skills.
+	own, err := e.mem.Record(e.ctx, bob, memory.Input{Kind: "decision", Project: "app", Draft: true,
+		Title: "Retry payment calls twice", Body: "The gateway recovers within seconds; two retries cover it."})
+	if err != nil || own.Item.Status != memory.StatusDraft {
+		t.Fatalf("own draft: %+v %v", own, err)
+	}
+	if it, err = e.mem.SetStatus(e.ctx, bob, own.Item.ID, memory.StatusActive, "mine, checked"); err != nil || it.Status != memory.StatusActive {
+		t.Fatalf("Bob approves his own draft: %+v %v", it, err)
 	}
 
 	runs, err := e.svc.Runs(e.ctx, "acme", 0)
