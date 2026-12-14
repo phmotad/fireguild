@@ -51,11 +51,11 @@ const pageTemplates = `
 <div class="card"><p>Layer <strong>{{label "layer" $d.Layer}}</strong>{{if $s.Front.Owner}} · owner {{$s.Front.Owner}}{{end}}{{if $s.Front.Risk}} · risk <span class="badge {{$s.Front.Risk}}">{{$s.Front.Risk}}</span>{{end}}{{if $s.Front.Required}} · <span class="badge">required</span>{{end}}{{if $s.Front.Tags}} · tags {{join $s.Front.Tags ", "}}{{end}}</p>
 <p class="muted" style="margin:0">URI <code>{{$d.URI}}</code></p></div>
 <div class="tabs">{{range $s.Files}}<a href="/panel/o/{{$.Org}}/skill?layer={{$d.Layer}}&name={{$s.Name}}{{if ne .Path "SKILL.md"}}&file={{.Path}}{{end}}" {{if or (eq .Path $d.File) (and (eq .Path "SKILL.md") (eq $d.File ""))}}class="on"{{end}}>{{.Path}}</a>{{end}}</div>
-{{if or (eq $d.File "") (eq $d.File "SKILL.md")}}<pre>{{$s.Body}}</pre>{{else if $d.Binary}}<div class="card muted">Binary file, not shown.</div>{{else}}<pre>{{$d.Content}}</pre>{{end}}
+{{if or (eq $d.File "") (eq $d.File "SKILL.md")}}<div class="card">{{markdown $s.Body}}</div>{{else if $d.Binary}}<div class="card muted">Binary file, not shown.</div>{{else}}<pre>{{$d.Content}}</pre>{{end}}
 {{template "foot"}}{{end}}
 
 {{define "proposals"}}{{template "head" .}}{{$d := .D}}
-<h1>Proposals</h1><p class="lead">Skill changes proposed by people and agents. Nobody approves their own.</p>
+<h1>Proposals</h1><p class="lead">Skill changes proposed by people and agents, decided by whoever maintains the layer.</p>
 <div class="tabs">{{range $s := (list "pending" "published" "rejected")}}<a href="?status={{$s}}" {{if eq $s $d.Status}}class="on"{{end}}>{{$s}}</a>{{end}}</div>
 {{if $d.Rows}}<div class="scroll"><table><tr><th>Skill</th><th>Layer</th><th>Risk</th><th>Author</th><th>Proposed</th><th></th></tr>
 {{range $d.Rows}}{{$p := .P}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{$p.ID}}">{{$p.Skill}}</a></td><td>{{label "layer" $p.Layer}}</td><td><span class="badge {{$p.Risk}}">{{label "risk" $p.Risk}}</span></td><td>{{$p.Author}}{{if .Mine}} (you){{end}}{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">#{{$p.PR}}</a>{{end}}</td><td>{{date $p.CreatedAt}}</td><td>{{if .CanDecide}}<span class="badge ok">you can review</span>{{else if $p.DecidedBy}}<span class="muted">by {{$p.DecidedBy}}</span>{{end}}</td></tr>{{end}}</table></div>
@@ -85,9 +85,9 @@ const pageTemplates = `
 {{template "orgtabs" .}}
 <h1>Members</h1><p class="lead">People and service accounts of the organization.</p>
 <div class="scroll"><table><tr><th>Account</th><th>Kind</th><th>Role</th><th>Teams</th><th></th></tr>
-{{range $d.Rows}}{{$m := .M}}<tr><td>{{$m.UserID}}{{if $m.Name}} <span class="muted">{{$m.Name}}</span>{{end}}{{if .Me}} <span class="muted">(you)</span>{{end}}</td><td>{{label "kind" $m.Kind}}</td>
+{{range $d.Rows}}{{$m := .M}}<tr><td>{{template "who" (who $m.UserID $m.Name)}}{{if .Me}} <span class="muted">(you)</span>{{end}}</td><td>{{label "kind" $m.Kind}}</td>
 <td>{{if and .CanEdit (not .Me)}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="role"><input type="hidden" name="user" value="{{$m.UserID}}">
-<select name="role" aria-label="Role of {{$m.UserID}}">{{range $d.Roles}}<option value="{{.}}"{{if eq . $m.Role}} selected{{end}}>{{label "role" .}}</option>{{end}}</select> <button class="small" type="submit">Save</button></form>{{else}}<span class="badge">{{label "role" $m.Role}}</span>{{end}}</td>
+<select name="role" aria-label="{{T "Role of %s" $m.UserID}}">{{range $d.Roles}}<option value="{{.}}"{{if eq . $m.Role}} selected{{end}}>{{label "role" .}}</option>{{end}}</select> <button class="small" type="submit">Save</button></form>{{else}}<span class="badge">{{label "role" $m.Role}}</span>{{end}}</td>
 <td class="muted">{{range $i, $t := keys $m.Teams}}{{if $i}}, {{end}}{{$t}}{{end}}</td>
 <td>{{if and .CanEdit (not .Me)}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="remove"><input type="hidden" name="user" value="{{$m.UserID}}"><button class="small danger" type="submit">Remove</button></form>{{end}}</td></tr>{{end}}</table></div>
 {{if .Admin}}
@@ -133,7 +133,7 @@ const pageTemplates = `
 {{define "projects"}}{{template "head" .}}{{$d := .D}}
 <h1>Projects</h1><p class="lead">The projects you can work in. Agents find the project from the folder's git remote.</p>
 {{if $d.Rows}}<div class="scroll"><table><tr><th>Project</th><th>Visibility</th><th>Repositories</th><th>Your role</th></tr>
-{{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/projects/{{.P.Slug}}">{{.P.Slug}}</a>{{if .P.Name}} <span class="muted">{{.P.Name}}</span>{{end}}</td><td>{{label "visibility" .P.Visibility}}</td><td class="muted">{{range $i, $r := .P.Repos}}{{if $i}}<br>{{end}}{{$r}}{{end}}</td><td><span class="badge">{{label "role" .MyRole}}</span></td></tr>{{end}}</table></div>
+{{range $d.Rows}}<tr><td><a class="named" href="/panel/o/{{$.Org}}/projects/{{.P.Slug}}"><strong>{{if .P.Name}}{{.P.Name}}{{else}}{{.P.Slug}}{{end}}</strong>{{if and .P.Name (ne .P.Name .P.Slug)}}<small>{{.P.Slug}}</small>{{end}}</a></td><td>{{label "visibility" .P.Visibility}}</td><td class="muted">{{range $i, $r := .P.Repos}}{{if $i}}<br>{{end}}{{$r}}{{end}}</td><td><span class="badge">{{label "role" .MyRole}}</span></td></tr>{{end}}</table></div>
 {{else}}<div class="card muted">No projects you can see.</div>{{end}}
 {{if .Admin}}<h2>New project</h2><form class="card" method="post">{{template "csrf" .CSRF}}
 <div class="inline"><div><label for="ps">Slug</label><input id="ps" name="project" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="site"></div>
@@ -177,7 +177,7 @@ const pageTemplates = `
 <div class="inline"><div><label for="tn">Name</label><input id="tn" name="name" type="text" required placeholder="laptop, ci, pre-commit hook"></div>
 {{if $d.Services}}<div><label for="to">For</label><select id="to" name="owner"><option value="">me ({{.User.ID}})</option>{{range $d.Services}}<option value="{{.UserID}}">{{.UserID}} (service)</option>{{end}}</select></div>{{end}}
 <div><label for="tp">Project</label><select id="tp" name="project"><option value="">any (per folder)</option>{{range $d.Projects}}<option>{{.}}</option>{{end}}</select></div>
-<div><label for="tt">Expires in</label><select id="tt" name="ttl"><option>30d</option><option selected>90d</option><option>365d</option>{{if $d.Services}}<option value="never">never (service accounts only)</option>{{end}}</select></div></div>
+<div><label for="tt">Expires in</label><select id="tt" name="ttl"><option value="30d">30d</option><option value="90d" selected>90d</option><option value="365d">365d</option>{{if $d.Services}}<option value="never">never (service accounts only)</option>{{end}}</select></div></div>
 <label>Permissions</label><div class="inline">{{range $d.Scopes}}<label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:0"><input type="checkbox" name="scope" value="{{.}}"{{if or (eq . "skills:read") (eq . "skills:propose")}} checked{{end}}> {{.}}</label>{{end}}</div>
 <p class="muted" style="margin:8px 0 12px"><code>skills:review</code> lets the agent publish skills; <code>admin</code> lets it change permissions. Grant them on purpose.</p>
 <button class="primary" type="submit">Create token</button></form>
@@ -210,7 +210,7 @@ const pageTemplates = `
 <button class="primary" type="submit">Create organization</button></form>
 <h2>Accounts</h2>
 <div class="scroll"><table><tr><th>Account</th><th>Kind</th><th>E-mail</th><th>State</th><th></th></tr>
-{{range $d.Users}}<tr><td>{{.ID}}{{if .Name}} <span class="muted">{{.Name}}</span>{{end}}{{if .Superadmin}} <span class="badge">superadmin</span>{{end}}</td><td>{{label "kind" .Kind}}</td><td class="muted">{{.Email}}</td><td>{{if .Disabled}}<span class="badge high">disabled</span>{{else}}active{{end}}</td>
+{{range $d.Users}}<tr><td>{{template "who" (who .ID .Name)}}{{if .Superadmin}} <span class="badge">Superadmin</span>{{end}}</td><td>{{label "kind" .Kind}}</td><td class="muted">{{.Email}}</td><td>{{if .Disabled}}<span class="badge high">disabled</span>{{else}}active{{end}}</td>
 <td>{{if ne .ID $.User.ID}}<form method="post" action="/panel/instance/users/{{.ID}}">{{template "csrf" $.CSRF}}{{if .Disabled}}<button class="small" name="action" value="enable">Enable</button>{{else}}<button class="small danger" name="action" value="disable">Disable</button>{{end}}</form>{{end}}
 {{if eq .Kind "person"}}<form method="post" action="/panel/instance/users/{{.ID}}">{{template "csrf" $.CSRF}}<button class="small" name="action" value="invite">New password link</button></form>{{end}}</td></tr>{{end}}</table></div>
 <form class="card inline" method="post" action="/panel/instance/users" style="margin-top:10px">{{template "csrf" .CSRF}}

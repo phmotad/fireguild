@@ -458,7 +458,7 @@ Shared: the curators of its scope review it now. ⇒ Compartilhado: os curadores
 Sign out ⇒ Sair
 Since ⇒ Desde
 Skill ⇒ =
-Skill changes proposed by people and agents. Nobody approves their own. ⇒ Mudanças de skills propostas por pessoas e agentes. Ninguém aprova a própria.
+Skill changes proposed by people and agents, decided by whoever maintains the layer. ⇒ Mudanças de skills propostas por pessoas e agentes, decididas por quem mantém a camada.
 Skills ⇒ =
 Skills that did not load ⇒ Skills que não carregaram
 Skills you can see ⇒ Skills que você vê
@@ -1181,3 +1181,25 @@ Moved ⇒ Movido
 Restored ⇒ Restaurado
 Unassigned ⇒ Sem responsável
 in %s ⇒ em %s
+a new key ⇒ uma chave nova
+your key or token ⇒ sua chave ou token
+Your key for %s ⇒ Sua chave para %s
+run %s ⇒ execução %s
+Policy of %s ⇒ Política de %s
+type %s to remove ⇒ digite %s para remover
+Select proposal %d ⇒ Selecionar proposta %d
+Provider %d ⇒ Provedor %d
+Model %d ⇒ Modelo %d
+Input price %d ⇒ Preço de entrada %d
+Output price %d ⇒ Preço de saída %d
+Role of %s ⇒ Papel de %s
+Visibility of %s ⇒ Visibilidade de %s
+Week of %s to %s ⇒ Semana de %s a %s
+details ⇒ detalhes
+title ⇒ título
+title and details ⇒ título e detalhes
+Card archived ⇒ Card arquivado
+Card restored ⇒ Card restaurado
+Link added ⇒ Ligação adicionada
+High-risk proposals are reviewed by owners and admins. ⇒ Propostas de alto risco são revisadas por donos e admins.
+You do not maintain the layer %s. ⇒ Você não mantém a camada %s.

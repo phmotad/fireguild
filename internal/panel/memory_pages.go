@@ -37,7 +37,7 @@ const memoryTemplates = `
 <p class="lead"><span class="badge {{statusClass $it.Status}}">{{label "status" $it.Status}}</span> {{label "kind" $it.Kind}} · {{label "layer" $it.Layer}} · {{if $it.Project}}project {{$it.Project}}{{else}}whole organization{{end}} · visible to {{if eq $it.Visibility "private"}}{{$it.Owner}} only{{else if eq $it.Visibility "team"}}team {{$it.Team}}{{else}}everyone who sees the project{{end}}</p>
 {{if eq $it.Status "needs_review"}}<div class="flash err" role="status">Someone flagged this item as possibly wrong or outdated. Agents still see it, with a warning.</div>{{end}}
 {{if $it.SupersededBy}}<div class="card">Superseded by <a href="/panel/o/{{.Org}}/memory/{{$it.SupersededBy}}">{{$it.SupersededBy}}</a>.</div>{{end}}
-<pre>{{$it.Body}}</pre>
+<div class="card">{{markdown $it.Body}}</div>
 <div class="grid" style="margin-top:16px">
 <div class="card"><h2 style="margin-top:0">Where it came from</h2>
 <p>{{if $pv.Actor}}By <strong>{{$pv.Actor}}</strong>{{end}}{{if $pv.Client}} with {{$pv.Client}}{{end}}, {{date $it.CreatedAt}}</p>
@@ -71,7 +71,7 @@ const memoryTemplates = `
 {{range $d.D.Edges}}<tr><td>{{template "node" (list $.Org .SrcType .SrcID $it.ID)}}</td><td><code>{{.Rel}}</code></td><td>{{template "node" (list $.Org .DstType .DstID $it.ID)}}</td><td class="muted">{{.CreatedBy}}</td></tr>{{end}}</table></div>{{end}}
 <h2>History</h2>
 {{range $d.D.Versions}}<details class="card"><summary>Version {{.Version}} · <span class="badge {{statusClass .Status}}">{{label "status" .Status}}</span> · {{.ChangedBy}}, {{date .ChangedAt}}{{if .Reason}}: {{.Reason}}{{end}}</summary>
-<p style="margin-top:10px"><strong>{{.Title}}</strong></p><pre>{{.Body}}</pre></details>{{end}}
+<p style="margin-top:10px"><strong>{{.Title}}</strong></p>{{markdown .Body}}</details>{{end}}
 {{template "foot"}}{{end}}
 
 {{define "node"}}{{$org := index . 0}}{{$typ := index . 1}}{{$id := index . 2}}{{$self := index . 3}}{{if eq $typ "memory"}}{{if eq $id $self}}this item{{else}}<a href="/panel/o/{{$org}}/memory/{{$id}}">{{$id}}</a>{{end}}{{else}}{{$typ}} <code>{{$id}}</code>{{end}}{{end}}

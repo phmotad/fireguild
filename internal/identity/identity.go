@@ -199,8 +199,8 @@ func (p Principal) CanPropose(layer skills.Layer) error {
 
 // CanReview applies the review policy: org and high-risk proposals need an
 // org admin, team proposals a team maintainer, project proposals a project
-// maintainer, personal proposals an org admin. The caller enforces that
-// nobody reviews their own proposal.
+// maintainer, personal proposals an org admin. Authors are not set apart:
+// whoever may review a layer may approve their own proposal to it.
 func (p Principal) CanReview(layer skills.Layer, risk string) bool {
 	if !p.HasScope(ScopeSkillsReview) {
 		return false

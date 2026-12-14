@@ -32,7 +32,7 @@ const curationTemplates = `
 {{if $d.Batch}}<div class="inline" style="margin-bottom:10px"><button class="primary" type="submit" name="act" value="approve-selected">Approve selected</button><button type="submit" name="act" value="dismiss-selected">Dismiss selected</button>{{if $d.Late}}<span class="muted">{{$d.Late}} waiting more than {{$d.StaleDays}} days</span>{{end}}</div>{{end}}
 <div class="scroll"><table><tr><th></th><th>Proposal</th><th>Items</th><th>When</th><th></th></tr>
 {{range $d.Views}}<tr id="p{{.ID}}"{{if .Late}} class="late"{{end}}>
-<td>{{if .Batch}}<input type="checkbox" name="id" value="{{.ID}}" aria-label="Select proposal {{.ID}}">{{end}}</td>
+<td>{{if .Batch}}<input type="checkbox" name="id" value="{{.ID}}" aria-label="{{T "Select proposal %d" .ID}}">{{end}}</td>
 <td><strong>{{words .Kind}}</strong> <span class="badge {{.Risk}}">{{label "risk" .Risk}}</span>{{if .Late}} <span class="badge high">late</span>{{end}}{{if ne .Status "open"}} <span class="badge">{{label "status" .Status}}</span>{{end}}
 <div class="muted">{{.Reason}}</div><div>{{.Effect}}</div>
 <details><summary>{{if .Diff}}Change and evidence{{else}}Evidence{{end}}</summary>

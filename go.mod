@@ -6,6 +6,7 @@ require (
 	github.com/dop251/goja v0.0.0-20261203221755-2444fb574d84
 	github.com/evanw/esbuild v0.28.2
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/yuin/goldmark v1.8.7
 	golang.org/x/crypto v0.60.0
 	gopkg.in/yaml.v3 v3.0.1
 )

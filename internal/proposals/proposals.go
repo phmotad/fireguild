@@ -72,12 +72,10 @@ func (s System) ReviewerID() string { return s.ID }
 // CanReview implements Reviewer.
 func (System) CanReview(skills.Layer, string) bool { return true }
 
-// CanDecide reports whether r may decide p: the review policy allows it and,
-// unless r is the system, r is not the author (four eyes).
+// CanDecide reports whether r may decide p: the review policy allows it.
+// Authors who may review the layer decide their own proposals too; the
+// audit log records who proposed and who decided.
 func CanDecide(r Reviewer, p *Proposal) bool {
-	if _, sys := r.(System); !sys && r.ReviewerID() == p.Author {
-		return false
-	}
 	layer, err := skills.ParseLayer(p.Layer)
 	return err == nil && r.CanReview(layer, p.Risk)
 }

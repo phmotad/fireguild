@@ -81,7 +81,7 @@ The first superadmin is created by `fireguild init`, on the server's command lin
 | Service accounts and other people's tokens | `owner`, `admin` |
 | Models, git webhooks, session visibility default | `owner`, `admin` |
 
-**Four eyes:** nobody approves their own proposal. The exception is automatic low-risk publishing to the personal layer, which is an org policy and can be turned off.
+**Own proposals:** whoever may review a layer may approve their own proposal to it; the audit log records who proposed and who decided. A team that wants a second reviewer sets it on the forge (`CODEOWNERS` and required reviews on the skills repository). Low-risk proposals to the personal layer can also publish on their own, an org policy that can be turned off.
 
 What each role sees in memory, sessions and the audit log is summed up in the [security guide](../security.md#what-each-role-sees).
 

@@ -67,7 +67,8 @@ h1{font-size:26px;font-weight:750;line-height:1.2;letter-spacing:-.02em;margin:0
 .stat{font-size:28px;font-weight:750;line-height:1;letter-spacing:-.02em;margin:10px 0 6px;font-variant-numeric:tabular-nums}
 .tile{display:flex;flex-direction:column;color:var(--text)}.tile:hover{text-decoration:none;border-color:var(--line-2)}.tile .ico{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)}
 .tile .ico.blue{background:var(--info-soft);color:var(--info)}.tile .ico.green{background:var(--ok-soft);color:var(--ok)}.tile .label{font-weight:600;color:var(--text-2);font-size:13px}.tile small{color:var(--text-3);font-size:12.5px}
-.list{display:flex;flex-direction:column}.list>a,.list>div{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line);color:var(--text)}.list>a:hover{background:var(--surface-2);text-decoration:none}.list>:last-child{border-bottom:0}
+.md{line-height:1.6;overflow-wrap:anywhere}.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}.md h1,.md h2,.md h3,.md h4{margin:1.2em 0 .5em;line-height:1.3}.md h1{font-size:20px}.md h2{font-size:17px}.md h3,.md h4{font-size:15px}.md p,.md ul,.md ol,.md pre,.md blockquote,.md table{margin:0 0 .8em}.md ul,.md ol{padding-left:1.4em}.md li{margin:.2em 0}.md li:has(>input[type=checkbox]){list-style:none;margin-left:-1.3em}.md input[type=checkbox]{margin:0 .45em 0 0;vertical-align:-1px}.md code{font-size:.9em;background:var(--surface-2);padding:.1em .35em;border-radius:5px}.md pre code{background:none;padding:0}.md blockquote{border-left:3px solid var(--line);padding:.1em 0 .1em 1em;color:var(--text-2)}.md table{border-collapse:collapse;display:block;overflow-x:auto}.md th,.md td{border:1px solid var(--line);padding:6px 10px}.md hr{border:0;border-top:1px solid var(--line);margin:1.2em 0}.md img{max-width:100%}
+.card.rows{padding:4px 20px}.ident{display:inline-flex;align-items:center;gap:10px;vertical-align:middle}.ident .avatar{width:28px;height:28px}.ident strong,.named strong{display:block;font-weight:600;color:var(--text)}.ident small,.named small{display:block;color:var(--text-3);font-size:12px}.named{display:inline-block}a.named:hover{text-decoration:none}a.named:hover strong{color:var(--accent)}.list{display:flex;flex-direction:column}.list>a,.list>div{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line);color:var(--text)}.list>a:hover{background:var(--surface-2);text-decoration:none}.list>:last-child{border-bottom:0}
 .list .ico{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surface-2);color:var(--text-2);flex:none}.list .txt{flex:1;min-width:0}.list .txt strong{display:block}.list .txt span{color:var(--text-3);font-size:13px}
 .steps{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:12px}.steps li{display:flex;gap:12px}.steps .n{width:24px;height:24px;border-radius:999px;display:inline-grid;place-items:center;background:var(--surface-2);font-size:12px;font-weight:700;flex:none}.steps small{display:block;color:var(--text-3)}
 .copy{display:flex;gap:8px;align-items:center;padding:6px 6px 6px 12px;border:1px solid var(--line);border-radius:var(--r-2);background:var(--surface-2)}.copy code{flex:1;background:none;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -145,7 +146,7 @@ const layout = css + `
 
 {{define "head"}}<!DOCTYPE html>
 <html lang="{{lang}}" data-theme="{{or .Theme "system"}}" data-density="{{or .Density "comfortable"}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{T .Title}} · FireGuild</title>{{template "css"}}<script src="/panel/static/panel.js" defer></script></head><body><div class="app">
+<title>{{T .Title}} · FireGuild</title>{{template "css"}}{{scriptTag}}</head><body><div class="app">
 <aside class="side">
 <a class="logo" href="/panel/">{{brand}}<span>FireGuild</span></a>
 {{if .Org}}<details class="orgsw" data-menu><summary><span class="avatar sq">{{initials .Org}}</span><span class="who"><strong>{{.Org}}</strong><small>{{label "role" .Role}}</small></span>{{icon "switch"}}</summary>
@@ -161,7 +162,7 @@ const layout = css + `
 <div class="content"><header class="top">
 <nav class="crumb" aria-label="You are here">{{if .Org}}<span>{{.Org}}</span>{{icon "chevron"}}{{end}}<strong>{{T .Title}}</strong></nav>
 {{if and .Org .MemoryOn}}<form class="search" method="get" action="/panel/o/{{.Org}}/memory" role="search">{{icon "search"}}<input type="search" name="q" placeholder="Search team memory" aria-label="Search team memory"></form>{{else}}<span class="spacer"></span>{{end}}
-{{template "themeform" .}}<button class="iconbtn" type="submit" aria-label="{{if eq .Theme "dark"}}Use the light theme{{else}}Use the dark theme{{end}}" title="{{if eq .Theme "dark"}}Use the light theme{{else}}Use the dark theme{{end}}">{{if eq .Theme "dark"}}{{icon "sun"}}{{else}}{{icon "moon"}}{{end}}</button></form>
+{{template "themeform" .}}<button class="iconbtn" type="submit" aria-label="{{if eq .Theme "dark"}}{{T "Use the light theme"}}{{else}}{{T "Use the dark theme"}}{{end}}" title="{{if eq .Theme "dark"}}{{T "Use the light theme"}}{{else}}{{T "Use the dark theme"}}{{end}}">{{if eq .Theme "dark"}}{{icon "sun"}}{{else}}{{icon "moon"}}{{end}}</button></form>
 </header>
 <main>
 {{if .OK}}<div class="flash ok" role="status">{{icon "check"}}{{T .OK}}</div>{{end}}{{if .Err}}<div class="flash err" role="alert">{{icon "alert"}}{{T .Err}}</div>{{end}}
@@ -171,6 +172,7 @@ const layout = css + `
 
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.}}">{{end}}
 
+{{define "who"}}<span class="ident"><span class="avatar">{{initials .Label}}</span><span><strong>{{.Label}}</strong>{{if ne .Label .ID}}<small>{{.ID}}</small>{{end}}</span></span>{{end}}
 {{define "message"}}<!DOCTYPE html><html lang="{{lang}}" data-theme="{{or .Theme "system"}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{T .Title}} · FireGuild</title>{{template "css"}}</head><body><main style="margin:12vh auto;max-width:480px">
 <div class="card" style="padding:28px"><a class="logo" href="/panel/" style="color:var(--text);padding:0 0 18px">{{brand}}<span>FireGuild</span></a><h1>{{T .Title}}</h1><p class="muted">{{T .Message}}</p><p><a href="/panel/">Back to the panel</a></p></div></main></body></html>{{end}}

@@ -34,6 +34,10 @@ func panelTexts(t *testing.T) []string {
 	for _, m := range regexp.MustCompile(`list5 \. "[^"]*" "[^"]*" "[^"]*" "([^"]+)"`).FindAllStringSubmatch(pageSource, -1) {
 		texts = append(texts, m[1])
 	}
+	// Literal texts given to T in the templates: {{T "Role of %s" .ID}}.
+	for _, m := range regexp.MustCompile(`\{\{T "([^"]+)"`).FindAllStringSubmatch(pageSource, -1) {
+		texts = append(texts, m[1])
+	}
 	// Texts other packages give the panel to show.
 	for _, p := range llm.Presets {
 		texts = append(texts, p.Label)
@@ -45,6 +49,9 @@ func panelTexts(t *testing.T) []string {
 		texts = append(texts, s)
 	}
 	texts = append(texts, weekdays[:]...)
+	for _, w := range editedParts {
+		texts = append(texts, w)
+	}
 	// The labels of database values (format.go).
 	for _, group := range labels {
 		for _, l := range group {
@@ -191,5 +198,37 @@ func TestPagesInPortuguese(t *testing.T) {
 	}
 	if got := w.Header().Get("Content-Language"); got != i18n.Portuguese {
 		t.Errorf("Content-Language %q", got)
+	}
+}
+
+// TestOptionsKeepTheirValue: an <option> without a value submits its text,
+// and its text is translated, so a form in Portuguese sent "30 dias" where
+// the handler wanted "30d". Every option with fixed text needs a value.
+func TestOptionsKeepTheirValue(t *testing.T) {
+	for _, m := range regexp.MustCompile(`<option([^>]*)>([^<{]*[A-Za-z][^<{]*)</option>`).FindAllStringSubmatch(pageSource, -1) {
+		if !strings.Contains(m[1], "value=") {
+			t.Errorf("<option>%s</option> has no value: its translated text would be submitted", m[2])
+		}
+	}
+}
+
+// TestTranslatorSeesEveryAttribute: the translator follows the markup to
+// find attribute values, and markup it misreads (an attribute that starts as
+// text and ends in an action) made it skip the attributes after it, which
+// then showed in English. Every literal placeholder, title, aria-label and
+// alt must reach it.
+func TestTranslatorSeesEveryAttribute(t *testing.T) {
+	texts, err := i18n.Texts("panel", pageSource, funcs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, s := range texts {
+		seen[s] = true
+	}
+	for _, m := range regexp.MustCompile(`\b(?:placeholder|title|aria-label|alt)="([^"{}]*[A-Za-z][^"{}]*)"`).FindAllStringSubmatch(pageSource, -1) {
+		if !seen[strings.TrimSpace(m[1])] {
+			t.Errorf("the translator does not see %q", m[1])
+		}
 	}
 }
