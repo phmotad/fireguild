@@ -52,30 +52,33 @@ const pageTemplates = `
 <p class="muted" style="margin:0">URI <code>{{$d.URI}}</code></p></div>
 <div class="tabs">{{range $s.Files}}<a href="/panel/o/{{$.Org}}/skill?layer={{$d.Layer}}&name={{$s.Name}}{{if ne .Path "SKILL.md"}}&file={{.Path}}{{end}}" {{if or (eq .Path $d.File) (and (eq .Path "SKILL.md") (eq $d.File ""))}}class="on"{{end}}>{{.Path}}</a>{{end}}</div>
 {{if or (eq $d.File "") (eq $d.File "SKILL.md")}}<div class="card">{{markdown $s.Body}}</div>{{else if $d.Binary}}<div class="card muted">Binary file, not shown.</div>{{else}}<pre>{{$d.Content}}</pre>{{end}}
+{{if $d.CanRemove}}<h2>Remove</h2><form class="card inline" method="post" action="/panel/o/{{.Org}}/skill/remove">{{template "csrf" .CSRF}}<input type="hidden" name="layer" value="{{$d.Layer}}"><input type="hidden" name="name" value="{{$s.Name}}">
+<div style="flex:3"><label for="rr">Why it is no longer needed</label><input id="rr" name="reason" type="text"><p class="hint" style="margin:6px 0 0">The removal is a proposal: whoever maintains the layer reviews it, and the skills history keeps the files.</p></div>
+<button class="danger" type="submit">Propose removal</button></form>{{end}}
 {{template "foot"}}{{end}}
 
 {{define "proposals"}}{{template "head" .}}{{$d := .D}}
 <h1>Proposals</h1><p class="lead">Skill changes proposed by people and agents, decided by whoever maintains the layer.</p>
 <div class="tabs">{{range $s := (list "pending" "published" "rejected")}}<a href="?status={{$s}}" {{if eq $s $d.Status}}class="on"{{end}}>{{$s}}</a>{{end}}</div>
 {{if $d.Rows}}<div class="scroll"><table><tr><th>Skill</th><th>Layer</th><th>Risk</th><th>Author</th><th>Proposed</th><th></th></tr>
-{{range $d.Rows}}{{$p := .P}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{$p.ID}}">{{$p.Skill}}</a></td><td>{{label "layer" $p.Layer}}</td><td><span class="badge {{$p.Risk}}">{{label "risk" $p.Risk}}</span></td><td>{{$p.Author}}{{if .Mine}} (you){{end}}{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">#{{$p.PR}}</a>{{end}}</td><td>{{date $p.CreatedAt}}</td><td>{{if .CanDecide}}<span class="badge ok">you can review</span>{{else if $p.DecidedBy}}<span class="muted">by {{$p.DecidedBy}}</span>{{end}}</td></tr>{{end}}</table></div>
+{{range $d.Rows}}{{$p := .P}}<tr><td><a href="/panel/o/{{$.Org}}/proposals/{{$p.ID}}">{{$p.Skill}}</a>{{if $p.Remove}} <span class="badge high">removal</span>{{end}}</td><td>{{label "layer" $p.Layer}}</td><td><span class="badge {{$p.Risk}}">{{label "risk" $p.Risk}}</span></td><td>{{$p.Author}}{{if .Mine}} (you){{end}}{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">#{{$p.PR}}</a>{{end}}</td><td>{{date $p.CreatedAt}}</td><td>{{if .CanDecide}}<span class="badge ok">you can review</span>{{else if $p.DecidedBy}}<span class="muted">by {{$p.DecidedBy}}</span>{{end}}</td></tr>{{end}}</table></div>
 {{else}}<div class="card muted">Nothing {{label "status" $d.Status}}.</div>{{end}}
 {{template "foot"}}{{end}}
 
 {{define "proposal"}}{{template "head" .}}{{$d := .D}}{{$p := $d.P}}
 <p><a href="/panel/o/{{.Org}}/proposals">← Proposals</a></p>
-<h1>{{$p.Skill}} <span class="badge">{{label "status" $p.Status}}</span></h1>
-<p class="lead">{{if $d.Exists}}New version{{else}}New skill{{end}} in <strong>{{label "layer" $p.Layer}}</strong> by {{$p.Author}}, {{date $p.CreatedAt}} · risk <span class="badge {{$p.Risk}}">{{label "risk" $p.Risk}}</span>{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">pull request #{{$p.PR}}</a>{{end}}</p>
+<h1>{{$p.Skill}} <span class="badge">{{if and $p.Remove (eq $p.Status "published")}}Removed{{else}}{{label "status" $p.Status}}{{end}}</span></h1>
+<p class="lead">{{if $p.Remove}}Removal{{else if $d.Exists}}New version{{else}}New skill{{end}} in <strong>{{label "layer" $p.Layer}}</strong> by {{$p.Author}}, {{date $p.CreatedAt}} · risk <span class="badge {{$p.Risk}}">{{label "risk" $p.Risk}}</span>{{if $p.PRURL}} · <a href="{{$p.PRURL}}" rel="noreferrer">pull request #{{$p.PR}}</a>{{end}}</p>
 {{if $p.MergeRequestedBy}}<div class="card">{{$p.MergeRequestedBy}} approved it; the forge is still merging the pull request. It is published as soon as the merge lands.</div>{{end}}
 {{if $p.Reason}}<div class="card"><div class="muted">Why</div><p style="margin:0">{{$p.Reason}}</p></div>{{end}}
-{{if $p.DecidedBy}}<div class="card"><p style="margin:0">{{label "status" $p.Status}} by <strong>{{$p.DecidedBy}}</strong>, {{date $p.DecidedAt}}{{if $p.Note}}: {{$p.Note}}{{end}}</p></div>{{end}}
-<h2>Files</h2>
+{{if $p.DecidedBy}}<div class="card"><p style="margin:0">{{if and $p.Remove (eq $p.Status "published")}}Removed{{else}}{{label "status" $p.Status}}{{end}} by <strong>{{$p.DecidedBy}}</strong>, {{date $p.DecidedAt}}{{if $p.Note}}: {{$p.Note}}{{end}}</p></div>{{end}}
+{{if not $p.Remove}}<h2>Files</h2>{{end}}
 {{range $d.Files}}<h3 style="font-size:14px;margin:18px 0 6px"><code>{{.Path}}</code> <span class="badge">{{label "state" .State}}</span></h3>
 {{if .Binary}}<div class="card muted">Binary file, not shown.</div>{{else if eq .State "unavailable"}}<div class="card muted">Could not read this file from the proposal branch.</div>{{else}}<pre>{{.Content}}</pre>{{end}}{{end}}
-{{if $d.Removed}}<h2>Removed by this version</h2><div class="card">{{range $d.Removed}}<p style="margin:0"><code>{{.}}</code></p>{{end}}</div>{{end}}
+{{if $d.Removed}}<h2>{{if $p.Remove}}Files removed{{else}}Removed by this version{{end}}</h2><div class="card">{{range $d.Removed}}<p style="margin:0"><code>{{.}}</code></p>{{end}}</div>{{end}}
 {{if $d.CanDecide}}<h2>Decision</h2><form class="card" method="post">{{template "csrf" .CSRF}}
 <label for="note">Note (optional; the author sees it)</label><textarea id="note" name="note"></textarea>
-<div class="inline" style="margin-top:10px"><button type="submit" name="decision" value="reject" class="danger">Reject</button><button type="submit" name="decision" value="approve" class="primary">Approve and publish</button></div></form>
+<div class="inline" style="margin-top:10px"><button type="submit" name="decision" value="reject" class="danger">Reject</button><button type="submit" name="decision" value="approve" class="primary">{{if $p.Remove}}Approve and remove{{else}}Approve and publish{{end}}</button></div></form>
 {{else if $d.Why}}<div class="card muted">{{$d.Why}}</div>{{end}}
 {{template "foot"}}{{end}}
 

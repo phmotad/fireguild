@@ -152,8 +152,9 @@ Sem o setup: endpoint `https://<host>/mcp`, OAuth ou `Authorization: Bearer <tok
 | `skills_search` | As skills mais relevantes pra uma tarefa | `skills:read` |
 | `skills_read` | Um arquivo de skill pela URI `skill://`; no `SKILL.md` devolve o manifesto | `skills:read` |
 | `skills_propose` | Skill nova ou nova versão; baixo risco na camada pessoal publica na hora | `skills:propose` |
+| `skills_remove` | Propõe remover uma skill publicada, revisada como qualquer proposta | `skills:propose` |
 | `skills_proposals` | Suas propostas e as que você pode revisar | — |
-| `skills_review` | Aprova ou rejeita uma proposta (nunca a sua) | `skills:review` |
+| `skills_review` | Aprova ou rejeita uma proposta numa camada que você pode revisar, inclusive as suas | `skills:review` |
 
 O token pessoal padrão tem todos os escopos menos `skills:review` e `admin`. Revisar exige pedir `skills:review` ao criar o token, de propósito: dar a um agente o poder de publicar skills é uma decisão explícita.
 

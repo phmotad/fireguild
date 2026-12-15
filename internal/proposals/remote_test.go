@@ -38,7 +38,7 @@ func (f *fakeForge) Open(_ context.Context, branch, base, title, body string) (f
 	if _, err := gitOut(f.bare, "rev-parse", "--verify", "refs/heads/"+branch); err != nil {
 		f.t.Fatalf("the branch must be pushed before the pull request is opened: %v", err)
 	}
-	if !strings.Contains(body, "Merging this pull request publishes") || !strings.HasPrefix(title, "[FireGuild]") {
+	if !strings.Contains(body, "Merging this pull request publishes") && !strings.Contains(body, "Merging this pull request removes") || !strings.HasPrefix(title, "[FireGuild]") {
 		f.t.Fatalf("unexpected pull request %q / %q", title, body)
 	}
 	f.next++
@@ -267,4 +267,28 @@ func mustLayer(t *testing.T, s string) skills.Layer {
 		t.Fatal(err)
 	}
 	return l
+}
+
+func TestRemovalOnTheForge(t *testing.T) {
+	s, f := remoteService(t)
+	p, err := s.Propose(ana, "team:mobile", "old-flow", skillMD("old-flow", ""), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Approve(p.ID, carla, ""); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.ProposeRemoval(ana, "team:mobile", "old-flow", "replaced by the new flow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.PR != 2 || !r.Remove || r.Status != StatusPending {
+		t.Fatalf("a removal opens its own pull request: %+v", r)
+	}
+	if r, err = s.Approve(r.ID, carla, ""); err != nil || r.Status != StatusPublished || f.prs[2].state != forge.Merged {
+		t.Fatalf("approving merges the removal: %+v %v", r, err)
+	}
+	if s.Catalog.Find(mustLayer(t, "team:mobile"), "old-flow") != nil {
+		t.Fatal("the removed skill is no longer served")
+	}
 }

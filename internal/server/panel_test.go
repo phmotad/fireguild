@@ -236,8 +236,31 @@ func TestPanelProposalsAndTokens(t *testing.T) {
 		t.Fatal("a guest outside the team cannot read the team's skills")
 	}
 
+	// Removing a skill is a proposal too: ana proposes, bob approves.
+	if _, page := anaWeb.get("/panel/o/acme/skill?layer=team:mobile&name=release-notes"); !strings.Contains(page, "Propose removal") {
+		t.Fatal("a team member may propose removing the team's skill")
+	}
+	code, page := anaWeb.post("/panel/o/acme/skill/remove", url.Values{"layer": {"team:mobile"}, "name": {"release-notes"}, "reason": {"merged into the release skill"}})
+	if code != 200 || !strings.Contains(page, "Removal proposed") || !strings.Contains(page, "SKILL.md") {
+		t.Fatalf("propose removal: %d", code)
+	}
+	pending, err := acme.Proposals.List(proposals.StatusPending)
+	must(t, err)
+	if len(pending) != 1 || !pending[0].Remove {
+		t.Fatalf("one pending removal: %+v", pending)
+	}
+	if _, page := bob.get("/panel/o/acme/proposals/" + pending[0].ID); !strings.Contains(page, "Approve and remove") {
+		t.Fatal("the maintainer is asked to approve the removal")
+	}
+	if code, page := bob.post("/panel/o/acme/proposals/"+pending[0].ID, url.Values{"decision": {"approve"}}); code != 200 || !strings.Contains(page, "Decision saved") {
+		t.Fatalf("approve removal: %d", code)
+	}
+	if code, _ := anaWeb.get("/panel/o/acme/skill?layer=team:mobile&name=release-notes"); code != http.StatusNotFound {
+		t.Fatal("the removed skill is gone from the catalog")
+	}
+
 	// Tokens: shown once, limited to what the person may grant.
-	code, page := anaWeb.post("/panel/o/acme/tokens", url.Values{"action": {"create"}, "name": {"ci"}, "ttl": {"30d"}, "scope": {"skills:read"}})
+	code, page = anaWeb.post("/panel/o/acme/tokens", url.Values{"action": {"create"}, "name": {"ci"}, "ttl": {"30d"}, "scope": {"skills:read"}})
 	if code != 200 || !regexp.MustCompile(`fg_[A-Za-z0-9_-]{20,}`).MatchString(page) {
 		t.Fatalf("token create: %d", code)
 	}

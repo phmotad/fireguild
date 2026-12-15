@@ -28,6 +28,7 @@ A single source of skills per organization, served over MCP to any compatible ag
 | `skills_search` | `query` | ranked skills (BM25 over name, description and body) |
 | `skills_read` | `uri` | content and manifest |
 | `skills_propose` | `name`, `files[]`, `layer`, `reason` | proposal id and status |
+| `skills_remove` | `name`, `layer`, `reason?` | the removal proposal (`remove: true`), id and status |
 | `skills_proposals` | `status?` | your proposals and the ones you can review |
 | `skills_review` | `id`, `decision`, `note?` | approves or rejects; needs the `skills:review` scope and the right to review the layer, your own proposals included (11) |
 
@@ -65,13 +66,14 @@ org (required and default) → team:<slug> → project:<slug> → user:<id>
 | Medium | Team or project skill, or an edit to an existing skill | 1 approval from whoever maintains the layer (11) |
 | High | `org` layer, `required: true`, a skill with `scripts/` or `allowed-tools` | Approval from an organization owner or admin, by PR on the repository |
 
+- **Removing a skill** is a proposal too (`skills_remove`, or "Propose removal" on the skill's page in the panel): its branch deletes the skill's directory, and approving it takes the skill off the catalog. It follows the same review: low risk in the personal layer, medium in a team, high in `org` or when the skill is `required`. The files stay in the repository's history, so a removal is undone by proposing the skill again.
 - **Source of truth:** one git repository per organization. A proposal becomes a branch and a PR when a remote is configured (GitHub, GitLab or Azure Repos), or an internal proposal approved in the panel, which makes a commit.
 
 ### With a remote
 
 - Each org's remote lives under `remotes:` in `fireguild.yaml`: provider, the repository's https URL and the environment variable that holds the token. The token reaches git through the environment, never the command line.
 - When it opens the org, the hub links the local repository to the remote: an empty remote gets the local `main`; a hub without skills adopts the remote's `main`; diverging histories stop the org until someone runs `fireguild remote attach -org <o> -adopt`, which keeps the local `main` on a branch.
-- **Proposing** pushes the branch and opens the PR (title `[FireGuild] <skill> in <layer>`, with author, risk, reason and a link to the panel).
+- **Proposing** pushes the branch and opens the PR (title `[FireGuild] <skill> in <layer>`, or `[FireGuild] remove <skill> from <layer>` for a removal, with author, risk, reason and a link to the panel).
 - **Approving** (panel, MCP or CLI) merges through the forge's API, with the expected commit; if the forge refuses (conflict, checks, branch protection), the proposal stays pending with the reason. The reviewer's note becomes a comment on the PR. **Rejecting** closes the PR with the note.
 - **Sync:** every `sync_interval` (2 min by default) and on `fireguild proposals sync`, the hub pulls the remote's `main` (including changes merged straight on the forge) and closes the proposals whose PRs were merged or closed there, with `forge:<login>` as who decided. On Azure, which completes PRs in the background, the proposal stays "merge requested" until the merge shows up on `main`.
 - **Whoever can merge on the forge also publishes.** FireGuild's risk and review rules apply to what is decided in FireGuild; on the forge, its permissions and branch protection apply. Set up `CODEOWNERS` and required reviews on the skills repository to keep the same policy.

@@ -1181,6 +1181,7 @@ Restored ⇒ Restaurado
 Unassigned ⇒ Sem responsável
 in %s ⇒ em %s
 a new key ⇒ uma chave nova
+Approve and remove ⇒ Aprovar e remover
 your key or token ⇒ sua chave ou token
 Your key for %s ⇒ Sua chave para %s
 run %s ⇒ execução %s
@@ -1199,6 +1200,15 @@ title ⇒ título
 title and details ⇒ título e detalhes
 Card archived ⇒ Card arquivado
 Card restored ⇒ Card restaurado
+Files removed ⇒ Arquivos removidos
 Link added ⇒ Ligação adicionada
 High-risk proposals are reviewed by owners and admins. ⇒ Propostas de alto risco são revisadas por donos e admins.
+Propose removal ⇒ Propor remoção
+removal ⇒ remoção
+Removal ⇒ Remoção
+Removal proposed; it waits for review. ⇒ Remoção proposta; ela aguarda revisão.
+Removed ⇒ Removida
+Skill removed. ⇒ Skill removida.
+The removal is a proposal: whoever maintains the layer reviews it, and the skills history keeps the files. ⇒ A remoção é uma proposta: quem mantém a camada a revisa, e o histórico de skills guarda os arquivos.
+Why it is no longer needed ⇒ Por que ela não é mais necessária
 You do not maintain the layer %s. ⇒ Você não mantém a camada %s.

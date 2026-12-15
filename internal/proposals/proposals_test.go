@@ -185,3 +185,67 @@ func TestAuthorizationAndHighRisk(t *testing.T) {
 		t.Fatalf("want 1 pending, got %d", len(list))
 	}
 }
+
+func TestRemoval(t *testing.T) {
+	s := newService(t)
+	p, err := s.Propose(ana, "team:mobile", "release-app", skillMD("release-app", ""), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Approve(p.ID, carla, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ProposeRemoval(ana, "team:mobile", "no-such-skill", ""); err == nil {
+		t.Fatal("removing a skill that does not exist fails")
+	}
+	if _, err := s.ProposeRemoval(bob, "team:mobile", "release-app", ""); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("only who may propose to the layer proposes a removal: %v", err)
+	}
+
+	// A team skill: the removal waits for a maintainer, like any change.
+	r, err := s.ProposeRemoval(ana, "team:mobile", "release-app", "nobody uses it")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Status != StatusPending || r.Risk != skills.RiskMedium || !r.Remove || len(r.Files) != 0 {
+		t.Fatalf("want a pending medium-risk removal: %+v", r)
+	}
+	if s.Catalog.Find(mustLayer(t, "team:mobile"), "release-app") == nil {
+		t.Fatal("the skill stays until the removal is approved")
+	}
+	if _, err := s.Approve(r.ID, bob, ""); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("bob does not maintain team:mobile: %v", err)
+	}
+	if r, err = s.Approve(r.ID, carla, "ok"); err != nil || r.Status != StatusPublished {
+		t.Fatalf("approve removal: %+v %v", r, err)
+	}
+	if _, err := os.Stat(filepath.Join(s.Repo.Dir, "teams", "mobile", "release-app")); !os.IsNotExist(err) {
+		t.Fatalf("the directory is gone from main: %v", err)
+	}
+	if s.Catalog.Find(mustLayer(t, "team:mobile"), "release-app") != nil {
+		t.Fatal("the removed skill is no longer served")
+	}
+	ev, err := s.Audit.Read(func(e audit.Event) bool { return e.Action == "skill.remove" && e.Target == r.ID }, 1)
+	if err != nil || len(ev) != 1 || ev[0].Actor != "carla" {
+		t.Fatalf("the audit log records the removal: %+v %v", ev, err)
+	}
+
+	// A personal skill goes at once under the low-risk policy.
+	if _, err := s.Propose(ana, "user:ana", "my-notes", skillMD("my-notes", ""), ""); err != nil {
+		t.Fatal(err)
+	}
+	if r, err = s.ProposeRemoval(ana, "user:ana", "my-notes", ""); err != nil || r.Status != StatusPublished || r.Risk != skills.RiskLow {
+		t.Fatalf("personal removal is published by policy: %+v %v", r, err)
+	}
+
+	// Org and required skills are high risk.
+	if p, err = s.Propose(admin, "org", "house-style", skillMD("house-style", ""), ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Approve(p.ID, admin, ""); err != nil {
+		t.Fatal(err)
+	}
+	if r, err = s.ProposeRemoval(admin, "org", "house-style", ""); err != nil || r.Risk != skills.RiskHigh {
+		t.Fatalf("org removal is high risk: %+v %v", r, err)
+	}
+}
