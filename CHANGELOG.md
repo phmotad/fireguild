@@ -6,6 +6,8 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-14
+
 ### Added
 
 - **Removing a skill.** A published skill can now be removed, as a proposal reviewed like any other: the new MCP tool `skills_remove`, or "Propose removal" on the skill's page in the panel. Its branch (or pull request, with a remote) deletes the skill's directory; approving it takes the skill off the catalog. Risk follows the layer: low in your personal layer (published at once under the auto-publish policy), medium in a team, high in `org` or for a required skill. Proposals carry a new `remove` field, and the audit log records an approved removal as `skill.remove`. The files stay in the repository's history.
@@ -13,7 +15,6 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 ### Fixed
 
 - **README on reviewing.** The `skills_review` row still said you never approve your own proposal.
-
 - **Docs on own proposals.** The Portuguese docs and README still said nobody approves their own proposal, which stopped being true for skills in 0.9.1. They now match the English ones, and the curation spec says a curator approves their own memory drafts too (it always worked that way; a test now covers it).
 - **"Arquivados" on a memory item.** In Portuguese, an archived item showed its status in the plural, because the status shared its text with the memory filter tab. Both now say "Arquivado", and the drafts tab says "Rascunho", like the other statuses.
 
@@ -176,6 +177,7 @@ Skills hub.
 - Panel: catalog, proposals, members, projects and audit log.
 - Proposals as pull requests (GitHub, GitLab, Azure Repos), backup and restore.
 
-[Unreleased]: https://github.com/phmotad/fireguild/compare/v0.9.1...main
+[Unreleased]: https://github.com/phmotad/fireguild/compare/v0.9.2...main
+[0.9.2]: https://github.com/phmotad/fireguild/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/phmotad/fireguild/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/phmotad/fireguild/releases/tag/v0.9.0
