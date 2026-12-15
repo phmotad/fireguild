@@ -20,7 +20,7 @@ import (
 
 const instructions = `FireGuild serves your organization's shared skills and team memory.
 Before starting a task, call skills_search (or skills_list) to find a skill that covers it, then skills_read its SKILL.md and follow it.
-When you solve something your team will repeat, propose a skill with skills_propose. Proposals in your own layer (user:<you>) may be published right away; team, project and org proposals wait for review.
+When you solve something your team will repeat, propose a skill with skills_propose (and skills_remove for one that is no longer right). Proposals in your own layer (user:<you>) may be published right away; team, project and org proposals wait for review.
 Call whoami to see your role, teams and the session's project, and projects_list for the projects you can work on.`
 
 // SkillSummary describes a skill in a viewer's effective set.
@@ -91,6 +91,12 @@ type proposeIn struct {
 	Layer  string        `json:"layer" jsonschema:"org, team:<slug>, project:<slug> or user:<your id>"`
 	Files  []proposeFile `json:"files" jsonschema:"every file of the skill, including SKILL.md with name and description in its frontmatter; replaces the whole skill"`
 	Reason string        `json:"reason,omitempty" jsonschema:"why this skill is needed or what changed"`
+}
+
+type removeIn struct {
+	Name   string `json:"name" jsonschema:"name of the published skill to remove"`
+	Layer  string `json:"layer" jsonschema:"the layer it is in: org, team:<slug>, project:<slug> or user:<your id>"`
+	Reason string `json:"reason,omitempty" jsonschema:"why the skill is no longer needed"`
 }
 
 type proposalsIn struct {
@@ -335,6 +341,17 @@ func addProposeTool(srv *mcp.Server, org *Org, p identity.Principal) {
 			files[f.Path] = []byte(f.Content)
 		}
 		prop, err := org.Proposals.Propose(p, in.Layer, in.Name, files, in.Reason)
+		if err != nil {
+			return nil, nil, err
+		}
+		return nil, prop, nil
+	})
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "skills_remove",
+		Description: "Propose removing a published skill from a layer. It is reviewed like skills_propose: " +
+			"a skill in your own layer may go at once; team, project and org skills wait for review. The result is the proposal, with remove set.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in removeIn) (*mcp.CallToolResult, *proposals.Proposal, error) {
+		prop, err := org.Proposals.ProposeRemoval(p, in.Layer, in.Name, in.Reason)
 		if err != nil {
 			return nil, nil, err
 		}

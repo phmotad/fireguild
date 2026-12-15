@@ -134,8 +134,9 @@ Without setup: endpoint `https://<host>/mcp`, OAuth or `Authorization: Bearer <t
 | `skills_search` | The most relevant skills for a task | `skills:read` |
 | `skills_read` | A skill file by its `skill://` URI; on `SKILL.md` it returns the manifest | `skills:read` |
 | `skills_propose` | A new skill or a new version; low risk in the personal layer publishes right away | `skills:propose` |
+| `skills_remove` | Proposes removing a published skill, reviewed like any other proposal | `skills:propose` |
 | `skills_proposals` | Your proposals and the ones you can review | — |
-| `skills_review` | Approves or rejects a proposal (never your own) | `skills:review` |
+| `skills_review` | Approves or rejects a proposal in a layer you may review, your own included | `skills:review` |
 
 Memory, card and connector tools are listed in [05](docs/spec/05-memory.md), [07](docs/spec/07-team-panel.md) and [04](docs/spec/04-gateway-auth-code-mode.md). A personal token's default has every scope except `skills:review` and `admin`. Reviewing requires asking for `skills:review` when creating the token, on purpose: giving an agent the power to publish skills is an explicit decision.
 

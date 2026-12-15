@@ -2341,6 +2341,9 @@
               "reason": {
                 "type": "string"
               },
+              "remove": {
+                "type": "boolean"
+              },
               "risk": {
                 "type": "string"
               },
@@ -2484,6 +2487,9 @@
         "reason": {
           "type": "string"
         },
+        "remove": {
+          "type": "boolean"
+        },
         "risk": {
           "type": "string"
         },
@@ -2583,6 +2589,112 @@
       "type": "object"
     }
   },
+  "skills_remove": {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "layer": {
+          "description": "the layer it is in: org, team:\u003cslug\u003e, project:\u003cslug\u003e or user:\u003cyour id\u003e",
+          "type": "string"
+        },
+        "name": {
+          "description": "name of the published skill to remove",
+          "type": "string"
+        },
+        "reason": {
+          "description": "why the skill is no longer needed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "layer"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "decided_at": {
+          "type": "string"
+        },
+        "decided_by": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "layer": {
+          "type": "string"
+        },
+        "merge_requested_by": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "org": {
+          "type": "string"
+        },
+        "pr": {
+          "type": "integer"
+        },
+        "pr_url": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "remove": {
+          "type": "boolean"
+        },
+        "risk": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "org",
+        "author",
+        "layer",
+        "skill",
+        "risk",
+        "status",
+        "branch",
+        "commit",
+        "files",
+        "created_at"
+      ],
+      "type": "object"
+    }
+  },
   "skills_review": {
     "input": {
       "additionalProperties": false,
@@ -2659,6 +2771,9 @@
         },
         "reason": {
           "type": "string"
+        },
+        "remove": {
+          "type": "boolean"
         },
         "risk": {
           "type": "string"

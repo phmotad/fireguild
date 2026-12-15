@@ -33,17 +33,20 @@ const (
 
 // Proposal is a proposed skill change.
 type Proposal struct {
-	ID        string    `json:"id"`
-	Org       string    `json:"org"`
-	Author    string    `json:"author"`
-	Layer     string    `json:"layer"`
-	Skill     string    `json:"skill"`
-	Risk      string    `json:"risk"`
-	Status    string    `json:"status"`
-	Reason    string    `json:"reason,omitempty"`
-	Branch    string    `json:"branch"`
-	Commit    string    `json:"commit"`
-	Files     []string  `json:"files"`
+	ID     string   `json:"id"`
+	Org    string   `json:"org"`
+	Author string   `json:"author"`
+	Layer  string   `json:"layer"`
+	Skill  string   `json:"skill"`
+	Risk   string   `json:"risk"`
+	Status string   `json:"status"`
+	Reason string   `json:"reason,omitempty"`
+	Branch string   `json:"branch"`
+	Commit string   `json:"commit"`
+	Files  []string `json:"files"`
+	// Remove marks a proposal to delete the skill from its layer; its
+	// branch removes the skill's directory and Files is empty.
+	Remove    bool      `json:"remove,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	DecidedAt time.Time `json:"decided_at,omitzero"`
 	DecidedBy string    `json:"decided_by,omitempty"`
@@ -171,6 +174,80 @@ func (s *Service) Propose(p identity.Principal, layerStr, name string, files map
 	return prop, nil
 }
 
+// ProposeRemoval proposes deleting a published skill from a layer. It is
+// reviewed like any other proposal: personal skills are low risk (and may
+// go at once by policy), team skills medium, org and required skills high.
+func (s *Service) ProposeRemoval(p identity.Principal, layerStr, name, reason string) (*Proposal, error) {
+	layer, err := skills.ParseLayer(layerStr)
+	if err != nil {
+		return nil, err
+	}
+	if err := p.CanPropose(layer); err != nil {
+		return nil, err
+	}
+	if s.Forge != nil {
+		if changed, err := s.Repo.Pull(); err == nil && changed {
+			s.Catalog.Invalidate()
+		}
+	}
+	current := s.Catalog.Find(layer, name)
+	if current == nil {
+		return nil, fmt.Errorf("there is no skill %q in %s", name, layer)
+	}
+	risk := skills.RiskLow
+	switch {
+	case layer.Kind == skills.KindOrg, current.Front.Required:
+		risk = skills.RiskHigh
+	case layer.Kind == skills.KindTeam:
+		risk = skills.RiskMedium
+	}
+
+	id, err := newID()
+	if err != nil {
+		return nil, err
+	}
+	prop := &Proposal{
+		ID: id, Org: s.Org, Author: p.UserID, Layer: layer.String(), Skill: name,
+		Risk: risk, Status: StatusPending, Reason: strings.TrimSpace(reason),
+		Branch: "proposal/" + id, Files: []string{}, Remove: true, CreatedAt: time.Now().UTC(),
+	}
+	msg := fmt.Sprintf("Propose removing %s from %s\n\nProposal: %s\nAuthor: %s\nRisk: %s\n\n%s", name, layer, id, p.UserID, risk, prop.Reason)
+	commit, err := s.Repo.CommitDir(prop.Branch, layer.Dir()+"/"+name, nil, msg)
+	if err != nil {
+		return nil, err
+	}
+	prop.Commit = commit
+	if s.Forge != nil {
+		if err := s.openPR(prop); err != nil {
+			_ = s.Repo.DeleteBranch(prop.Branch)
+			return nil, fmt.Errorf("could not open the pull request: %w", err)
+		}
+	}
+	if err := s.save(prop); err != nil {
+		return nil, err
+	}
+	detail := map[string]any{"skill": name, "layer": prop.Layer, "risk": risk, "remove": true}
+	if prop.PRURL != "" {
+		detail["pr"] = prop.PRURL
+	}
+	if err := s.Audit.Record(audit.Event{Org: s.Org, Actor: p.UserID, Action: "skill.propose", Target: prop.ID,
+		Detail: detail}); err != nil {
+		return nil, err
+	}
+	if risk == skills.RiskLow && layer.Kind == skills.KindUser && s.AutoPublishLow != nil && s.AutoPublishLow() {
+		return s.decide(prop.ID, System{ID: "policy:auto-publish-low"}, true, "low risk, published by policy")
+	}
+	return prop, nil
+}
+
+// publishAction is the audit action of an approved proposal.
+func publishAction(p *Proposal) string {
+	if p.Remove {
+		return "skill.remove"
+	}
+	return "skill.publish"
+}
+
 // Approve publishes a pending proposal.
 func (s *Service) Approve(id string, a Reviewer, note string) (*Proposal, error) {
 	return s.decide(id, a, true, note)
@@ -196,6 +273,9 @@ func (s *Service) decide(id string, a Reviewer, approve bool, note string) (*Pro
 	}
 	action := "skill.reject"
 	msg := fmt.Sprintf("Publish %s in %s\n\nProposal: %s\nApproved-by: %s", prop.Skill, prop.Layer, prop.ID, a.ReviewerID())
+	if prop.Remove {
+		msg = fmt.Sprintf("Remove %s from %s\n\nProposal: %s\nApproved-by: %s", prop.Skill, prop.Layer, prop.ID, a.ReviewerID())
+	}
 	switch {
 	case approve && s.Forge != nil:
 		if prop.PR == 0 {
@@ -219,10 +299,10 @@ func (s *Service) decide(id string, a Reviewer, approve bool, note string) (*Pro
 			return prop, s.Audit.Record(audit.Event{Org: s.Org, Actor: a.ReviewerID(), Action: "skill.merge.requested", Target: prop.ID,
 				Detail: map[string]any{"skill": prop.Skill, "layer": prop.Layer, "pr": prop.PRURL}})
 		}
-		action = "skill.publish"
+		action = publishAction(prop)
 		prop.Status = StatusPublished
 	case approve:
-		action = "skill.publish"
+		action = publishAction(prop)
 		if _, err := s.Repo.Merge(prop.Branch, msg); err != nil {
 			return nil, err
 		}
@@ -358,7 +438,12 @@ func (s *Service) openPR(prop *Proposal) error {
 	defer cancel()
 	title := fmt.Sprintf("[FireGuild] %s in %s", prop.Skill, prop.Layer)
 	var b strings.Builder
-	fmt.Fprintf(&b, "Skill **%s** proposed for layer `%s` by **%s**. Risk: **%s**.\n\n", prop.Skill, prop.Layer, prop.Author, prop.Risk)
+	if prop.Remove {
+		title = fmt.Sprintf("[FireGuild] remove %s from %s", prop.Skill, prop.Layer)
+		fmt.Fprintf(&b, "Removal of skill **%s** from layer `%s` proposed by **%s**. Risk: **%s**.\n\n", prop.Skill, prop.Layer, prop.Author, prop.Risk)
+	} else {
+		fmt.Fprintf(&b, "Skill **%s** proposed for layer `%s` by **%s**. Risk: **%s**.\n\n", prop.Skill, prop.Layer, prop.Author, prop.Risk)
+	}
 	if prop.Reason != "" {
 		fmt.Fprintf(&b, "> %s\n\n", strings.ReplaceAll(prop.Reason, "\n", "\n> "))
 	}
@@ -366,7 +451,11 @@ func (s *Service) openPR(prop *Proposal) error {
 	if s.PanelURL != "" {
 		fmt.Fprintf(&b, " Review it in FireGuild: %s/panel/o/%s/proposals/%s", s.PanelURL, s.Org, prop.ID)
 	}
-	b.WriteString("\n\nMerging this pull request publishes the skill; closing it rejects the proposal.")
+	if prop.Remove {
+		b.WriteString("\n\nMerging this pull request removes the skill; closing it rejects the proposal.")
+	} else {
+		b.WriteString("\n\nMerging this pull request publishes the skill; closing it rejects the proposal.")
+	}
 	pr, err := s.Forge.Open(ctx, prop.Branch, gitrepo.MainBranch, title, b.String())
 	if err != nil {
 		_ = s.Repo.DeleteRemoteBranch(prop.Branch)
@@ -453,7 +542,7 @@ func (s *Service) settle(id string, st forge.Status) (*Proposal, error) {
 		if !s.Repo.Published(p.Commit) {
 			return nil, nil // merged, but main has not caught up yet
 		}
-		action, p.Status = "skill.publish", StatusPublished
+		action, p.Status = publishAction(p), StatusPublished
 		if p.MergeRequestedBy != "" {
 			by = p.MergeRequestedBy
 		}

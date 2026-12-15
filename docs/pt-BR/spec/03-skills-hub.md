@@ -28,6 +28,7 @@ Uma fonte única de skills por organização, servida por MCP a qualquer agente 
 | `skills_search` | `query` | skills ordenadas (BM25 sobre nome, descrição e corpo) |
 | `skills_read` | `uri` | conteúdo e manifesto |
 | `skills_propose` | `name`, `files[]`, `layer`, `reason` | id e status da proposta |
+| `skills_remove` | `name`, `layer`, `reason?` | a proposta de remoção (`remove: true`), id e status |
 | `skills_proposals` | `status?` | as suas propostas e as que você pode revisar |
 | `skills_review` | `id`, `decision`, `note?` | aprova ou rejeita; exige o escopo `skills:review` e nunca vale para a própria proposta (11) |
 
@@ -65,13 +66,14 @@ org (obrigatórias e padrão) → team:<slug> → project:<slug> → user:<id>
 | Médio | Skill de time ou de projeto, ou edição de uma skill existente | 1 aprovação de quem mantém a camada (11) |
 | Alto | Camada `org`, `required: true`, skill com `scripts/` ou `allowed-tools` | Aprovação de um dono ou admin da organização, por PR no repositório |
 
+- **Remover uma skill** também é uma proposta (`skills_remove`, ou "Propor remoção" na página da skill no painel): a branch apaga a pasta da skill, e aprovar tira a skill do catálogo. Segue a mesma revisão: baixo risco na camada pessoal, médio num time, alto em `org` ou quando a skill é `required`. Os arquivos ficam no histórico do repositório, então uma remoção se desfaz propondo a skill de novo.
 - **Fonte da verdade:** um repositório git por organização. Uma proposta vira uma branch e um PR quando há remoto configurado (GitHub, GitLab ou Azure Repos), ou uma proposta interna aprovada no painel, que faz um commit.
 
 ### Com remoto
 
 - O remoto de cada org fica em `remotes:` no `fireguild.yaml`: provedor, a URL https do repositório e a variável de ambiente com o token. O token chega ao git pelo ambiente, nunca pela linha de comando.
 - Ao abrir a org, o hub liga o repositório local ao remoto: um remoto vazio recebe a `main` local; um hub sem skills adota a `main` do remoto; históricos divergentes param a org até alguém rodar `fireguild remote attach -org <o> -adopt`, que guarda a `main` local numa branch.
-- **Propor** empurra a branch e abre o PR (título `[FireGuild] <skill> in <layer>`, com autor, risco, motivo e link para o painel).
+- **Propor** empurra a branch e abre o PR (título `[FireGuild] <skill> in <layer>`, ou `[FireGuild] remove <skill> from <layer>` numa remoção, com autor, risco, motivo e link para o painel).
 - **Aprovar** (painel, MCP ou CLI) faz o merge pela API do forge, com o commit esperado; se o forge recusar (conflito, checks, proteção de branch), a proposta continua pendente com o motivo. A nota de quem revisou vira comentário no PR. **Rejeitar** fecha o PR com a nota.
 - **Sincronização:** a cada `sync_interval` (2 min por padrão) e em `fireguild proposals sync`, o hub puxa a `main` do remoto (inclusive mudanças mergeadas direto no forge) e fecha as propostas cujos PRs foram mergeados ou fechados lá, com `forge:<login>` como quem decidiu. No Azure, que completa PRs em segundo plano, a proposta fica "merge pedido" até o merge aparecer na `main`.
 - **Quem pode fazer merge no forge também publica.** As regras de risco e de revisão do FireGuild valem para o que é decidido no FireGuild; no forge, valem as permissões e a proteção de branch dele. Configure `CODEOWNERS` e revisões obrigatórias no repositório de skills para manter a mesma política.

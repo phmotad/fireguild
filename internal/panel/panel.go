@@ -118,6 +118,7 @@ func (pn *Panel) Register(mux *http.ServeMux) {
 	org("POST /panel/o/{org}/settings", pn.settings)
 	org("GET /panel/o/{org}/skills", pn.skillList)
 	org("GET /panel/o/{org}/skill", pn.skillShow)
+	org("POST /panel/o/{org}/skill/remove", pn.skillRemove)
 	org("GET /panel/o/{org}/proposals", pn.proposalList)
 	org("GET /panel/o/{org}/proposals/{id}", pn.proposalShow)
 	org("POST /panel/o/{org}/proposals/{id}", pn.proposalDecide)

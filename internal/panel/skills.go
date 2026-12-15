@@ -3,6 +3,7 @@ package panel
 import (
 	"bytes"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -139,8 +140,26 @@ func (pn *Panel) skillShow(q *req) error {
 	}
 	return q.render("skill", s.Name, "skills", map[string]any{
 		"S": s, "Layer": layer.String(), "URI": q.rt.Catalog.URI(s, "SKILL.md"), "File": file,
-		"Content": content, "Binary": binary,
+		"Content": content, "Binary": binary, "CanRemove": q.p.CanPropose(layer) == nil,
 	})
+}
+
+// skillRemove proposes removing a skill; the proposal is reviewed like any
+// other, so the page it lands on says whether it is already gone.
+func (pn *Panel) skillRemove(q *req) error {
+	layer, name := q.form("layer"), q.form("name")
+	back := "/panel/o/" + q.org + "/skill?layer=" + url.QueryEscape(layer) + "&name=" + url.QueryEscape(name)
+	p, err := q.rt.Proposals.ProposeRemoval(q.p, layer, name, q.form("reason"))
+	if err != nil {
+		return q.back(back, err)
+	}
+	if p.Status == proposals.StatusPublished {
+		q.flash("ok:" + q.t("Skill removed."))
+	} else {
+		q.flash("ok:" + q.t("Removal proposed; it waits for review."))
+	}
+	http.Redirect(q.w, q.r, "/panel/o/"+q.org+"/proposals/"+p.ID, http.StatusSeeOther)
+	return nil
 }
 
 // canSeeProposal: the author, anyone who may decide it, and admins.
