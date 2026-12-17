@@ -155,6 +155,7 @@ Cost ⇒ Custo
 Could not read this file from the proposal branch. ⇒ Não foi possível ler este arquivo na branch da proposta.
 Create and invite ⇒ Criar e convidar
 Create card ⇒ Criar card
+Create cards and move them in your projects, as your role in each project allows. ⇒ Criar cards e movê-los nos seus projetos, conforme o seu papel em cada projeto.
 Create organization ⇒ Criar organização
 Create project ⇒ Criar projeto
 Create team ⇒ Criar time
@@ -397,6 +398,7 @@ Pull request ⇒ =
 Pull requests ⇒ =
 Question ⇒ Pergunta
 Read ⇒ Ler
+Read the cards of your projects. ⇒ Ler os cards dos seus projetos.
 Read the tools again ⇒ Ler as ferramentas de novo
 Reading the tools uses your account. ⇒ Ler as ferramentas usa a sua conta.
 Reason (kept in the history) ⇒ Motivo (fica no histórico)
