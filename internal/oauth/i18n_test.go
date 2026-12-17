@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/phmotad/fireguild/internal/i18n"
+	"github.com/phmotad/fireguild/internal/identity"
 	"github.com/phmotad/fireguild/internal/store"
 )
 
@@ -128,6 +129,16 @@ func TestSignInLanguage(t *testing.T) {
 		}
 		if !strings.Contains(body, `<html lang="`+c.want+`">`) || !strings.Contains(body, "<h1>"+c.text+"</h1>") {
 			t.Errorf("%q: page not in %s:\n%s", c.accept, c.want, body[:min(400, len(body))])
+		}
+	}
+}
+
+// Every scope a person can grant has a line on the consent page that says
+// what it allows.
+func TestEveryScopeHasHelp(t *testing.T) {
+	for _, sc := range identity.AllScopes {
+		if strings.TrimSpace(scopeHelp[sc]) == "" {
+			t.Errorf("scope %s has no help text on the consent page", sc)
 		}
 	}
 }
