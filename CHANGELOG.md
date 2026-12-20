@@ -6,6 +6,11 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 ## [Unreleased]
 
+### Fixed
+
+- **Consent page for cards.** Signing in a client that asks for `cards:read` or `cards:write` showed those scopes with no description. They now say what they allow, in English and Portuguese, and a test fails when a scope has no description.
+- **README status.** The status line still said 0.9.0.
+
 ## [0.9.2] - 2026-12-14
 
 ### Added
