@@ -6,7 +6,7 @@
 
 A personal open source project. It belongs to no company and is not derived from any company's product.
 
-> Status: **beta**, 0.9.0. Not used in production by any team yet: try it, and expect the contract to still change before 1.0 ([versioning](docs/versioning.md)). What is there: skills, team memory, panel, language models, connectors, cards, RLS isolation, metrics, Helm chart and signed releases; interface and docs also in Portuguese. License: [MIT](LICENSE). What changes in each version is in the [CHANGELOG](CHANGELOG.md), and how versions and the contract work, in [docs/versioning.md](docs/versioning.md). Found a vulnerability? See [SECURITY.md](SECURITY.md), never a public issue. Server in Go, public image at `ghcr.io/phmotad/fireguild`.
+> Status: **beta**, 0.9.2. Not used in production by any team yet: try it, and expect the contract to still change before 1.0 ([versioning](docs/versioning.md)). What is there: skills, team memory, panel, language models, connectors, cards, RLS isolation, metrics, Helm chart and signed releases; interface and docs also in Portuguese. License: [MIT](LICENSE). What changes in each version is in the [CHANGELOG](CHANGELOG.md), and how versions and the contract work, in [docs/versioning.md](docs/versioning.md). Found a vulnerability? See [SECURITY.md](SECURITY.md), never a public issue. Server in Go, public image at `ghcr.io/phmotad/fireguild`.
 
 **Why it exists, what it is for and what it solves:** [docs/why-fireguild.md](docs/why-fireguild.md). **Run it on your server:** [docs/self-host.md](docs/self-host.md). **Run it in production** (Helm, signatures, upgrades, backup, key rotation): [docs/operations.md](docs/operations.md). **Harden it and learn what each role sees:** [docs/security.md](docs/security.md).
 
