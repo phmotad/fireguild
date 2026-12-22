@@ -478,7 +478,9 @@ func (s *Server) showConsent(w http.ResponseWriter, r *http.Request, ar *authReq
 		return
 	}
 	var projects []string
+	anyAdmin := false
 	for _, m := range orgs {
+		anyAdmin = anyAdmin || m.Role == identity.RoleOwner || m.Role == identity.RoleAdmin
 		p, err := s.Store.Principal(m.Org, ws.UserID)
 		if err != nil {
 			continue
@@ -492,6 +494,9 @@ func (s *Server) showConsent(w http.ResponseWriter, r *http.Request, ar *authReq
 	want := requestedScopes(ar.values.Get("scope"))
 	var scopes []scopeOption
 	for _, sc := range identity.AllScopes {
+		if sc == identity.ScopeAdmin && !anyAdmin {
+			continue // nobody could grant it here
+		}
 		scopes = append(scopes, scopeOption{Name: sc, Help: scopeHelp[sc], Checked: slices.Contains(want, sc)})
 	}
 	params := map[string]string{}

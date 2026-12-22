@@ -93,9 +93,9 @@ func (pn *Panel) connectorsAction(q *req) error {
 		if err != nil {
 			return q.back(back+"#approvals", err)
 		}
-		msg := "Denied: " + a.FullName() + " will not run."
+		msg := q.t("Denied: %s will not run.", a.FullName())
 		if a.Status == connect.ApprovalApproved {
-			msg = "Approved once: ask your agent to call " + a.FullName() + " again with the same arguments, within 30 minutes."
+			msg = q.t("Approved once: ask your agent to call %s again with the same arguments, within 30 minutes.", a.FullName())
 		}
 		return q.done(back+"#approvals", msg, "connector.approval", a.Connector, map[string]any{"tool": a.Tool, "status": a.Status})
 	}
@@ -108,12 +108,12 @@ func (pn *Panel) connectorsAction(q *req) error {
 		if err != nil {
 			return q.back(back+"#profiles", err)
 		}
-		return q.done(back+"#profiles", "Profile "+pr.Name+" saved: "+plural(len(pr.Tools), "entry", "entries")+".", "connector.profile", pr.Name, map[string]any{"tools": pr.Tools})
+		return q.done(back+"#profiles", q.t("Profile %s saved: %s.", pr.Name, plural(len(pr.Tools), q.t("entry"), q.t("entries"))), "connector.profile", pr.Name, map[string]any{"tools": pr.Tools})
 	case "profile-remove":
 		if err := pn.Connect.RemoveProfile(q.r.Context(), q.org, q.form("name")); err != nil {
 			return q.back(back+"#profiles", err)
 		}
-		return q.done(back+"#profiles", "Profile "+q.form("name")+" removed.", "connector.profile.remove", q.form("name"), nil)
+		return q.done(back+"#profiles", q.t("Profile %s removed.", q.form("name")), "connector.profile.remove", q.form("name"), nil)
 	case "add":
 	default:
 		return q.back(back, errBadForm)
@@ -232,18 +232,18 @@ func (pn *Panel) connectorAction(q *req) error {
 		if err != nil {
 			return q.back(page, err)
 		}
-		msg := "Tools read: " + plural(res.Tools, "tool", "tools")
+		msg := q.t("Tools read: %s", plural(res.Tools, q.t("tool"), q.t("tools")))
 		if len(res.Added) > 0 {
-			msg += ", " + plural(len(res.Added), "new one", "new ones") + " (disabled)"
+			msg += ", " + plural(len(res.Added), q.t("new one (disabled)"), q.t("new ones (disabled)"))
 		}
 		if len(res.Changed) > 0 {
-			msg += ", " + plural(len(res.Changed), "changed one", "changed ones") + " held until you approve again"
+			msg += ", " + plural(len(res.Changed), q.t("changed one held until you approve again"), q.t("changed ones held until you approve again"))
 		}
 		if len(res.Gone) > 0 {
-			msg += ", " + plural(len(res.Gone), "gone", "gone")
+			msg += ", " + plural(len(res.Gone), q.t("tool gone"), q.t("tools gone"))
 		}
 		if len(res.Skipped) > 0 {
-			msg += ", " + plural(len(res.Skipped), "skipped", "skipped") + " (" + strings.Join(res.Skipped, ", ") + ")"
+			msg += ", " + plural(len(res.Skipped), q.t("tool skipped"), q.t("tools skipped")) + " (" + strings.Join(res.Skipped, ", ") + ")"
 		}
 		return q.done(page, msg+".", "connector.sync", slug, map[string]any{"tools": res.Tools, "added": res.Added, "changed": res.Changed, "gone": res.Gone})
 	case "tools":

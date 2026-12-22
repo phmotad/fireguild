@@ -8,6 +8,7 @@ import (
 	"time"
 	_ "time/tzdata" // time zones chosen in the profile work without the system's database
 
+	"github.com/phmotad/fireguild/internal/cards"
 	"github.com/phmotad/fireguild/internal/i18n"
 )
 
@@ -18,7 +19,7 @@ var labels = map[string]map[string]string{
 	"role": {"owner": "Owner", "admin": "Admin", "member": "Member", "guest": "Guest", "maintainer": "Maintainer", "reader": "Reader", "contributor": "Contributor", "lead": "Lead"},
 	"kind": {"note": "Note", "session": "Session", "pr_summary": "PR summary", "decision": "Decision", "gotcha": "Gotcha", "rule": "Rule", "fact": "Fact",
 		"module_note": "Module note", "contradiction": "Contradiction", "merge": "Duplicate", "aged": "Aged", "stale_code": "Stale code", "promote": "Promote",
-		"person": "Person", "service": "Service account", "team": "Team", "pr": "Pull request", "tool": "Tool", "prompt": "Prompt", "commit": "Commit",
+		"person": "Person", "service": "Service account", "team": "Team", "pr": "Pull request", "start": "Start", "end": "End", "compact": "Context compacted", "tool": "Tool", "prompt": "Prompt", "commit": "Commit",
 		"user": "Person", "org": "Organization", "project": "Project"},
 	"layer": {"org": "Organization", "team": "Team", "project": "Project", "user": "Personal", "working": "Working", "episodic": "Episodic", "semantic": "Semantic"},
 	"status": {"active": "Active", "draft": "Draft", "needs_review": "Needs review", "archived": "Archived", "pending": "Pending", "published": "Published",
@@ -135,9 +136,17 @@ func (c clock) ago(t time.Time) string {
 
 // money formats an amount in dollars with the language's separators.
 func (c clock) money(f float64) string {
-	s := fmt.Sprintf("%.2f", f)
+	format := "%.2f"
+	if f > 0 && f < 0.005 {
+		format = "%.4f" // a call to a small model costs a fraction of a cent
+	}
+	return c.decimal(fmt.Sprintf(format, f))
+}
+
+// decimal puts the language's separator in a formatted number.
+func (c clock) decimal(s string) string {
 	if c.lang == i18n.Portuguese {
-		s = strings.Replace(s, ".", ",", 1)
+		return strings.Replace(s, ".", ",", 1)
 	}
 	return s
 }
@@ -153,6 +162,15 @@ func localFuncs(lang string, loc *time.Location) template.FuncMap {
 		"money":      c.money,
 		"label":      func(group, value string) string { return labelIn(lang, group, value) },
 		"cardDetail": func(action, detail string) string { return cardDetail(lang, action, detail) },
+		"num":        func(f float64) string { return c.decimal(fmt.Sprintf("%.2f", f)) },
+		"delta":      func(a, b float64) string { return c.decimal(fmt.Sprintf("%+.2f", a-b)) },
+		"msg":        func(text string) string { return i18n.Message(lang, text) },
+		"ranks":      func(m map[string]int) string { return ranks(lang, m) },
+		"count": func(n int, one, many string) string {
+			return plural(n, i18n.T(lang, one), i18n.T(lang, many))
+		},
+		"workSummary":  func(w cards.Work) string { return workSummary(lang, w) },
+		"sessionTitle": func(title string) string { return sessionTitle(lang, title) },
 	}
 }
 
@@ -203,3 +221,43 @@ func cardDetail(lang, action, detail string) string {
 	}
 	return detail
 }
+
+// workSummary says in a few words what someone did to a card, in lang.
+func workSummary(lang string, w cards.Work) string {
+	var parts []string
+	for _, a := range w.Did {
+		s := labelIn(lang, "activity", a.Action)
+		if a.Detail != "" && a.Action != "session" {
+			s += " " + cardDetail(lang, a.Action, a.Detail)
+		}
+		if a.Client != "" && a.Client != "panel" && a.Client != "cli" {
+			s += " (via " + a.Client + ")"
+		}
+		if !contains(parts, s) {
+			parts = append(parts, s)
+		}
+	}
+	return strings.Join(parts, "; ")
+}
+
+// sessionTitle translates the title a session's link gets on a card:
+// "claude-code on feat/x".
+func sessionTitle(lang, title string) string {
+	if client, branch, ok := strings.Cut(title, " on "); ok {
+		return i18n.T(lang, "%s on %s", client, branch)
+	}
+	return title
+}
+
+// ranks says how a search found an item: its place in each list.
+func ranks(lang string, m map[string]int) string {
+	var parts []string
+	for _, l := range rankLists {
+		if r, ok := m[l]; ok {
+			parts = append(parts, fmt.Sprintf("%s #%d", i18n.T(lang, l), r))
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+var rankLists = []string{"text", "vector", "graph"}

@@ -35,7 +35,7 @@ func TestLiveBoard(t *testing.T) {
 		t.Fatalf("csp: %s", csp)
 	}
 	if !strings.Contains(page, `<script src="/panel/static/board.js" defer></script>`) || !strings.Contains(page, `data-board`) ||
-		!strings.Contains(page, "PR open") || !strings.Contains(page, "feat/"+one.Ref+"-cache") {
+		!strings.Contains(page, "PR · Open") || !strings.Contains(page, "feat/"+one.Ref+"-cache") {
 		t.Fatalf("board page: %s", page)
 	}
 	// The CSP forbids inline handlers: none may be in the page.

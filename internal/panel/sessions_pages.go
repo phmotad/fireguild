@@ -18,9 +18,9 @@ const sessionsTemplates = `
 {{else}}<div class="card muted">{{if $d.Team}}Others see none of your sessions.{{else}}No sessions yet. They come from the hooks: <code>fireguild setup -hooks</code>.{{end}}</div>{{end}}
 
 {{if not $d.Team}}<h2>Who sees sessions</h2>
-<p class="muted"><strong>full</strong>: the project's members see the timeline, prompts included. <strong>summary</strong>: card, pull requests, files touched, length and counts, without prompts or commands. <strong>private</strong>: only the person and the organization's admins.</p>
+<p class="muted"><strong>{{label "mode" "full"}}</strong>: the project's members see the timeline, prompts included. <strong>{{label "mode" "summary"}}</strong>: card, pull requests, files touched, length and counts, without prompts or commands. <strong>{{label "mode" "private"}}</strong>: only the person and the organization's admins.</p>
 <div class="scroll"><table><tr><th>Where</th><th>Visibility</th><th></th></tr>
-<tr><td>The organization <span class="muted">(projects that did not choose)</span></td><td><span class="badge">{{$d.OrgMode}}</span></td>
+<tr><td>The organization <span class="muted">(projects that did not choose)</span></td><td><span class="badge">{{label "mode" $d.OrgMode}}</span></td>
 <td>{{if .Admin}}<form method="post" class="inline">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="visibility"><input type="hidden" name="project" value="">
 <select name="mode" aria-label="Organization visibility">{{range $d.Modes}}<option value="{{.}}"{{if eq . $d.OrgMode}} selected{{end}}>{{label "mode" .}}</option>{{end}}</select><button class="small" type="submit">Save</button></form>{{end}}</td></tr>
 {{range $d.Visibility}}<tr><td>{{.Project}}</td><td><span class="badge">{{label "mode" .Mode}}</span>{{if not .Own}} <span class="muted">from the organization</span>{{end}}</td>
@@ -31,8 +31,8 @@ const sessionsTemplates = `
 {{define "session"}}{{template "head" .}}{{$d := .D}}{{$s := $d.S}}
 <p class="muted"><a href="/panel/o/{{.Org}}/sessions{{if $d.Team}}?view=team{{end}}">Sessions</a> / {{$s.User}}</p>
 <h1>{{if $s.Title}}{{$s.Title}}{{else}}Session of {{$s.User}}{{end}}</h1>
-<p class="lead">{{$s.User}} with {{$s.Client}}{{if $s.Project}} in {{$s.Project}}{{end}} · {{date $s.Start}} · {{dur $s.Duration}}{{if not $s.Ended}} <span class="muted">(no end received)</span>{{end}} · {{$s.Prompts}} prompts, {{$s.ToolCalls}} tool calls{{if $s.Project}} · project visibility <span class="badge">{{label "mode" $s.Mode}}</span>{{end}}</p>
-{{if $d.Team}}<div class="card">You are seeing this session as a member of {{$s.Project}} does: <strong>{{$s.View}}</strong>. <a href="{{$d.Self}}">See all of it</a></div>
+<p class="lead">{{$s.User}} with {{$s.Client}}{{if $s.Project}} in {{$s.Project}}{{end}} · {{date $s.Start}} · {{dur $s.Duration}}{{if not $s.Ended}} <span class="muted">(no end received)</span>{{end}} · {{count $s.Prompts "prompt" "prompts"}}, {{count $s.ToolCalls "tool call" "tool calls"}}{{if $s.Project}} · project visibility <span class="badge">{{label "mode" $s.Mode}}</span>{{end}}</p>
+{{if $d.Team}}<div class="card">You are seeing this session as a member of {{$s.Project}} does: <strong>{{label "mode" $s.View}}</strong>. <a href="{{$d.Self}}">See all of it</a></div>
 {{else if $d.Mine}}<p><a href="{{$d.Self}}?view=team">See it as others do</a></p>
 {{else if eq $s.View "summary"}}<div class="card muted">Project {{$s.Project}} shows a summary of sessions: no prompts or commands.</div>{{end}}
 {{if or $s.Cards $d.S.Branch}}<p>{{if $s.Branch}}Branch <code>{{$s.Branch}}</code>{{end}}{{if $s.Cards}} · cards {{range $s.Cards}}<a href="/panel/o/{{$.Org}}/cards/{{.}}">{{.}}</a> {{end}}{{end}}</p>{{end}}

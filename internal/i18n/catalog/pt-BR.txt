@@ -2,7 +2,7 @@
 # "⇒ =" keeps the English text (names, commands, examples, enum values).
 # Lines starting with # are comments. The panel test lists what is missing.
 (Models), the summary reads the diff. ⇒ (Modelos), o resumo lê o diff.
-(asked by ⇒ (perguntado por
+(asked by ⇒ (pedido por
 (changed files are not listed) ⇒ (os arquivos alterados não são listados)
 (memory time zone) ⇒ (fuso da memória)
 (no end received) ⇒ (sem fim recebido)
@@ -56,8 +56,6 @@
 ; with hooks on ( ⇒ ; com os hooks ligados (
 A bare token in Authorization is sent as ⇒ Um token sem esquema em Authorization é enviado como
 A new account gets a link to set its password. An existing account is just added. ⇒ Uma conta nova recebe um link para definir a senha. Uma conta que já existe só é adicionada.
-A profile is the set of tools a session lists up front ( ⇒ Um perfil é o conjunto de ferramentas que a sessão lista de saída (
-A project grant counts in sessions of that project (the ⇒ Uma concessão a um projeto vale nas sessões desse projeto (o
 API base address (empty takes the document's first server ⇒ Endereço base da API (vazio usa o primeiro servidor do documento
 API key (stored sealed; leave empty to keep the current one) ⇒ Chave de API (guardada selada; deixe vazio para manter a atual)
 API token to read the changed files (read-only is enough; empty removes it) ⇒ Token de API para ler os arquivos alterados (só leitura basta; vazio remove)
@@ -225,7 +223,6 @@ Flagged item on top ⇒ Item marcado no topo
 Flagged top ⇒ Marcado no topo
 For ⇒ Para
 For agents that run on their own (review, curation, CI). They never use a person's token. ⇒ Para agentes que rodam sozinhos (revisão, curadoria, CI). Eles nunca usam o token de uma pessoa.
-Found ⇒ Achados
 Found by ⇒ Achado por
 From ⇒ De
 Git remote ⇒ Remoto git
@@ -397,7 +394,6 @@ Publish low-risk personal skills without review ⇒ Publicar skills pessoais de 
 Pull request ⇒ =
 Pull requests ⇒ =
 Question ⇒ Pergunta
-Read ⇒ Ler
 Read the cards of your projects. ⇒ Ler os cards dos seus projetos.
 Read the tools again ⇒ Ler as ferramentas de novo
 Reading the tools uses your account. ⇒ Ler as ferramentas usa a sua conta.
@@ -651,8 +647,6 @@ git@github.com:acme/site.git ⇒ =
 give the token a name, such as the machine or job that uses it ⇒ dê um nome ao token, como a máquina ou o job que o usa
 gone ⇒ sumiu
 guest ⇒ =
-header that ⇒ header que
-header, or ⇒ header, ou
 held as near duplicates ⇒ retidos como quase duplicatas
 hit@5 ⇒ =
 how others see your sessions ⇒ como os outros veem suas sessões
@@ -704,10 +698,8 @@ not in the top 10 ⇒ fora dos 10 primeiros
 nothing waits ⇒ nada esperando
 nowhere: leave it ⇒ lugar nenhum: deixar onde está
 of ⇒ de
-off ⇒ desligada
 ok ⇒ =
 older than ⇒ com mais de
-on ⇒ ligada
 on average ⇒ em média
 only ⇒ só
 only an owner removes a connector that holds the organization's credential ⇒ só um dono remove um conector que guarda a credencial da organização
@@ -724,7 +716,6 @@ pr-reviewer ⇒ =
 private ⇒ privada
 private: only grants ⇒ privado: só concessões
 project ⇒ projeto
-prompts, ⇒ =
 proposal(s) for you: ⇒ proposta(s) para você:
 pull request ⇒ =
 pull request # ⇒ =
@@ -784,8 +775,6 @@ webhook. ⇒ .
 whole organization ⇒ organização inteira
 with ⇒ com
 working_note_append ⇒ =
-writes). Tokens need the ⇒ escreve). Os tokens precisam do escopo
-writes: ⇒ escreve:
 yet ⇒ ainda
 you can review ⇒ que você pode revisar
 you cannot disable your own account here; use the CLI on the server ⇒ você não pode desativar a própria conta aqui; use a CLI no servidor
@@ -834,7 +823,7 @@ Approved ⇒ Aprovadas
 Approved. ⇒ Aprovada.
 Cards of %s are now named %s-1, %s-2… ⇒ Os cards de %s agora se chamam %s-1, %s-2…
 Connector %s removed; the record of its calls stays. ⇒ Conector %s removido; o registro das chamadas continua.
-Connector saved; %s found. Enable the ones agents may call, then grant the connector. ⇒ Conector salvo; %s encontradas. Ligue as que os agentes podem chamar e depois conceda o conector.
+Connector saved; %s found. Enable the ones agents may call, then grant the connector. ⇒ Conector salvo; encontrado: %s. Ligue o que os agentes podem chamar e depois conceda o conector.
 Connector turned off: agents no longer see its tools. ⇒ Conector desligado: os agentes não veem mais as ferramentas dele.
 Connector turned on. ⇒ Conector ligado.
 Consolidation of %s started. Reload to see the result. ⇒ Consolidação de %s iniciada. Recarregue para ver o resultado.
@@ -855,7 +844,7 @@ Sessions of the organization are now %s. ⇒ As sessões da organização agora 
 Sessions of project %s are now %s. ⇒ As sessões do projeto %s agora são %s.
 Status changed to %s. ⇒ Status mudou para %s.
 Team %s created. ⇒ Time %s criado.
-Tools saved: %s on. ⇒ Ferramentas salvas: %s ligadas.
+Tools saved: %s on. ⇒ Ferramentas salvas; agora em uso: %s.
 Webhook of %s removed. ⇒ Webhook do %s removido.
 Your %s account is connected. ⇒ Sua conta %s está conectada.
 Your %s account is disconnected. ⇒ Sua conta %s foi desconectada.
@@ -1214,3 +1203,105 @@ Skill removed. ⇒ Skill removida.
 The removal is a proposal: whoever maintains the layer reviews it, and the skills history keeps the files. ⇒ A remoção é uma proposta: quem mantém a camada a revisa, e o histórico de skills guarda os arquivos.
 Why it is no longer needed ⇒ Por que ela não é mais necessária
 You do not maintain the layer %s. ⇒ Você não mantém a camada %s.
+%d batches failed: %s ⇒ %d lotes falharam: %s
+%d of %d on ⇒ %d de %d em uso
+%d of %d writes ⇒ %d de %d gravações
+%s already exists ⇒ %s já existe
+%s changed by %d lines in merged pull requests since this was written ⇒ %s mudou %d linhas em pull requests mesclados desde que isto foi escrito
+%s changed by %d lines in merged pull requests since this was written (latest: %s) ⇒ %s mudou %d linhas em pull requests mesclados desde que isto foi escrito (o mais recente: %s)
+%s has no access to project %s ⇒ %s não tem acesso ao projeto %s
+%s has not ended yet ⇒ %s ainda não terminou
+%s is not a member of the organization ⇒ %s não é membro da organização
+%s on %s ⇒ %s em %s
+%s was removed or renamed since this was written ⇒ %s foi removido ou renomeado desde que isto foi escrito
+%s was removed or renamed since this was written (latest: %s) ⇒ %s foi removido ou renomeado desde que isto foi escrito (o mais recente: %s)
+). Tokens need the ⇒ ). Os tokens precisam do escopo
+, or ⇒ , ou
+, written by ⇒ , escrito por
+A profile is the set of tools a session lists up front (the header ⇒ Um perfil é o conjunto de ferramentas que a sessão lista de saída (o header
+A project grant counts in sessions of that project (the header ⇒ Uma concessão a um projeto vale nas sessões desse projeto (o header
+Approved once: ask your agent to call %s again with the same arguments, within 30 minutes. ⇒ Aprovado uma vez: peça ao seu agente para chamar %s de novo com os mesmos argumentos, em até 30 minutos.
+Approving activates the merged page; the %d items it replaces are archived as superseded. ⇒ Aprovar ativa a página mesclada; os %d itens que ela substitui são arquivados como substituídos.
+Approving activates the rule; the decision it comes from stays. ⇒ Aprovar ativa a regra; a decisão de onde ela veio continua.
+Approving activates the rule; the fact it comes from stays. ⇒ Aprovar ativa a regra; o fato de onde ela veio continua.
+Approving activates the rule; the gotcha it comes from stays. ⇒ Aprovar ativa a regra; a armadilha de onde ela veio continua.
+Approving archives the item. It can be restored from its page. ⇒ Aprovar arquiva o item. Ele pode ser restaurado na página dele.
+Archived automatically; undo restores it for %d days. ⇒ Arquivado automaticamente; dá para desfazer por %d dias.
+Both moved to needs_review and linked as contradicting: fix or archive the wrong one from its page. ⇒ Os dois foram para "Precisa de revisão" e ligados como contraditórios: corrija ou arquive o errado na página dele.
+Context compacted ⇒ Contexto compactado
+Denied: %s will not run. ⇒ Negado: %s não vai rodar.
+End ⇒ Fim
+Found on ⇒ Encontrado em
+Items read ⇒ Itens lidos
+Moved to needs_review: check it against the code, then approve or fix it from its page. ⇒ Foi para "Precisa de revisão": confira com o código e depois aprove ou corrija na página dele.
+PR · ⇒ =
+Profile %s removed. ⇒ Perfil %s removido.
+Profile %s saved: %s. ⇒ Perfil %s salvo: %s.
+Session of %s ⇒ Sessão de %s
+Sign-in from %s ⇒ Login de %s
+Skill proposed ⇒ Skill proposta
+Start ⇒ Início
+Tools read: %s ⇒ Ferramentas lidas: %s
+a board has 1 to %d columns ⇒ um quadro tem de 1 a %d colunas
+a card body has at most %d characters ⇒ o texto de um card tem no máximo %d caracteres
+a card has at most %d labels ⇒ um card tem no máximo %d etiquetas
+a card key is 2 to 10 letters and digits, starting with a letter (APP) ⇒ a chave dos cards tem de 2 a 10 letras e números, começando por letra (APP)
+a card title has 1 to %d characters ⇒ o título de um card tem de 1 a %d caracteres
+a column name has 1 to 40 characters ⇒ o nome de uma coluna tem de 1 a 40 caracteres
+a connector name is 2 to 30 lowercase letters, digits and single dashes, like linear or sentry ⇒ o nome de um conector tem de 2 a 30 letras minúsculas, números e hifens simples, como linear ou sentry
+a group was not reviewed: %s ⇒ um grupo não foi revisado: %s
+an organization credential needs the secret (token or key) ⇒ uma credencial da organização precisa do segredo (token ou chave)
+another project uses the key %s ⇒ outro projeto usa a chave %s
+archive this decision: %s ⇒ arquivar esta decisão: %s
+archive this rule: %s ⇒ arquivar esta regra: %s
+archived: %s ⇒ arquivado: %s
+at the address ⇒ no endereço
+card %s is not in that column ⇒ o card %s não está nessa coluna
+changed one held until you approve again ⇒ alterada, retida até você aprovar de novo
+changed ones held until you approve again ⇒ alteradas, retidas até você aprovar de novo
+column %s has %d cards (archived included): move them first ⇒ a coluna %s tem %d cards (contando os arquivados): mova-os antes
+day must be YYYY-MM-DD ⇒ o dia deve ser AAAA-MM-DD
+entries ⇒ entradas
+entry ⇒ entrada
+give the credential again to send it to another address or header ⇒ informe a credencial de novo para enviá-la a outro endereço ou header
+graph ⇒ grafo
+high-risk proposals are approved one at a time ⇒ propostas de alto risco são aprovadas uma de cada vez
+invalid connector: %s ⇒ conector inválido: %s
+invalid consolidation: %s ⇒ consolidação inválida: %s
+invalid: %s ⇒ inválido: %s
+make it a rule: %s ⇒ transformar em regra: %s
+merge %d items: %s ⇒ mesclar %d itens: %s
+new one (disabled) ⇒ nova (desligada)
+new ones (disabled) ⇒ novas (desligadas)
+no model for the contradictions task (panel: Models): merges and contradictions were not checked ⇒ sem modelo para a tarefa de contradições (painel: Modelos): mesclas e contradições não foram verificadas
+no model for the extract task (panel: Models) ⇒ sem modelo para a tarefa de extração (painel: Modelos)
+not retrieved, used or changed in %d days, and confidence %s ⇒ sem ser recuperado, usado ou alterado há %d dias, e com confiança %s
+nothing was written that day ⇒ nada foi escrito nesse dia
+only %d groups of related items were reviewed; the rest wait for the next run ⇒ só %d grupos de itens relacionados foram revisados; os outros esperam a próxima rodada
+only automatic archives of the last %d days can be undone ⇒ só dá para desfazer arquivamentos automáticos dos últimos %d dias
+only owners and admins can hold the admin scope ⇒ só donos e admins podem ter o escopo admin
+only the first %d of %d batches were read ⇒ só os primeiros %d de %d lotes foram lidos
+org %s needs at least one owner ⇒ a organização %s precisa de pelo menos um dono
+prompt ⇒ =
+prompts ⇒ =
+stopped: the monthly model budget is used up ⇒ parou: o orçamento mensal de modelos acabou
+the address must be an http(s) URL of the MCP server, like https://mcp.linear.app/mcp ⇒ o endereço deve ser uma URL http(s) do servidor MCP, como https://mcp.linear.app/mcp
+the project has cards: their ids would change ⇒ o projeto já tem cards: os códigos deles mudariam
+this call is not waiting for you: it was decided, expired or is someone else's ⇒ esta chamada não espera por você: já foi decidida, expirou ou é de outra pessoa
+this day was already consolidated; force runs it again ⇒ este dia já foi consolidado; marque a opção de rodar de novo para repetir
+this decision came up in %d sessions, pull requests or days of notes ⇒ esta decisão apareceu em %d sessões, pull requests ou dias de notas
+this fact came up in %d sessions, pull requests or days of notes ⇒ este fato apareceu em %d sessões, pull requests ou dias de notas
+this gotcha came up in %d sessions, pull requests or days of notes ⇒ esta armadilha apareceu em %d sessões, pull requests ou dias de notas
+this proposal was already decided ⇒ esta proposta já foi decidida
+this proposal was already decided: %s ⇒ esta proposta já foi decidida: %s
+this week was already curated; force runs it again ⇒ esta semana já passou pela curadoria; marque a opção de rodar de novo para repetir
+tool call ⇒ chamada de ferramenta
+tool gone ⇒ ferramenta sumiu
+tool skipped ⇒ ferramenta pulada
+tools gone ⇒ ferramentas sumiram
+tools skipped ⇒ ferramentas puladas
+turned off ⇒ desligado
+turned on ⇒ ligado
+two columns are called %s ⇒ duas colunas se chamam %s
+user %s is disabled ⇒ o usuário %s está desativado
+vector ⇒ vetor

@@ -22,7 +22,7 @@ import (
 // that reach a person.
 func oauthTexts(t *testing.T) []string {
 	t.Helper()
-	texts, err := i18n.Texts("layout", pageSource, nil)
+	texts, err := i18n.Texts("layout", pageSource, funcs)
 	if err != nil {
 		t.Fatal(err)
 	}

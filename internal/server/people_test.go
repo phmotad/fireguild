@@ -34,13 +34,13 @@ func TestPeople(t *testing.T) {
 		t.Fatalf("people: %d %s", code, page)
 	}
 	_, page := bob.get("/panel/o/acme/people/ana")
-	for _, want := range []string{c.Ref + "</a> Cache the catalog", "moved Backlog → In progress (via claude-code)", "https://github.com/acme/app/pull/7",
+	for _, want := range []string{c.Ref + "</a> Cache the catalog", "Moved Backlog → In progress (via claude-code)", "https://github.com/acme/app/pull/7",
 		"cache the catalog for five minutes", "The catalog cache needs a warmup", "Open cards assigned", "previous week"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("person page lacks %q: %s", want, page)
 		}
 	}
-	if _, page = bob.get("/panel/o/acme/people/ana?week=2020-01-06"); strings.Contains(page, "moved Backlog") || !strings.Contains(page, "No card this week") ||
+	if _, page = bob.get("/panel/o/acme/people/ana?week=2020-01-06"); strings.Contains(page, "Moved Backlog") || !strings.Contains(page, "No card this week") ||
 		!strings.Contains(page, "next week") {
 		t.Fatalf("an old week: %s", page)
 	}

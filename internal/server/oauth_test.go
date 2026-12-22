@@ -295,7 +295,11 @@ func TestDenyAndAdminScope(t *testing.T) {
 	// asking for the admin scope is refused on the page, not silently granted.
 	resp, err = b.Get(srv.URL + "/oauth/authorize?" + q.Encode())
 	must(t, err)
-	form := hidden(body(t, resp))
+	consent := body(t, resp)
+	if !strings.Contains(consent, `value="`+identity.ScopeCardsWrite+`"`) || strings.Contains(consent, `value="`+identity.ScopeAdmin+`"`) {
+		t.Error("a member is offered every scope but admin")
+	}
+	form := hidden(consent)
 	form.Set("org", "acme")
 	form.Set("decision", "allow")
 	form["scope_grant"] = []string{identity.ScopeAdmin}

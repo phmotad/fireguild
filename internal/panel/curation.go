@@ -183,7 +183,7 @@ func (pn *Panel) curationAction(q *req) error {
 		var failed []string
 		for _, r := range res {
 			if r.Err != nil {
-				failed = append(failed, fmt.Sprintf("#%d: %v", r.ID, r.Err))
+				failed = append(failed, fmt.Sprintf("#%d: %s", r.ID, i18n.Message(q.lang, r.Err.Error())))
 			} else {
 				done = append(done, r.ID)
 			}

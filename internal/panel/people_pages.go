@@ -16,7 +16,7 @@ const peopleTemplates = `
 {{if $d.Assigned}}<h2>Open cards assigned</h2><div class="card rows"><div class="list">{{range $d.Assigned}}<a href="/panel/o/{{$.Org}}/cards/{{.Ref}}"><span class="ico">{{icon "cards"}}</span><span class="txt"><strong>{{.Title}}</strong><span>{{.Ref}}</span></span><span class="badge">{{T .Column}}</span>{{icon "chevron"}}</a>{{end}}</div></div>{{end}}
 
 <h2>Cards worked on</h2>
-{{if $d.Worked}}<div class="scroll"><table><tr><th>Card</th><th>Now</th><th>What happened</th></tr>{{range $d.Worked}}<tr><td><a href="/panel/o/{{$.Org}}/cards/{{.Ref}}">{{.Ref}}</a> {{.Title}}</td><td><span class="badge{{if .Done}} ok{{end}}">{{T .Column}}</span></td><td class="muted">{{.Summary}}</td></tr>{{end}}</table></div>
+{{if $d.Worked}}<div class="scroll"><table><tr><th>Card</th><th>Now</th><th>What happened</th></tr>{{range $d.Worked}}<tr><td><a href="/panel/o/{{$.Org}}/cards/{{.Ref}}">{{.Ref}}</a> {{.Title}}</td><td><span class="badge{{if .Done}} ok{{end}}">{{T .Column}}</span></td><td class="muted">{{workSummary .}}</td></tr>{{end}}</table></div>
 {{else}}<p class="muted">No card this week.</p>{{end}}
 
 <h2>Pull requests</h2>

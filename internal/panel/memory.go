@@ -217,7 +217,7 @@ func (pn *Panel) memoryAction(q *req) error {
 		if _, err := pn.Memory.SetStatus(ctx, q.p, id, status, q.form("reason")); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, q.t("Status changed to %s.", status), "memory.status", id, map[string]any{"status": status, "reason": q.form("reason")})
+		return q.done(back, q.t("Status changed to %s.", q.label("status", status)), "memory.status", id, map[string]any{"status": status, "reason": q.form("reason")})
 	}
 	return q.back(back, errBadForm)
 }

@@ -84,9 +84,9 @@ func (pn *Panel) sessionsAction(q *req) error {
 	if err := pn.Sessions.SetMode(q.r.Context(), q.p, project, mode); err != nil {
 		return q.back(back, err)
 	}
-	msg := q.t("Sessions of the organization are now %s.", mode)
+	msg := q.t("Sessions of the organization are now %s.", q.label("mode", mode))
 	if project != "" {
-		msg = q.t("Sessions of project %s are now %s.", project, mode)
+		msg = q.t("Sessions of project %s are now %s.", project, q.label("mode", mode))
 	}
 	if mode == "" {
 		msg = q.t("Project %s now follows the organization.", project)
@@ -109,6 +109,6 @@ func (pn *Panel) sessionPage(q *req) error {
 		return err
 	}
 	self := "/panel/o/" + q.org + "/sessions/" + url.PathEscape(user) + "/" + url.PathEscape(id)
-	return q.render("session", "Session of "+user, "sessions", map[string]any{"S": d, "Team": team,
+	return q.render("session", q.t("Session of %s", user), "sessions", map[string]any{"S": d, "Team": team,
 		"Mine": user == q.p.UserID, "Self": self})
 }

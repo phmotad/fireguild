@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/phmotad/fireguild/internal/cards"
 	"github.com/phmotad/fireguild/internal/gitevents"
 	"github.com/phmotad/fireguild/internal/i18n"
 	"github.com/phmotad/fireguild/internal/llm"
@@ -38,6 +39,13 @@ func panelTexts(t *testing.T) []string {
 	for _, m := range regexp.MustCompile(`\{\{T "([^"]+)"`).FindAllStringSubmatch(pageSource, -1) {
 		texts = append(texts, m[1])
 	}
+	// Nouns given to count in the templates: {{count .N "prompt" "prompts"}}.
+	for _, m := range regexp.MustCompile(`\{\{count [^ ]+ "([^"]+)" "([^"]+)"`).FindAllStringSubmatch(pageSource, -1) {
+		texts = append(texts, m[1], m[2])
+	}
+	texts = append(texts, rankLists...)
+	texts = append(texts, i18n.Formats...)
+	texts = append(texts, i18n.Messages...)
 	// Texts other packages give the panel to show.
 	for _, p := range llm.Presets {
 		texts = append(texts, p.Label)
@@ -240,5 +248,47 @@ func TestStatusLabelsAreSingular(t *testing.T) {
 		if got := labelIn("pt-BR", "status", value); got != want {
 			t.Errorf("status %s in pt-BR: %q, want %q", value, got, want)
 		}
+	}
+}
+
+// Browsers compile a pattern attribute with the v flag, where a "-" inside
+// a class must be escaped; one they cannot compile is ignored, and the
+// form is sent unchecked.
+func TestPatternsCompileInBrowsers(t *testing.T) {
+	found := regexp.MustCompile(`pattern="([^"]*)"`).FindAllStringSubmatch(pageSource, -1)
+	if len(found) == 0 {
+		t.Fatal("no pattern found: the test looks in the wrong place")
+	}
+	bare := regexp.MustCompile(`[^\\]-\]`)
+	for _, m := range found {
+		if bare.MatchString(m[1]) {
+			t.Errorf("pattern %q: escape the - at the end of the class", m[1])
+		}
+		if _, err := regexp.Compile("^(?:" + m[1] + ")$"); err != nil {
+			t.Errorf("pattern %q: %v", m[1], err)
+		}
+	}
+}
+
+// Times go through date, which knows the person's time zone and language.
+func TestNoRawTimesInTemplates(t *testing.T) {
+	if m := regexp.MustCompile(`\.Format "[^"]*"`).FindString(pageSource); m != "" {
+		t.Errorf("a template formats a time by itself (%s): use date", m)
+	}
+}
+
+func TestSmallNumbersInPortuguese(t *testing.T) {
+	c := clock{lang: i18n.Portuguese}
+	for in, want := range map[float64]string{0: "0,00", 0.0004: "0,0004", 0.01: "0,01", 12.5: "12,50"} {
+		if got := c.money(in); got != want {
+			t.Errorf("money(%v) = %q, want %q", in, got, want)
+		}
+	}
+	w := cards.Work{Did: []cards.Activity{{Action: "created", Detail: "in Backlog"}, {Action: "moved", Detail: "Backlog → Done", Client: "claude-code"}}}
+	if got, want := workSummary(i18n.Portuguese, w), "Criado em Backlog; Movido Backlog → Concluído (via claude-code)"; got != want {
+		t.Errorf("work summary %q, want %q", got, want)
+	}
+	if got, want := sessionTitle(i18n.Portuguese, "claude-code on feat/x"), "claude-code em feat/x"; got != want {
+		t.Errorf("session title %q, want %q", got, want)
 	}
 }

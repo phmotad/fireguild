@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/phmotad/fireguild/internal/cards"
 	"github.com/phmotad/fireguild/internal/i18n"
 )
 
@@ -55,23 +56,19 @@ var funcs = template.FuncMap{
 		}
 		return map[string]string{"ID": id, "Label": name}
 	},
-	"list5": list5,
-	"pct":   func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
-	"num":   func(f float64) string { return fmt.Sprintf("%.2f", f) },
-	"words": func(s string) string { return strings.ReplaceAll(s, "_", " ") },
-	"delta": func(a, b float64) string { return fmt.Sprintf("%+.2f", a-b) },
-	"money": func(f float64) string { return fmt.Sprintf("%.2f", f) },
-	"inc":   func(i int) int { return i + 1 },
-	"plain": func(s string) string { return strings.ReplaceAll(s, "**", "") },
-	"ranks": func(m map[string]int) string {
-		var parts []string
-		for _, l := range []string{"text", "vector", "graph"} {
-			if r, ok := m[l]; ok {
-				parts = append(parts, fmt.Sprintf("%s #%d", l, r))
-			}
-		}
-		return strings.Join(parts, " · ")
-	},
+	"list5":        list5,
+	"pct":          func(f float64) string { return fmt.Sprintf("%.0f%%", f*100) },
+	"num":          func(f float64) string { return fmt.Sprintf("%.2f", f) },
+	"words":        func(s string) string { return strings.ReplaceAll(s, "_", " ") },
+	"delta":        func(a, b float64) string { return fmt.Sprintf("%+.2f", a-b) },
+	"money":        func(f float64) string { return fmt.Sprintf("%.2f", f) },
+	"inc":          func(i int) int { return i + 1 },
+	"plain":        func(s string) string { return strings.ReplaceAll(s, "**", "") },
+	"ranks":        func(m map[string]int) string { return ranks(i18n.English, m) },
+	"msg":          func(text string) string { return text },
+	"count":        plural,
+	"workSummary":  func(w cards.Work) string { return workSummary(i18n.English, w) },
+	"sessionTitle": func(title string) string { return title },
 	"statusClass": func(s string) string {
 		switch s {
 		case "needs_review":

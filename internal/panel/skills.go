@@ -207,7 +207,11 @@ func (pn *Panel) proposalShow(q *req) error {
 			continue
 		}
 		pf := proposalFile{Path: f, Content: string(b), Binary: !skills.IsText(b), State: "new"}
-		if current != nil {
+		// Once published, the catalog has this very version: there is
+		// nothing left to compare it with.
+		if p.Status == proposals.StatusPublished {
+			pf.State = ""
+		} else if current != nil {
 			if old, _, err := current.ReadFile(f); err == nil {
 				pf.State = "changed"
 				if bytes.Equal(old, b) {

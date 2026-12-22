@@ -311,7 +311,7 @@ func (q *req) done(back, msg, action, target string, detail map[string]any) erro
 
 // back returns to a page with an error the person can fix.
 func (q *req) back(path string, err error) error {
-	q.flash("err:" + q.t(humanError(err)))
+	q.flash("err:" + i18n.Message(q.lang, humanError(err)))
 	http.Redirect(q.w, q.r, path, http.StatusSeeOther)
 	return nil
 }
@@ -391,6 +391,9 @@ func (q *req) renderPart(name string, data map[string]any) error {
 
 // t translates a text for the person, formatting it with args.
 func (q *req) t(text string, args ...any) string { return i18n.T(q.lang, text, args...) }
+
+// label is a database value's name for the person ("needs_review" → "Needs review").
+func (q *req) label(group, value string) string { return labelIn(q.lang, group, value) }
 
 func (q *req) form(name string) string { return strings.TrimSpace(q.r.PostFormValue(name)) }
 

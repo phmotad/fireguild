@@ -39,7 +39,7 @@ const cardsTemplates = `
 <h2><span class="dot{{if .Done}} done{{end}}"></span>{{T .Name}} <span class="muted">{{len (index $d.ByColumn .ID)}}</span>{{if .Done}} <span class="badge ok">done</span>{{end}}</h2>
 <div class="cards">{{range index $d.ByColumn .ID}}{{$b := index $d.Board .Number}}<a class="kcard" href="/panel/o/{{$.Org}}/cards/{{.Ref}}" data-ref="{{.Ref}}"><span class="kref">{{.Ref}}</span><span class="ktitle">{{.Title}}</span>
 <span class="kmeta">{{if .Assignee}}<span class="badge">@{{.Assignee}}</span>{{end}}{{range .Labels}} <span class="badge">{{.}}</span>{{end}}</span>
-{{if $b}}<span class="kmeta">{{if $b.Working}}<span class="badge ok" title="agent sessions working on it now"><span class="live"></span>{{join $b.Working ", "}}</span> {{end}}{{if $b.PR}}<span class="badge{{if eq $b.PR.State "merged"}} ok{{end}}" title="{{$b.PR.Title}}">PR {{$b.PR.State}}</span> {{end}}{{if $b.Branch}}<code>{{$b.Branch}}</code>{{end}}</span>{{end}}</a>
+{{if $b}}<span class="kmeta">{{if $b.Working}}<span class="badge ok" title="agent sessions working on it now"><span class="live"></span>{{join $b.Working ", "}}</span> {{end}}{{if $b.PR}}<span class="badge{{if eq $b.PR.State "merged"}} ok{{end}}" title="{{$b.PR.Title}}">PR · {{label "state" $b.PR.State}}</span> {{end}}{{if $b.Branch}}<code>{{$b.Branch}}</code>{{end}}</span>{{end}}</a>
 {{end}}</div>{{if not (index $d.ByColumn .ID)}}<p class="muted empty" style="margin:4px 0">No cards.</p>{{end}}</section>{{end}}{{end}}
 
 {{define "card"}}{{template "head" .}}{{$d := .D}}{{$c := $d.C}}
@@ -49,7 +49,7 @@ const cardsTemplates = `
 {{if $c.Body}}<div class="card">{{markdown $c.Body}}</div>{{end}}
 {{if $c.Links}}<h2>Linked</h2>
 <div class="scroll"><table><tr><th>What</th><th></th><th>Who</th><th>Last</th></tr>{{range $c.Links}}<tr><td>{{if eq .Kind "pr"}}pull request{{else}}{{label "kind" .Kind}}{{end}}{{if .State}} <span class="badge{{if eq .State "merged"}} ok{{end}}">{{label "state" .State}}</span>{{end}}</td>
-<td>{{if eq .Kind "pr"}}{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{else if eq .Kind "session"}}<a href="/panel/o/{{$.Org}}/sessions/{{pathesc .Actor}}/{{pathesc .Key}}">{{.Title}}</a>{{else}}<code>{{.Key}}</code>{{end}}{{if .Repo}} <span class="muted">{{.Repo}}</span>{{end}}</td>
+<td>{{if eq .Kind "pr"}}{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{else if eq .Kind "session"}}<a href="/panel/o/{{$.Org}}/sessions/{{pathesc .Actor}}/{{pathesc .Key}}">{{sessionTitle .Title}}</a>{{else}}<code>{{.Key}}</code>{{end}}{{if .Repo}} <span class="muted">{{.Repo}}</span>{{end}}</td>
 <td>{{.Actor}}</td><td class="muted">{{date .UpdatedAt}}</td></tr>{{end}}</table></div>{{else}}<p class="muted">Nothing linked yet: a branch, pull request or agent session that names {{$c.Ref}} links here.</p>{{end}}
 {{if $d.CanWrite}}<form method="post" class="inline" style="margin-bottom:16px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="move">
 {{range $d.Columns}}{{if ne .ID $c.ColumnID}}<button class="small" type="submit" name="column" value="{{.ID}}">→ {{T .Name}}</button> {{end}}{{end}}</form>

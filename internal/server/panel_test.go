@@ -157,7 +157,7 @@ func TestPanelMembersTeamsProjects(t *testing.T) {
 	must(t, st.SetMember("acme", "ana", identity.RoleMember))
 
 	// Team maintainers manage their own team only.
-	if code, page := bob.post("/panel/o/acme/teams", url.Values{"action": {"member"}, "team": {"mobile"}, "user": {"carl"}, "role": {"member"}}); code != 200 || !strings.Contains(page, "carl is member of mobile") {
+	if code, page := bob.post("/panel/o/acme/teams", url.Values{"action": {"member"}, "team": {"mobile"}, "user": {"carl"}, "role": {"member"}}); code != 200 || !strings.Contains(page, "carl is Member of mobile") {
 		t.Fatalf("team member: %d", code)
 	}
 	if code, _ := ana.post("/panel/o/acme/teams", url.Values{"action": {"member"}, "team": {"mobile"}, "user": {"gus"}, "role": {"member"}}); code != http.StatusForbidden {
@@ -275,4 +275,30 @@ func TestPanelProposalsAndTokens(t *testing.T) {
 	if code, _ := anaWeb.post("/panel/o/acme/tokens", url.Values{"action": {"revoke"}, "id": {toks[0].ID}, "owner": {"bob"}}); code != http.StatusForbidden {
 		t.Fatalf("ana cannot revoke bob's token, got %d", code)
 	}
+}
+
+// A member's token can carry what their OAuth sign-in can: cards included,
+// admin not.
+func TestPanelMemberTokenScopes(t *testing.T) {
+	f := setup(t)
+	ana := f.signIn(t, "ana")
+	_, page := ana.get("/panel/o/acme/tokens")
+	for _, sc := range identity.DefaultScopes {
+		if !strings.Contains(page, `value="`+sc+`"`) {
+			t.Errorf("a member cannot choose %s", sc)
+		}
+	}
+	if strings.Contains(page, `value="`+identity.ScopeAdmin+`"`) {
+		t.Error("a member is offered the admin scope")
+	}
+	ana.post("/panel/o/acme/tokens", url.Values{"action": {"create"}, "name": {"ci"}, "ttl": {"30d"},
+		"scope": {identity.ScopeCardsRead, identity.ScopeCardsWrite}})
+	list, err := f.hub.Store.ListTokens("acme", "ana")
+	must(t, err)
+	for _, tok := range list {
+		if tok.Name == "ci" && strings.Contains(strings.Join(tok.Scopes, " "), identity.ScopeCardsWrite) {
+			return
+		}
+	}
+	t.Errorf("no token with cards:write: %+v", list)
 }

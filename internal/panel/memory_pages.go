@@ -83,15 +83,15 @@ const memoryTemplates = `
 {{range $d.Rows}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a></td><td><span class="badge k-{{.Kind}}">{{label "kind" .Kind}}</span></td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td><td><span class="badge {{statusClass .Status}}">{{label "status" .Status}}</span></td><td>{{.Provenance.Actor}}</td><td style="white-space:nowrap">{{date .UpdatedAt}}</td></tr>{{end}}</table></div>
 {{else}}<div class="card muted">Nothing waits for you.</div>{{end}}
 {{if $d.Mine}}<h2>Suggested from your notes</h2><p class="muted">The daily consolidation read your working notes and sessions and found these. Only you see them: share the ones worth keeping, so the curators can approve them, and archive the rest.</p>
-<div class="scroll"><table><tr><th>Item</th><th>Kind</th><th>Project</th><th>Found</th><th></th></tr>
+<div class="scroll"><table><tr><th>Item</th><th>Kind</th><th>Project</th><th>Found on</th><th></th></tr>
 {{range $d.Mine}}<tr><td><a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{.Title}}</a></td><td><span class="badge k-{{.Kind}}">{{label "kind" .Kind}}</span></td><td>{{if .Project}}{{.Project}}{{else}}<span class="muted">org</span>{{end}}</td><td style="white-space:nowrap">{{date .CreatedAt}}</td>
 <td style="white-space:nowrap"><form method="post" action="/panel/o/{{$.Org}}/memory/{{.ID}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="share"><button class="small" type="submit">Share</button></form>
 <form method="post" action="/panel/o/{{$.Org}}/memory/{{.ID}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="status"><input type="hidden" name="status" value="archived"><input type="hidden" name="reason" value="not worth keeping"><button class="small danger" type="submit">Archive</button></form></td></tr>{{end}}</table></div>{{end}}
 {{if $d.ConsolidationOn}}<h2>Daily consolidation</h2>
 <p class="muted">{{if lt $d.Hour 0}}The daily run is off on this server (memory.consolidation_hour: -1).{{else}}Every day after {{$d.Hour}}:00 (memory time zone), a model (task <em>extract</em> in Models) reads the previous day's notes, sessions and merged pull requests and proposes decisions, gotchas, rules and facts as drafts. What comes from a person's private notes is shown to that person first.{{end}}</p>
-{{if $d.Runs}}<div class="scroll"><table><tr><th>Day</th><th>Status</th><th>Read</th><th>Proposals</th><th>Cost</th><th>Note</th></tr>
+{{if $d.Runs}}<div class="scroll"><table><tr><th>Day</th><th>Status</th><th>Items read</th><th>Proposals</th><th>Cost</th><th>Note</th></tr>
 {{range $d.Runs}}<tr><td>{{.Day}}</td><td><span class="badge{{if eq .Status "done"}} ok{{else if eq .Status "failed"}} high{{end}}">{{label "status" .Status}}</span></td><td>{{.Sources}} items, {{.Batches}} batches</td><td>{{.Proposals}}</td><td>US$ {{money .Cost}}</td>
-<td class="muted">{{.Note}}{{if .Error}} {{.Error}}{{end}}{{if .StartedBy}} (asked by {{.StartedBy}}){{end}}</td></tr>{{end}}</table></div>{{end}}
+<td class="muted">{{msg .Note}}{{if .Error}} {{msg .Error}}{{end}}{{if .StartedBy}} (asked by {{.StartedBy}}){{end}}</td></tr>{{end}}</table></div>{{end}}
 <form method="post" class="card inline">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="consolidate">
 <div><label for="cd">Day</label><input id="cd" name="day" type="text" value="{{$d.Yesterday}}" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"></div>
 <div style="flex:2"><label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:28px 0 0"><input type="checkbox" name="force"> Run again if it already ran</label></div>
