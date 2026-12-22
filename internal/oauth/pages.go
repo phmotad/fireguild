@@ -3,15 +3,26 @@ package oauth
 import (
 	"html/template"
 	"net/http"
+	"strings"
 
 	"github.com/phmotad/fireguild/internal/i18n"
 )
+
+// funcs: capital writes a role ("owner") as the catalog has it ("Owner").
+var funcs = template.FuncMap{
+	"capital": func(s string) string {
+		if s == "" {
+			return s
+		}
+		return strings.ToUpper(s[:1]) + s[1:]
+	},
+}
 
 // pages holds the sign-in pages once per language.
 var pages = func() map[string]*template.Template {
 	m := map[string]*template.Template{}
 	for _, lang := range i18n.Langs {
-		m[lang] = template.Must(i18n.Localize("layout", pageSource, lang, nil))
+		m[lang] = template.Must(i18n.Localize("layout", pageSource, lang, funcs))
 	}
 	return m
 }()
@@ -60,7 +71,7 @@ code{font-size:13px}
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 {{range $k, $v := .Params}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}
 <label for="org">Organization</label>
-<select id="org" name="org">{{range .Orgs}}<option value="{{.Org}}">{{.Org}} ({{.Role}})</option>{{end}}</select>
+<select id="org" name="org">{{range .Orgs}}<option value="{{.Org}}">{{.Org}} ({{T (capital .Role)}})</option>{{end}}</select>
 <label for="project">Project</label>
 <select id="project" name="project"><option value="">Any project (chosen per folder)</option>{{range .Projects}}<option value="{{.}}">{{.}}</option>{{end}}</select>
 <label>Permissions</label>

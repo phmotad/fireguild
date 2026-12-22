@@ -67,7 +67,7 @@ func (pn *Panel) memberAction(q *req) error {
 		if err := pn.Store.SetMember(q.org, user, role); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, q.t("%s is now %s.", user, role), "member.set", user, map[string]any{"role": role})
+		return q.done(back, q.t("%s is now %s.", user, q.label("role", role)), "member.set", user, map[string]any{"role": role})
 	case "remove":
 		if !q.canManageMember(current, "") {
 			return errForbidden
@@ -133,7 +133,7 @@ func (pn *Panel) invite(q *req) error {
 		return err
 	}
 	if !created {
-		q.flash("ok:" + q.t("%s already had an account and was added as %s.", user, role))
+		q.flash("ok:" + q.t("%s already had an account and was added as %s.", user, q.label("role", role)))
 		http.Redirect(q.w, q.r, back, http.StatusSeeOther)
 		return nil
 	}
@@ -201,7 +201,7 @@ func (pn *Panel) teamAction(q *req) error {
 		if err := pn.Store.SetTeamMember(q.org, team, user, role); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, q.t("%s is %s of %s.", user, role, team), "team.member.set", team, map[string]any{"user": user, "role": role})
+		return q.done(back, q.t("%s is %s of %s.", user, q.label("role", role), team), "team.member.set", team, map[string]any{"user": user, "role": role})
 	case "unmember":
 		if !q.canManageTeam(team) {
 			return errForbidden
@@ -308,7 +308,7 @@ func (pn *Panel) projectAction(q *req) error {
 		if err := pn.Store.Grant(q.org, slug, subject, role); err != nil {
 			return q.back(back, err)
 		}
-		return q.done(back, q.t("%s is %s of the project.", subject, role), "project.grant", slug, map[string]any{"subject": subject, "role": role})
+		return q.done(back, q.t("%s is %s of the project.", subject, q.label("role", role)), "project.grant", slug, map[string]any{"subject": subject, "role": role})
 	case "revoke":
 		subject := q.form("subject")
 		if err := pn.Store.Revoke(q.org, slug, subject); err != nil {
@@ -356,7 +356,7 @@ func (pn *Panel) tokens(q *req) error {
 			}
 			label := t.Name
 			if t.Kind == store.KindRefresh {
-				label = "Sign-in from " + clientLabel(t.ClientID)
+				label = q.t("Sign-in from %s", pn.clientLabel(t.ClientID))
 			}
 			rows = append(rows, tokenRow{Token: t, Label: label})
 		}
@@ -372,12 +372,14 @@ func (pn *Panel) tokens(q *req) error {
 	})
 }
 
-func clientLabel(id string) string {
-	if id == "" {
-		return "an application"
-	}
+// clientLabel names the application of a sign-in: the host for a client
+// known by its address, the name it registered with otherwise.
+func (pn *Panel) clientLabel(id string) string {
 	if strings.HasPrefix(id, "https://") {
 		return strings.SplitN(strings.TrimPrefix(id, "https://"), "/", 2)[0]
+	}
+	if c, err := pn.Store.GetClient(id); err == nil && c.Name != "" {
+		return c.Name
 	}
 	return id
 }
@@ -386,7 +388,8 @@ func (q *req) grantableScopes() []string {
 	if q.admin() {
 		return identity.AllScopes
 	}
-	return []string{identity.ScopeSkillsRead, identity.ScopeSkillsPropose, identity.ScopeSkillsReview, identity.ScopeMemoryRead, identity.ScopeMemoryWrite, identity.ScopeConnectors}
+	return []string{identity.ScopeSkillsRead, identity.ScopeSkillsPropose, identity.ScopeSkillsReview, identity.ScopeMemoryRead, identity.ScopeMemoryWrite, identity.ScopeConnectors,
+		identity.ScopeCardsRead, identity.ScopeCardsWrite}
 }
 
 // canManageTokensOf: your own tokens, and admins for service accounts.

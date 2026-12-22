@@ -51,7 +51,7 @@ const panelJS = `(() => {
     return first;
   };
   if (go) {
-    go.addEventListener('toggle', () => { if (go.open) { q.value = ''; filter(); q.focus(); } });
+    go.addEventListener('toggle', () => { if (go.open) { q.value = ''; filter(); if (!matchMedia('(pointer: coarse)').matches) q.focus(); } });
     q.addEventListener('input', filter);
     q.addEventListener('keydown', e => {
       if (e.key === 'Enter') { const a = filter(); if (a) { e.preventDefault(); location.href = a.href; } }

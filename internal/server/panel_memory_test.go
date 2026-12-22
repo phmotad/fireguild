@@ -74,7 +74,7 @@ func TestPanelMemory(t *testing.T) {
 		!strings.Contains(page, `Review</span><span class="count">2</span>`) {
 		t.Fatalf("bob's queue: %s", page)
 	}
-	if _, page = bob.post("/panel/o/acme/memory/"+draft.Item.ID, url.Values{"action": {"status"}, "status": {"active"}, "reason": {"confirmed with the gateway"}}); !strings.Contains(page, "Status changed to active") {
+	if _, page = bob.post("/panel/o/acme/memory/"+draft.Item.ID, url.Values{"action": {"status"}, "status": {"active"}, "reason": {"confirmed with the gateway"}}); !strings.Contains(page, "Status changed to Active") {
 		t.Fatalf("approve: %s", page)
 	}
 	if code, _ = ana.get("/panel/o/acme/memory/" + draft.Item.ID); code != http.StatusOK {

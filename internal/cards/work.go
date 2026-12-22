@@ -3,7 +3,6 @@ package cards
 import (
 	"context"
 	"github.com/phmotad/fireguild/internal/tenant"
-	"strings"
 	"time"
 
 	"github.com/phmotad/fireguild/internal/identity"
@@ -91,20 +90,4 @@ func (s *Service) Worked(ctx context.Context, p identity.Principal, user string,
 		out = append(out, w)
 	}
 	return out, nil
-}
-
-// Summary says in a few words what someone did to a card.
-func (w Work) Summary() string {
-	var parts []string
-	for _, a := range w.Did {
-		s := a.Action
-		if a.Detail != "" && a.Action != "session" {
-			s += " " + a.Detail
-		}
-		if a.Client != "" && a.Client != "panel" && a.Client != "cli" {
-			s += " (via " + a.Client + ")"
-		}
-		parts = appendNew(parts, s)
-	}
-	return strings.Join(parts, "; ")
 }

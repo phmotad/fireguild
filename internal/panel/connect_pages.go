@@ -14,22 +14,22 @@ const connectTemplates = `
 {{if $d.Offers}}<div class="scroll"><table><tr><th>Connector</th><th>Granted through</th><th>Tools your agents see</th><th>Your account</th></tr>
 {{range $d.Offers}}<tr><td><strong>{{.Connector.Name}}</strong></td><td>{{join .Via ", "}}</td><td>{{if .Tools}}{{range $i, $t := .Tools}}{{if $i}}, {{end}}<code>{{$t}}</code>{{end}}{{else}}<span class="muted">none enabled yet</span>{{end}}</td>
 <td>{{template "account" (dict "CSRF" $.CSRF "Org" $.Org "C" .Connector "A" .Account "Back" "")}}</td></tr>{{end}}</table></div>
-<p class="muted">A project grant counts in sessions of that project (the <code>Fireguild-Project</code> header that <code>fireguild setup</code> writes). Tokens need the <code>connectors:use</code> scope; new tools show up in the agent's next session.</p>
+<p class="muted">A project grant counts in sessions of that project (the header <code>Fireguild-Project</code>, written by <code>fireguild setup</code>). Tokens need the <code>connectors:use</code> scope; new tools show up in the agent's next session.</p>
 {{else}}<div class="card muted">No connector is granted to you{{if .Admin}} yet{{end}}.</div>{{end}}
 
 {{if .Admin}}<h2>All connectors</h2>
 {{if not $d.Secrets}}<div class="flash err" role="status">The server has no master key (<code>FIREGUILD_SECRET_KEY</code>), so it cannot store credentials. Connectors without one still work.</div>{{end}}
 <div class="scroll"><table><tr><th>Name</th><th>Address</th><th>Credential</th><th>Tools</th><th>Granted to</th><th>Last read</th></tr>
-{{range $d.Connectors}}<tr><td><a href="/panel/o/{{$.Org}}/connectors/{{.Slug}}"><strong>{{.Name}}</strong></a>{{if .Title}} <span class="muted">{{.Slug}}</span>{{end}}{{if .Disabled}} <span class="badge">off</span>{{end}}</td>
+{{range $d.Connectors}}<tr><td><a href="/panel/o/{{$.Org}}/connectors/{{.Slug}}"><strong>{{.Name}}</strong></a>{{if .Title}} <span class="muted">{{.Slug}}</span>{{end}}{{if .Disabled}} <span class="badge">turned off</span>{{end}}</td>
 <td class="muted">{{if eq .Kind "openapi"}}<span class="badge">OpenAPI</span> {{end}}<code>{{.Destination}}</code></td><td>{{if eq .Auth "org"}}<span class="badge medium">organization</span>{{else if eq .Auth "user"}}each person (OAuth){{else if eq .Auth "user_key"}}each person (key){{else}}<span class="muted">none</span>{{end}}</td>
-<td>{{.Live}} of {{.Tools}} on{{if .Held}} <span class="badge high">{{.Held}} changed</span>{{end}}</td>
+<td>{{T "%d of %d on" .Live .Tools}}{{if .Held}} <span class="badge high">{{.Held}} changed</span>{{end}}</td>
 <td>{{range $i, $g := .Grants}}{{if $i}}, {{end}}{{label "kind" $g.Kind}} {{$g.Subject}}{{else}}<span class="muted">nobody</span>{{end}}</td>
 <td>{{if .SyncError}}<span class="badge high" title="{{.SyncError}}">failed</span>{{else}}{{date .SyncedAt}}{{end}}</td></tr>
 {{else}}<tr><td colspan="6" class="muted">No connectors yet. Add one below.</td></tr>{{end}}</table></div>
 
 <form class="card" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="add">
 <h3 style="margin:0 0 8px;font-size:15px">Add a connector</h3>
-<div class="inline"><div><label for="cs">Name</label><input id="cs" name="slug" type="text" required pattern="[a-z0-9][a-z0-9-]*[a-z0-9]" placeholder="linear"></div>
+<div class="inline"><div><label for="cs">Name</label><input id="cs" name="slug" type="text" required pattern="[a-z0-9][a-z0-9\-]*[a-z0-9]" placeholder="linear"></div>
 <div><label for="ct">Title (optional)</label><input id="ct" name="title" type="text" placeholder="Linear"></div>
 <div><label for="ck2">Kind</label><select id="ck2" name="kind"><option value="mcp">MCP server</option><option value="openapi">HTTP API (OpenAPI)</option></select></div>
 <div style="flex:2"><label for="cu">Address of the MCP server or the OpenAPI document</label><input id="cu" name="url" type="text" inputmode="url" placeholder="https://mcp.example.com/mcp"></div></div>
@@ -38,13 +38,13 @@ const connectTemplates = `
 <div class="inline"><p class="muted" style="margin:0;flex:3">The name prefixes the tools agents see (<code>linear__create_issue</code>). Adding reads the server's tools; they come disabled until you enable them on the connector's page.</p><button class="primary" type="submit">Add connector</button></div></form>
 
 <h2 id="profiles">Profiles</h2>
-<p class="muted">A profile is the set of tools a session lists up front (<code>Fireguild-Profile: dev</code> header, or <code>fireguild setup -profile dev</code>); the rest stay reachable through <code>tools_search</code>. Without a profile a session lists every granted tool, up to 40. A profile never grants anything: grants still decide.</p>
+<p class="muted">A profile is the set of tools a session lists up front (the header <code>Fireguild-Profile: dev</code>, or <code>fireguild setup -profile dev</code>); the rest stay reachable through <code>tools_search</code>. Without a profile a session lists every granted tool, up to 40. A profile never grants anything: grants still decide.</p>
 <div class="scroll"><table><tr><th>Name</th><th>Tools</th><th>Changed</th><th></th></tr>
 {{range $d.Profiles}}<tr><td><strong>{{.Name}}</strong></td><td>{{range $i, $t := .Tools}}{{if $i}}, {{end}}<code>{{$t}}</code>{{else}}<span class="muted">none</span>{{end}}</td><td class="muted">{{date .UpdatedAt}} by {{.UpdatedBy}}</td>
 <td><form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="profile-remove"><input type="hidden" name="name" value="{{.Name}}"><button class="small danger" type="submit">Remove</button></form></td></tr>
 {{else}}<tr><td colspan="4" class="muted">No profiles yet.</td></tr>{{end}}</table></div>
 <form class="card" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="profile">
-<div class="inline"><div><label for="pn">Profile</label><input id="pn" name="name" type="text" required pattern="[a-z0-9][a-z0-9-]*[a-z0-9]" placeholder="dev"></div>
+<div class="inline"><div><label for="pn">Profile</label><input id="pn" name="name" type="text" required pattern="[a-z0-9][a-z0-9\-]*[a-z0-9]" placeholder="dev"></div>
 <div style="flex:3"><label for="pt">Tools (connector__tool or connector__* for all of a connector; commas or lines). Saving a name that exists replaces it.</label><textarea id="pt" name="tools" rows="2" spellcheck="false" placeholder="tracker__*, monitoring__search_logs"></textarea></div></div>
 <button class="primary" type="submit">Save profile</button></form>
 
@@ -98,7 +98,7 @@ const connectTemplates = `
 
 {{define "connector"}}{{template "head" .}}{{$d := .D}}{{$c := $d.C}}
 <p class="muted"><a href="/panel/o/{{.Org}}/connectors">Connectors</a> /</p>
-<h1>{{$c.Name}} {{if $c.Disabled}}<span class="badge">off</span>{{end}}</h1>
+<h1>{{$c.Name}} {{if $c.Disabled}}<span class="badge">turned off</span>{{end}}</h1>
 <p class="lead">{{if eq $c.Kind "openapi"}}HTTP API calls to <code>{{$c.BaseURL}}</code>, operations from {{if $c.HasSpec}}an uploaded OpenAPI document{{else}}<code>{{$c.URL}}</code>{{end}}{{else}}<code>{{$c.URL}}</code>{{end}} · {{if eq $c.Auth "org"}}organization credential in <code>{{$c.Header}}</code> (<code>{{$c.SecretHint}}</code>){{else if eq $c.Auth "user"}}each person signs in (OAuth){{if $c.ClientID}}, client <code>{{$c.ClientID}}</code> ({{$c.ClientSource}}){{end}}{{else if eq $c.Auth "user_key"}}each person's key in <code>{{$c.Header}}</code>{{else}}no credential{{end}} · tools read {{date $c.SyncedAt}}</p>
 {{if $c.SyncError}}<div class="flash err" role="status">The last read failed: {{$c.SyncError}}</div>{{end}}
 

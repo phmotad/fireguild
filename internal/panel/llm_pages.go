@@ -16,7 +16,7 @@ const llmTemplates = `
 {{else}}<tr><td colspan="6" class="muted">No providers yet. Add one below.</td></tr>{{end}}</table></div>
 <form class="card" method="post" style="margin-top:10px">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="provider">
 <div class="inline"><div><label for="pp">Provider</label><select id="pp" name="preset">{{range $d.Presets}}<option value="{{.Name}}">{{T .Label}}</option>{{end}}</select></div>
-<div><label for="pn">Name</label><input id="pn" name="name" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="openrouter"></div>
+<div><label for="pn">Name</label><input id="pn" name="name" type="text" required pattern="[a-z0-9][a-z0-9\-]*" placeholder="openrouter"></div>
 <div><label for="pu">Address (optional for the known ones)</label><input id="pu" name="base_url" type="text" placeholder="http://ollama:11434/v1"></div></div>
 <div class="inline"><div><label for="pk">API key (stored sealed; leave empty to keep the current one)</label><input id="pk" name="key" type="password" autocomplete="off"{{if not $d.Secrets}} disabled placeholder="needs FIREGUILD_SECRET_KEY on the server"{{end}}></div>
 <div style="flex:0 0 auto"><label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:28px 0 0"><input type="checkbox" name="local"> Runs on our machines</label></div>

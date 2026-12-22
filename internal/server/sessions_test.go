@@ -36,7 +36,7 @@ func TestSessionsPanel(t *testing.T) {
 		!strings.Contains(page, "feat/cache") || !strings.Contains(page, "Timeline") {
 		t.Fatalf("detail: %s", page)
 	}
-	if _, page = bob.post("/panel/o/acme/sessions", url.Values{"action": {"visibility"}, "project": {"app"}, "mode": {"summary"}}); !strings.Contains(page, "Sessions of project app are now summary") {
+	if _, page = bob.post("/panel/o/acme/sessions", url.Values{"action": {"visibility"}, "project": {"app"}, "mode": {"summary"}}); !strings.Contains(page, "Sessions of project app are now Summary") {
 		t.Fatalf("set visibility: %s", page)
 	}
 
@@ -45,7 +45,7 @@ func TestSessionsPanel(t *testing.T) {
 		t.Fatalf("her own, whole: %s", page)
 	}
 	if _, page = a.get("/panel/o/acme/sessions/ana/cc-42?view=team"); strings.Contains(page, "go test ./catalog") || strings.Contains(page, "cache the catalog") ||
-		!strings.Contains(page, "catalog.go") || !strings.Contains(page, "<strong>summary</strong>") {
+		!strings.Contains(page, "catalog.go") || !strings.Contains(page, "<strong>Summary</strong>") {
 		t.Fatalf("as others see it: %s", page)
 	}
 	if _, page = a.post("/panel/o/acme/sessions", url.Values{"action": {"visibility"}, "project": {""}, "mode": {"private"}}); !strings.Contains(page, "admins") {

@@ -24,6 +24,7 @@ const css = `{{define "css"}}<style>
 --row:44px;--pad:16px;--r-1:6px;--r-2:8px;--r-3:12px;--font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"Cascadia Code","SFMono-Regular",Consolas,monospace}
 html[data-theme=dark]{` + darkTokens + `;--side:#0A0C0F;--side-2:#161920;--side-line:#1C2028}
 @media (prefers-color-scheme:dark){html[data-theme=system]{` + darkTokens + `;--side:#0A0C0F;--side-2:#161920;--side-line:#1C2028}}
+html[data-theme=light] .to-light,html[data-theme=dark] .to-dark{display:none!important}@media (prefers-color-scheme:dark){html[data-theme=system] .to-dark{display:none!important}}@media not all and (prefers-color-scheme:dark){html[data-theme=system] .to-light{display:none!important}}
 html[data-density=compact]{--row:36px;--pad:12px;font-size:13px}
 *{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--text);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
 html[data-density=compact] body{font-size:13px}
@@ -41,7 +42,7 @@ kbd{font:11px var(--mono);padding:1px 6px;border:1px solid var(--side-line);bord
 .who{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.who strong{color:#fff;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who small{font-size:12px;color:var(--side-muted)}
 .avatar{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font-size:11px;font-weight:700;flex:none}.avatar.sq{border-radius:8px;background:var(--flame);color:#1A0D06}
 .menu{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;display:flex;flex-direction:column;padding:6px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:var(--r-3);box-shadow:var(--sh-2)}
-.menu.up{top:auto;bottom:calc(100% + 6px)}.menu a,.menu button.item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:var(--r-2);background:transparent;color:var(--text);font:inherit;font-weight:500;text-align:left;cursor:pointer}
+.menu.up{top:auto;bottom:calc(100% + 6px)}.menu a,.menu button.item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:var(--r-2);background:transparent;color:var(--text);font:inherit;font-weight:500;justify-content:flex-start;text-align:left;cursor:pointer}
 .menu a:hover,.menu button.item:hover{background:var(--surface-2);text-decoration:none}.menu a[aria-current]{font-weight:700}.menu .i{color:var(--text-3)}.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0;width:100%}.menu form{margin:0}.menu button.item.danger{color:var(--danger)}
 .palette{width:min(440px,80vw);max-height:70vh;overflow:auto}.palette input{margin-bottom:6px}.palette .gl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);padding:8px 10px 2px}
 .side nav{display:flex;flex-direction:column;gap:2px}
@@ -112,7 +113,7 @@ tr.late td{background:var(--danger-soft)}
 .empty{text-align:center;padding:40px 20px;display:flex;flex-direction:column;align-items:center;gap:8px}.empty .i{width:30px;height:30px;color:var(--text-3)}.empty p{color:var(--text-3);max-width:460px;margin:0}
 .twocol{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}.twocol>.main{flex:3 1 480px;min-width:0}.twocol>.aside{flex:2 1 300px;min-width:0}
 .subnav{flex:0 1 220px;display:flex;flex-direction:column;gap:2px}.subnav a{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 12px;border-radius:var(--r-2);color:var(--text-2);font-weight:600}.subnav a:hover{background:var(--surface-2);text-decoration:none}.subnav a.on{background:var(--surface);color:var(--text);box-shadow:var(--sh-1);border:1px solid var(--line)}
-@media (max-width:860px){.app{flex-direction:column}.side{position:static;width:auto;height:auto;flex:none;padding:12px}.side nav{flex-direction:row;flex-wrap:wrap}.side .group{display:none}.me{margin-top:0}.top{padding:10px 16px;position:static}main{padding:20px 16px 40px}}
+@media (max-width:860px){.app{flex-direction:column}.side{position:static;width:auto;height:auto;flex:none;flex-direction:row;align-items:center;gap:8px;padding:8px 12px;overflow:visible}.side>nav,.logo>span,.goto kbd,.me .who,.me summary>.i{display:none}.side .logo{padding:0}.orgsw{flex:1;min-width:0}.orgsw summary{min-height:44px}.goto{margin-left:auto}.goto summary{min-height:44px}.me{margin:0;border:0;padding:0}.me summary{padding:0 4px}.menu.up{top:calc(100% + 6px);bottom:auto;left:auto;width:min(280px,80vw)}.side .palette{top:64px;width:calc(100vw - 24px);max-height:calc(100vh - 80px)}.side .palette nav a{min-height:44px}.top{padding:10px 16px;position:static}main{padding:20px 16px 40px}}
 </style>{{end}}`
 
 const layout = css + `
@@ -142,7 +143,7 @@ const layout = css + `
 {{if .User.Superadmin}}<a href="/panel/instance" {{if eq .Nav "instance"}}class="on" aria-current="page"{{end}}>{{icon "server"}}<span>Instance</span></a><a href="/panel/instance/audit" {{if eq .Nav "instance-audit"}}class="on" aria-current="page"{{end}}>{{icon "audit"}}<span>Instance audit</span></a>{{end}}
 <a href="/panel/me" {{if eq .Nav "me"}}class="on" aria-current="page"{{end}}>{{icon "user"}}<span>Profile and preferences</span></a>{{end}}{{end}}
 
-{{define "themeform"}}<form method="post" action="/panel/me/theme">{{template "csrf" .CSRF}}<input type="hidden" name="next" value="{{.Path}}"><input type="hidden" name="theme" value="{{if eq .Theme "dark"}}light{{else}}dark{{end}}" data-theme-next>{{end}}
+{{define "themeform"}}<form method="post" action="/panel/me/theme">{{template "csrf" .CSRF}}<input type="hidden" name="next" value="{{.Path}}">{{end}}
 
 {{define "head"}}<!DOCTYPE html>
 <html lang="{{lang}}" data-theme="{{or .Theme "system"}}" data-density="{{or .Density "comfortable"}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -156,13 +157,13 @@ const layout = css + `
 <nav aria-label="Main">{{template "navitems" .}}</nav>
 <details class="me" data-menu><summary>{{$name := .User.ID}}{{if .User.Name}}{{$name = .User.Name}}{{end}}<span class="avatar">{{initials $name}}</span><span class="who"><strong>{{$name}}</strong><small>{{if .User.Superadmin}}Superadmin{{else if .Role}}{{label "role" .Role}}{{else}}{{.User.ID}}{{end}}</small></span>{{icon "more"}}</summary>
 <div class="menu up"><a href="/panel/me">{{icon "user"}}Profile and preferences</a>{{if .User.Superadmin}}<a href="/panel/instance">{{icon "server"}}Instance</a>{{end}}
-{{template "themeform" .}}<button class="item" type="submit">{{if eq .Theme "dark"}}{{icon "sun"}}Use the light theme{{else}}{{icon "moon"}}Use the dark theme{{end}}</button></form><hr>
+{{template "themeform" .}}<button class="item to-light" type="submit" name="theme" value="light">{{icon "sun"}}Use the light theme</button><button class="item to-dark" type="submit" name="theme" value="dark">{{icon "moon"}}Use the dark theme</button></form><hr>
 <form method="post" action="/oauth/logout">{{template "csrf" .CSRF}}<input type="hidden" name="continue" value="/panel/"><button class="item danger" type="submit">{{icon "signout"}}Sign out</button></form></div></details>
 </aside>
 <div class="content"><header class="top">
 <nav class="crumb" aria-label="You are here">{{if .Org}}<span>{{.Org}}</span>{{icon "chevron"}}{{end}}<strong>{{T .Title}}</strong></nav>
 {{if and .Org .MemoryOn}}<form class="search" method="get" action="/panel/o/{{.Org}}/memory" role="search">{{icon "search"}}<input type="search" name="q" placeholder="Search team memory" aria-label="Search team memory"></form>{{else}}<span class="spacer"></span>{{end}}
-{{template "themeform" .}}<button class="iconbtn" type="submit" aria-label="{{if eq .Theme "dark"}}{{T "Use the light theme"}}{{else}}{{T "Use the dark theme"}}{{end}}" title="{{if eq .Theme "dark"}}{{T "Use the light theme"}}{{else}}{{T "Use the dark theme"}}{{end}}">{{if eq .Theme "dark"}}{{icon "sun"}}{{else}}{{icon "moon"}}{{end}}</button></form>
+{{template "themeform" .}}<button class="iconbtn to-light" type="submit" name="theme" value="light" aria-label="Use the light theme" title="Use the light theme">{{icon "sun"}}</button><button class="iconbtn to-dark" type="submit" name="theme" value="dark" aria-label="Use the dark theme" title="Use the dark theme">{{icon "moon"}}</button></form>
 </header>
 <main>
 {{if .OK}}<div class="flash ok" role="status">{{icon "check"}}{{T .OK}}</div>{{end}}{{if .Err}}<div class="flash err" role="alert">{{icon "alert"}}{{T .Err}}</div>{{end}}

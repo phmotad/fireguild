@@ -10,6 +10,16 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 - **Consent page for cards.** Signing in a client that asks for `cards:read` or `cards:write` showed those scopes with no description. They now say what they allow, in English and Portuguese, and a test fails when a scope has no description.
 - **README status.** The status line still said 0.9.0.
+- **Card permissions for members' tokens.** On the Tokens page, only owners and admins could choose `cards:read` and `cards:write`, although a member's sign-in through the browser gets them. Members can now choose them too.
+- **Admin permission offered to members.** The consent page listed `admin` for people who cannot grant it, and refused it after the fact. It now shows only to owners and admins.
+- **Form checks in the browser.** The fields for names and slugs had a pattern current browsers reject, so they checked nothing before sending the form. The server always checked.
+- **Theme button.** With the theme set to "same as the system" on a dark system, the button offered the dark theme and the first click changed nothing. It now offers the theme you are not seeing.
+- **Time of received merges.** The git webhooks page showed it in UTC. It now follows your time zone and language, like the other pages.
+- **Menu on phones.** The full menu took most of the first screen of every page. On narrow screens it is now one bar, with the pages under "Go to…".
+- **Portuguese panel.** Messages from curation, consolidation, connectors and cards no longer show in English, the proposal tabs, roles and session details are translated, and several wrong translations are fixed.
+- **Sign-ins on the Tokens page.** They show the application's name instead of its internal id.
+- **Published proposals.** The page of a proposal that was already published called a new skill "New version" and its files "Unchanged". It no longer compares the files with themselves.
+- **Small costs.** Model costs under half a cent showed as 0.00. They now show four decimals.
 
 ## [0.9.2] - 2026-12-14
 

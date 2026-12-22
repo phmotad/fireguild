@@ -7,7 +7,7 @@ const curationTemplates = `
 {{template "memsection" .}}
 <h1>Curation</h1><p class="lead">What the weekly curation found in the knowledge you curate. Merges, rules and archiving decisions wait for you; flags and the archive of unused facts were applied already and are listed for the record. Low and medium risk proposals can be approved in a batch; high risk ones (rules, archiving a decision) one at a time.</p>
 {{if .Admin}}{{with $d.M}}<div class="grid">
-<div class="card"><div class="muted">Duplicates stopped at the write gate</div><div class="stat">{{pct .DuplicateRate}}</div><div class="muted">{{.Stopped}} of {{.Writes}} writes: {{.Folded}} folded into an existing item, {{.Near}} held as near duplicates</div></div>
+<div class="card"><div class="muted">Duplicates stopped at the write gate</div><div class="stat">{{pct .DuplicateRate}}</div><div class="muted">{{T "%d of %d writes" .Stopped .Writes}}: {{.Folded}} folded into an existing item, {{.Near}} held as near duplicates</div></div>
 <div class="card"><div class="muted">Knowledge with evidence</div><div class="stat">{{pct .BackedRate}}</div><div class="muted">{{.Backed}} of {{.Active}} active items</div></div>
 <div class="card"><div class="muted">Needs review</div><div class="stat">{{.Review}}</div><div class="muted">{{if .Review}}waiting {{$d.ReviewWait}} on average{{else}}nothing waits{{end}}</div></div>
 <div class="card"><div class="muted">Open proposals</div><div class="stat">{{$d.Open}}</div><div class="muted">{{if $d.LateAll}}<strong>{{$d.LateAll}} older than {{$d.StaleDays}} days</strong>{{else}}none older than {{$d.StaleDays}} days{{end}}</div></div>
@@ -33,8 +33,8 @@ const curationTemplates = `
 <div class="scroll"><table><tr><th></th><th>Proposal</th><th>Items</th><th>When</th><th></th></tr>
 {{range $d.Views}}<tr id="p{{.ID}}"{{if .Late}} class="late"{{end}}>
 <td>{{if .Batch}}<input type="checkbox" name="id" value="{{.ID}}" aria-label="{{T "Select proposal %d" .ID}}">{{end}}</td>
-<td><strong>{{words .Kind}}</strong> <span class="badge {{.Risk}}">{{label "risk" .Risk}}</span>{{if .Late}} <span class="badge high">late</span>{{end}}{{if ne .Status "open"}} <span class="badge">{{label "status" .Status}}</span>{{end}}
-<div class="muted">{{.Reason}}</div><div>{{.Effect}}</div>
+<td><strong>{{label "kind" .Kind}}</strong> <span class="badge {{.Risk}}">{{label "risk" .Risk}}</span>{{if .Late}} <span class="badge high">late</span>{{end}}{{if ne .Status "open"}} <span class="badge">{{label "status" .Status}}</span>{{end}}
+<div class="muted">{{msg .Reason}}</div><div>{{msg .Effect}}</div>
 <details><summary>{{if .Diff}}Change and evidence{{else}}Evidence{{end}}</summary>
 {{if .Diff}}<div class="diff" role="group" aria-label="Before and after">{{range .Diff}}<div class="{{.Class}}">{{printf "%c" .Op}} {{.Text}}</div>{{end}}</div>{{end}}
 {{with .Draft}}<p style="margin:8px 0 2px"><strong>Proposed:</strong> <a href="/panel/o/{{$.Org}}/memory/{{.ID}}">{{label "kind" .Kind}}: {{.Title}}</a></p>{{template "evidence" .}}{{end}}
@@ -49,7 +49,7 @@ const curationTemplates = `
 <p class="muted">{{if $d.Schedule}}{{$d.Schedule}} (memory time zone){{else}}The weekly run is off on this server (memory.curation_weekday: off){{end}}. Merges and contradictions need a model in the <em>contradictions</em> task (Models); the other checks run without one.</p>
 {{if $d.Runs}}<div class="scroll"><table><tr><th>Week</th><th>Status</th><th>Checked</th><th>Proposed</th><th>Applied</th><th>Cost</th><th>Note</th></tr>
 {{range $d.Runs}}<tr><td>{{.Week}}</td><td><span class="badge{{if eq .Status "done"}} ok{{else if eq .Status "failed"}} high{{end}}">{{label "status" .Status}}</span></td><td>{{.Checked}}</td><td>{{.Proposals}}</td><td>{{.Applied}}</td><td>US$ {{money .Cost}}</td>
-<td class="muted">{{.Note}}{{if .Error}} {{.Error}}{{end}}{{if .StartedBy}} (asked by {{.StartedBy}}){{end}}</td></tr>{{end}}</table></div>{{end}}
+<td class="muted">{{msg .Note}}{{if .Error}} {{msg .Error}}{{end}}{{if .StartedBy}} (asked by {{.StartedBy}}){{end}}</td></tr>{{end}}</table></div>{{end}}
 <form method="post" class="card inline" style="margin-top:12px">{{template "csrf" .CSRF}}
 <div style="flex:2"><label style="display:flex;gap:6px;align-items:center;font-weight:400;color:var(--text);margin:28px 0 0"><input type="checkbox" name="force"> Run {{$d.Week}} again if it already ran</label></div>
 <button class="primary" type="submit" name="act" value="curate">Curate now</button></form>{{end}}
