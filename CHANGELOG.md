@@ -6,6 +6,8 @@ Each change goes into the `Unreleased` section in the same PR that makes it, und
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-28
+
 ### Fixed
 
 - **Consent page for cards.** Signing in a client that asks for `cards:read` or `cards:write` showed those scopes with no description. They now say what they allow, in English and Portuguese, and a test fails when a scope has no description.
@@ -192,7 +194,8 @@ Skills hub.
 - Panel: catalog, proposals, members, projects and audit log.
 - Proposals as pull requests (GitHub, GitLab, Azure Repos), backup and restore.
 
-[Unreleased]: https://github.com/phmotad/fireguild/compare/v0.9.2...main
+[Unreleased]: https://github.com/phmotad/fireguild/compare/v0.9.3...main
+[0.9.3]: https://github.com/phmotad/fireguild/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/phmotad/fireguild/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/phmotad/fireguild/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/phmotad/fireguild/releases/tag/v0.9.0
